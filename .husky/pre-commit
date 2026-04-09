@@ -1,0 +1,6 @@
+#!/bin/sh
+
+if git diff --cached --name-only | grep -q "^schemer/"; then
+  echo "schemer: running lint-staged..."
+  (cd schemer && npx lint-staged) || exit 1
+fi

@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noEmit": true,
+    "allowJs": true,
+    "checkJs": false,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "paths": {
+      "$color/*": ["./src/lib/color/*"],
+      "$palette/*": ["./src/lib/palette/*"],
+      "$state/*": ["./src/lib/state/*"],
+      "$utils/*": ["./src/lib/utils/*"],
+      "$constants": ["./src/lib/constants.ts"],
+      "$ui/*": ["./src/lib/ui/*"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.svelte", "test/**/*.ts"],
+  "exclude": ["src/**/*.svelte.ts"]
+}

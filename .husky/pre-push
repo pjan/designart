@@ -1,0 +1,14 @@
+#!/bin/sh
+
+while IFS=' ' read -r local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_sha" = "0000000000000000000000000000000000000000" ]; then
+    range="$(git hash-object -t tree /dev/null)..$local_sha"
+  else
+    range="$remote_sha..$local_sha"
+  fi
+
+  if git diff --name-only "$range" 2>/dev/null | grep -q "^schemer/"; then
+    echo "schemer: running tests..."
+    (cd "$(git rev-parse --show-toplevel)/schemer" && npm test) || exit 1
+  fi
+done
