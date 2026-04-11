@@ -9,6 +9,7 @@ const config = {
       fallback: 'index.html',
     }),
     alias: {
+      $color: './src/lib/color',
       $core: './src/lib/core',
       $components: './src/lib/components',
       $algorithms: './src/lib/algorithms',

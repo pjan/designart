@@ -9,6 +9,8 @@
   import SidebarCard from '$lib/components/primitives/SidebarCard.svelte';
   import CardDivider from '$lib/components/primitives/CardDivider.svelte';
   import ToggleButton from '$lib/components/primitives/ToggleButton.svelte';
+  import ColorSelector from '$lib/components/primitives/ColorSelector.svelte';
+  import { parseColorToHex } from '$color/convert.js';
 
   // Reactive state for live demos
   let stepLength = $state(40);
@@ -19,6 +21,10 @@
   let visionActive = $state(false);
   let visionType = $state('protanopia');
   let panelWidth = $state(300);
+
+  // Color picker demo state
+  let editableHex = $state('#3b82f6');
+  let comboHex = $state('#e94560');
 
   let panelEl: HTMLElement | undefined = $state();
 
@@ -142,6 +148,53 @@
                     variant="compact"
                   />
                 </ToggleButton>
+              </ControlGroup>
+            </SidebarCard>
+          </CollapsibleSection>
+
+          <!-- Color Picker -->
+          <CollapsibleSection title="Color Picker">
+            <SidebarCard>
+              <ControlGroup label="Readonly swatch">
+                <ColorSelector hex="#e94560" readonly />
+              </ControlGroup>
+              <CardDivider />
+              <ControlGroup label="Editable — {editableHex}">
+                <ColorSelector
+                  hex={editableHex}
+                  parse={parseColorToHex}
+                  onchange={(h) => (editableHex = h)}
+                />
+              </ControlGroup>
+              <CardDivider />
+              <ControlGroup label="Picker only — {comboHex}">
+                <ColorSelector
+                  hex={comboHex}
+                  parse={parseColorToHex}
+                  onchange={(h) => (comboHex = h)}
+                  picker
+                  format="oklch"
+                />
+              </ControlGroup>
+              <CardDivider />
+              <ControlGroup label="Eyedropper only — {comboHex}">
+                <ColorSelector
+                  hex={comboHex}
+                  parse={parseColorToHex}
+                  onchange={(h) => (comboHex = h)}
+                  eyedropper
+                />
+              </ControlGroup>
+              <CardDivider />
+              <ControlGroup label="Both — {comboHex}">
+                <ColorSelector
+                  hex={comboHex}
+                  parse={parseColorToHex}
+                  onchange={(h) => (comboHex = h)}
+                  picker
+                  eyedropper
+                  format="oklch"
+                />
               </ControlGroup>
             </SidebarCard>
           </CollapsibleSection>
@@ -316,4 +369,5 @@
     color: var(--text-muted);
     line-height: 1.5;
   }
+
 </style>
