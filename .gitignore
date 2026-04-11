@@ -9,8 +9,12 @@ pnpm-debug.log*
 node_modules
 dist
 dist-ssr
+build
 *.local
 coverage
+
+# SvelteKit generated
+.svelte-kit/
 
 # Editor directories and files
 .vscode/*

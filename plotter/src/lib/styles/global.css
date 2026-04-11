@@ -1,0 +1,134 @@
+/* === Reset === */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* === Color palette === */
+
+:root {
+  /* backgrounds */
+  --background: #ffffff;
+  --background-white: #ffffff;
+  --background-canvas: #ebeef1;
+  --background-offset: #f6f8fa;
+
+  /* gray */
+  --gray-100: #ebeef1;
+  --gray-200: #c0c8d2;
+  --gray-300: #a3acba;
+  --gray-400: #87909f;
+  --gray-500: #687385;
+  --gray-600: #545969;
+  --gray-700: #414552;
+  --gray-800: #30313d;
+  --gray-900: #1a1b25;
+
+  /* blue */
+  --blue-100: #f2ebff;
+  --blue-200: #d1befe;
+  --blue-300: #b49cfc;
+  --blue-400: #8d7ffa;
+  --blue-500: #625afa;
+  --blue-600: #513dd9;
+  --blue-700: #3f32a1;
+  --blue-800: #302476;
+  --blue-900: #14134e;
+
+  /* cyan */
+  --cyan-100: #cff5f6;
+  --cyan-200: #75d5e8;
+  --cyan-300: #06b9ef;
+  --cyan-400: #0096eb;
+  --cyan-500: #0570de;
+  --cyan-600: #0055bc;
+  --cyan-700: #04438c;
+  --cyan-800: #003262;
+  --cyan-900: #011c3a;
+
+  /* green */
+  --green-100: #d7f7c2;
+  --green-200: #76df47;
+  --green-300: #48c404;
+  --green-400: #3fa40d;
+  --green-500: #228403;
+  --green-600: #006908;
+  --green-700: #0b5019;
+  --green-800: #043b15;
+  --green-900: #02220d;
+
+  /* yellow */
+  --yellow-100: #fcedb9;
+  --yellow-200: #fcbd3a;
+  --yellow-300: #ff8f0e;
+  --yellow-400: #ed6704;
+  --yellow-500: #c84801;
+  --yellow-600: #a82c00;
+  --yellow-700: #842106;
+  --yellow-800: #5f1a05;
+  --yellow-900: #331302;
+
+  /* red */
+  --red-100: #ffe7f2;
+  --red-200: #ffb1cd;
+  --red-300: #fe87a1;
+  --red-400: #fc526a;
+  --red-500: #df1b41;
+  --red-600: #b3093c;
+  --red-700: #890d37;
+  --red-800: #68052b;
+  --red-900: #3e021a;
+
+  /* purple */
+  --purple-100: #f2ebff;
+  --purple-200: #d1befe;
+  --purple-300: #b49cfc;
+  --purple-400: #8d7ffa;
+  --purple-500: #625afa;
+  --purple-600: #513dd9;
+  --purple-700: #3f32a1;
+  --purple-800: #302476;
+  --purple-900: #14134e;
+}
+
+/* === Semantic tokens === */
+
+:root {
+  --bg: var(--background);
+  --bg-surface: var(--background-white);
+  --bg-neutral: var(--gray-100);
+  --bg-hover: var(--background-offset);
+  --border: var(--gray-200);
+  --border-light: var(--gray-100);
+  --border-control: var(--gray-200);
+  --text: var(--gray-900);
+  --text-muted: var(--gray-500);
+  --text-subtle: var(--gray-300);
+  --color-error: var(--red-500);
+  --accent: var(--blue-500);
+  --accent-hover: var(--blue-600);
+  --radius: 8px;
+  --radius-sm: 6px;
+  --shadow: 0 4px 20px color-mix(in srgb, var(--gray-900) 8%, transparent);
+  --shadow-lg: 0 10px 30px color-mix(in srgb, var(--gray-900) 10%, transparent);
+  --font-mono: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+  --font-sans: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-serif: 'Lora', Georgia, serif;
+}
+
+/* === Base === */
+
+html,
+body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}

@@ -1,0 +1,52 @@
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+
+  let { title = '', children }: { title?: string; children?: Snippet } = $props();
+</script>
+
+<aside class="parameter-panel">
+  {#if title}
+    <header class="panel-header">
+      <h2 class="panel-title">{title}</h2>
+    </header>
+  {/if}
+  <div class="panel-content">
+    {@render children?.()}
+  </div>
+</aside>
+
+<style>
+  .parameter-panel {
+    width: 300px;
+    flex-shrink: 0;
+    height: 100%;
+    background: var(--bg);
+    border-right: 1px solid var(--border-light);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    padding: 14px 16px 10px;
+    border-bottom: 1px solid var(--border-light);
+    flex-shrink: 0;
+  }
+
+  .panel-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .panel-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    scrollbar-width: none; /* Firefox */
+  }
+
+  .panel-content::-webkit-scrollbar {
+    display: none; /* Chrome, Safari, Edge */
+  }
+</style>
