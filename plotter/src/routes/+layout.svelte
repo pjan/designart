@@ -11,15 +11,22 @@
 
   // Derive active algorithm id from current path: /fidenza → 'fidenza', / → null
   const activeId = $derived(page.url.pathname === '/' ? null : page.url.pathname.slice(1));
+
+  // /ui/* routes are a standalone showcase — no app shell, no nav
+  const isUiRoute = $derived(page.url.pathname.startsWith('/ui'));
 </script>
 
 <svelte:boundary>
-  <div class="app">
-    <IconRail algorithms={ALGORITHMS} {activeId} />
-    <main class="content">
-      {@render children()}
-    </main>
-  </div>
+  {#if isUiRoute}
+    {@render children()}
+  {:else}
+    <div class="app">
+      <IconRail algorithms={ALGORITHMS} {activeId} />
+      <main class="content">
+        {@render children()}
+      </main>
+    </div>
+  {/if}
 
   {#snippet failed(error)}
     <div class="error-boundary">
