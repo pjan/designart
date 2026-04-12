@@ -68,6 +68,66 @@ describe('getAllPalettes', () => {
   });
 });
 
+describe('Fidenza palettes', () => {
+  const FIDENZA_KEYS = [
+    'luxe', 'rad', 'golfSocks', 'politique', 'am', 'rose', 'baked',
+    'whiteMono', 'black', 'partyTime', 'cool', 'whiteOnCream',
+    'darkLifestyle', 'luxeDerived',
+  ];
+
+  it('all 14 Fidenza palette keys are present', () => {
+    for (const key of FIDENZA_KEYS) {
+      const p = getPalette(key);
+      expect(p.key, `missing palette: ${key}`).toBe(key);
+    }
+  });
+
+  it('whiteMono has a pickBackgroundFn', () => {
+    const p = getPalette('whiteMono');
+    expect(typeof p.pickBackgroundFn).toBe('function');
+  });
+
+  it('whiteMono.pickBackgroundFn returns valid hex deterministically', () => {
+    const p = getPalette('whiteMono');
+    const bg1 = p.pickBackgroundFn!(42);
+    const bg2 = p.pickBackgroundFn!(42);
+    expect(bg1).toMatch(HEX_PATTERN);
+    expect(bg1).toBe(bg2);
+  });
+
+  it('whiteMono.pickBackgroundFn returns different values for different seeds', () => {
+    const p = getPalette('whiteMono');
+    const results = new Set<string>();
+    for (let seed = 0; seed < 200; seed++) {
+      results.add(p.pickBackgroundFn!(seed));
+    }
+    expect(results.size).toBeGreaterThan(1);
+  });
+
+  it('partyTime has a pickColorFn', () => {
+    const p = getPalette('partyTime');
+    expect(typeof p.pickColorFn).toBe('function');
+  });
+
+  it('partyTime.pickColorFn returns valid hex', () => {
+    const p = getPalette('partyTime');
+    const color = p.pickColorFn!(() => 0.5);
+    expect(color).toMatch(HEX_PATTERN);
+  });
+
+  it('QQL palettes have been removed', () => {
+    const all = getAllPalettes();
+    const keys = all.map((p) => p.key);
+    expect(keys).not.toContain('qqlFidenza');
+    expect(keys).not.toContain('qqlAustin');
+    expect(keys).not.toContain('qqlBerlin');
+    expect(keys).not.toContain('qqlEdinburgh');
+    expect(keys).not.toContain('qqlMiami');
+    expect(keys).not.toContain('qqlSeattle');
+    expect(keys).not.toContain('qqlSeoul');
+  });
+});
+
 describe('weightedColorPick', () => {
   it('returns a valid hex color string', () => {
     const rng = createRng(42);

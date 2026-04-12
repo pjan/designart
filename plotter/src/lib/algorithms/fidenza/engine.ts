@@ -9,275 +9,11 @@ import p5 from 'p5';
 import type { FidenzaParams, FieldType, FieldLayer, TextureType } from './params.ts';
 import type { SketchInstance } from '$algorithms/types.ts';
 import { evalFormula } from '$lib/flowfield/formula.ts';
+import { getPalette as coreGetPalette, weightedColorPick as coreWeightedColorPick, type Palette } from '$lib/core/palettes.ts';
 
 // ═══════════════════════════════════════════════════════════════════════
 // FIDENZA - Flow Field Generative Art (p5.js instance-mode TypeScript port)
 // ═══════════════════════════════════════════════════════════════════════
-
-// --- Color Palettes ---
-interface PaletteColor {
-  hex: string;
-  weight: number;
-}
-
-interface Palette {
-  name: string;
-  background: string;
-  colors: PaletteColor[];
-}
-
-const PALETTES: Record<string, Palette> = {
-  luxe: {
-    name: 'Luxe',
-    background: '#F5F0E8',
-    colors: [
-      { hex: '#D4543A', weight: 3 },
-      { hex: '#E8A547', weight: 2 },
-      { hex: '#2B4162', weight: 3 },
-      { hex: '#F0DCC8', weight: 4 },
-      { hex: '#7B9E89', weight: 1 },
-      { hex: '#1A1A2E', weight: 2 },
-    ],
-  },
-  earthy: {
-    name: 'Earthy',
-    background: '#F2EDE4',
-    colors: [
-      { hex: '#8B4513', weight: 3 },
-      { hex: '#D2A679', weight: 4 },
-      { hex: '#5C4033', weight: 2 },
-      { hex: '#C8B89A', weight: 3 },
-      { hex: '#3B5323', weight: 2 },
-      { hex: '#E8D5B7', weight: 3 },
-    ],
-  },
-  ocean: {
-    name: 'Ocean',
-    background: '#F0F4F8',
-    colors: [
-      { hex: '#1B4965', weight: 3 },
-      { hex: '#5FA8D3', weight: 3 },
-      { hex: '#BEE9E8', weight: 2 },
-      { hex: '#274C77', weight: 2 },
-      { hex: '#CAE9FF', weight: 3 },
-      { hex: '#E8F1F8', weight: 2 },
-    ],
-  },
-  dusk: {
-    name: 'Dusk',
-    background: '#F5F0F0',
-    colors: [
-      { hex: '#6B2D5B', weight: 2 },
-      { hex: '#E8845C', weight: 3 },
-      { hex: '#F7C59F', weight: 3 },
-      { hex: '#2E294E', weight: 2 },
-      { hex: '#C45BAA', weight: 1 },
-      { hex: '#F0D3C8', weight: 3 },
-    ],
-  },
-  neon: {
-    name: 'Neon',
-    background: '#1A1A2E',
-    colors: [
-      { hex: '#E94560', weight: 3 },
-      { hex: '#0F3460', weight: 3 },
-      { hex: '#16C79A', weight: 2 },
-      { hex: '#F5E663', weight: 2 },
-      { hex: '#533483', weight: 2 },
-      { hex: '#E8E8E8', weight: 1 },
-    ],
-  },
-  monochrome: {
-    name: 'Monochrome',
-    background: '#F5F5F0',
-    colors: [
-      { hex: '#1A1A1A', weight: 4 },
-      { hex: '#4A4A4A', weight: 3 },
-      { hex: '#8A8A8A', weight: 2 },
-      { hex: '#C0C0C0', weight: 2 },
-      { hex: '#E8E8E8', weight: 3 },
-    ],
-  },
-  autumn: {
-    name: 'Autumn',
-    background: '#FAF3E8',
-    colors: [
-      { hex: '#C1440E', weight: 3 },
-      { hex: '#E77728', weight: 3 },
-      { hex: '#FDB750', weight: 2 },
-      { hex: '#6B0504', weight: 2 },
-      { hex: '#2D1E2F', weight: 1 },
-      { hex: '#F2E2C4', weight: 3 },
-    ],
-  },
-  arctic: {
-    name: 'Arctic',
-    background: '#F8FAFB',
-    colors: [
-      { hex: '#A8DADC', weight: 3 },
-      { hex: '#457B9D', weight: 3 },
-      { hex: '#1D3557', weight: 2 },
-      { hex: '#E3F2FD', weight: 3 },
-      { hex: '#F1FAEE', weight: 2 },
-      { hex: '#2A6F97', weight: 1 },
-    ],
-  },
-  sunset: {
-    name: 'Sunset',
-    background: '#FFF5EB',
-    colors: [
-      { hex: '#FF6B35', weight: 3 },
-      { hex: '#F7C59F', weight: 3 },
-      { hex: '#004E89', weight: 2 },
-      { hex: '#EFEFD0', weight: 2 },
-      { hex: '#1A659E', weight: 1 },
-      { hex: '#FF4365', weight: 2 },
-    ],
-  },
-  minimal: {
-    name: 'Minimal',
-    background: '#FAFAF5',
-    colors: [
-      { hex: '#2D2D2D', weight: 3 },
-      { hex: '#E8E4DC', weight: 5 },
-      { hex: '#D4543A', weight: 1 },
-      { hex: '#F5F0E8', weight: 4 },
-    ],
-  },
-  carousel: {
-    name: 'Carousel',
-    background: '#EDE8DF',
-    colors: [
-      { hex: '#1B3A5C', weight: 3 },
-      { hex: '#3BA7A8', weight: 3 },
-      { hex: '#E5C03D', weight: 3 },
-      { hex: '#C83E3A', weight: 2 },
-      { hex: '#4A3728', weight: 3 },
-      { hex: '#E8976B', weight: 2 },
-      { hex: '#F2B8B0', weight: 2 },
-      { hex: '#A8CCC4', weight: 2 },
-      { hex: '#E2D5C3', weight: 3 },
-      { hex: '#6B8E5E', weight: 1 },
-    ],
-  },
-  qqlFidenza: {
-    name: 'QQL Fidenza',
-    background: '#E0D7C5',
-    colors: [
-      { hex: '#db4f54', weight: 2 },
-      { hex: '#d12a2f', weight: 2 },
-      { hex: '#e67d32', weight: 2 },
-      { hex: '#fcd265', weight: 2 },
-      { hex: '#fcbc19', weight: 2 },
-      { hex: '#f7b1a1', weight: 2 },
-      { hex: '#e0d7c5', weight: 3 },
-      { hex: '#b8d9ce', weight: 2 },
-      { hex: '#29a691', weight: 2 },
-      { hex: '#121a33', weight: 2 },
-      { hex: '#1f3359', weight: 2 },
-      { hex: '#315f8c', weight: 2 },
-      { hex: '#7ca9bf', weight: 2 },
-      { hex: '#543e2e', weight: 1 },
-      { hex: '#3b2b20', weight: 1 },
-      { hex: '#261c15', weight: 1 },
-    ],
-  },
-  qqlAustin: {
-    name: 'QQL Austin',
-    background: '#F2EDE4',
-    colors: [
-      { hex: '#1b73b3', weight: 3 },
-      { hex: '#1c4580', weight: 2 },
-      { hex: '#2e3f73', weight: 2 },
-      { hex: '#dea2a9', weight: 2 },
-      { hex: '#459299', weight: 2 },
-      { hex: '#a9c4bd', weight: 3 },
-      { hex: '#f0c030', weight: 2 },
-      { hex: '#e05b22', weight: 2 },
-      { hex: '#4d3c2e', weight: 1 },
-      { hex: '#ebb4a0', weight: 2 },
-    ],
-  },
-  qqlBerlin: {
-    name: 'QQL Berlin',
-    background: '#1a1f2b',
-    colors: [
-      { hex: '#384f66', weight: 3 },
-      { hex: '#243e59', weight: 2 },
-      { hex: '#e68627', weight: 2 },
-      { hex: '#a62714', weight: 2 },
-      { hex: '#751a1a', weight: 1 },
-      { hex: '#1d2e45', weight: 2 },
-      { hex: '#1f2445', weight: 2 },
-      { hex: '#1f403d', weight: 2 },
-      { hex: '#40232a', weight: 1 },
-    ],
-  },
-  qqlEdinburgh: {
-    name: 'QQL Edinburgh',
-    background: '#F5F2EB',
-    colors: [
-      { hex: '#f5f2eb', weight: 3 },
-      { hex: '#f29991', weight: 2 },
-      { hex: '#de351b', weight: 2 },
-      { hex: '#385766', weight: 2 },
-      { hex: '#594a3a', weight: 2 },
-      { hex: '#de4b1b', weight: 2 },
-      { hex: '#f0851a', weight: 2 },
-      { hex: '#f7b819', weight: 2 },
-      { hex: '#fabf3e', weight: 2 },
-      { hex: '#1f403a', weight: 1 },
-      { hex: '#24593e', weight: 1 },
-    ],
-  },
-  qqlMiami: {
-    name: 'QQL Miami',
-    background: '#F0F0F0',
-    colors: [
-      { hex: '#e0e0e0', weight: 3 },
-      { hex: '#f2bdc6', weight: 2 },
-      { hex: '#4e9fd9', weight: 3 },
-      { hex: '#89cdf0', weight: 3 },
-      { hex: '#f0b96c', weight: 2 },
-      { hex: '#f2d055', weight: 2 },
-      { hex: '#96d8d9', weight: 2 },
-      { hex: '#7670ba', weight: 2 },
-    ],
-  },
-  qqlSeattle: {
-    name: 'QQL Seattle',
-    background: '#1f2933',
-    colors: [
-      { hex: '#62879e', weight: 3 },
-      { hex: '#46698c', weight: 2 },
-      { hex: '#ebc26a', weight: 2 },
-      { hex: '#f2b32c', weight: 2 },
-      { hex: '#babd9d', weight: 2 },
-      { hex: '#888c70', weight: 2 },
-      { hex: '#33402d', weight: 2 },
-      { hex: '#3d4d36', weight: 2 },
-      { hex: '#242621', weight: 1 },
-      { hex: '#1f2933', weight: 2 },
-      { hex: '#b3b19d', weight: 2 },
-      { hex: '#d9cfba', weight: 2 },
-    ],
-  },
-  qqlSeoul: {
-    name: 'QQL Seoul',
-    background: '#C7BFB3',
-    colors: [
-      { hex: '#8093a6', weight: 3 },
-      { hex: '#516d94', weight: 2 },
-      { hex: '#343e4d', weight: 2 },
-      { hex: '#d47985', weight: 2 },
-      { hex: '#cc959c', weight: 2 },
-      { hex: '#c7bfb3', weight: 3 },
-      { hex: '#94798b', weight: 2 },
-      { hex: '#39394d', weight: 2 },
-      { hex: '#102440', weight: 1 },
-    ],
-  },
-};
 
 // --- Internal types ---
 
@@ -308,6 +44,10 @@ interface FieldParams {
   canvasH: number;
   noiseScale: number;
   angleMultiplier: number;
+  angle: number;
+  spiralRamp: number;
+  frequency: number;
+  phaseOffset: number;
   centerX: number;
   centerY: number;
   centerX2: number;
@@ -363,6 +103,11 @@ interface ConcreteParams {
   chunkMinLen: number;
   chunkMaxLen: number;
   angleDivisor: number;
+  uniformWidth: boolean;
+  uniformWidthValue: number;
+  squareChunks: boolean;
+  collisionMode: string;
+  exploreSeed: number | null;
 }
 
 export function createSketch(
@@ -373,6 +118,7 @@ export function createSketch(
   const ps = params as unknown as Readonly<ConcreteParams>;
 
   let p5Instance: p5 | null = null;
+  let exportSVGRef: (() => void) | null = null;
 
   const sketch = (p: p5): void => {
     // --- Module-level state (closured) ---
@@ -434,25 +180,27 @@ export function createSketch(
       },
       spiral: {
         name: 'Spiral',
-        usesNoiseScale: true,
+        usesNoiseScale: false,
         usesAngleMultiplier: false,
         usesCenter: true,
+        noSingularities: true,
         fn: (x, y, fp) => {
           const cx = (fp.centerX ?? 0.5) * fp.canvasW;
           const cy = (fp.centerY ?? 0.5) * fp.canvasH;
-          const r = p.dist(x, y, cx, cy);
-          return p.atan2(y - cy, x - cx) + p.HALF_PI + r * fp.noiseScale;
+          const ramp = fp.spiralRamp ?? fp.noiseScale ?? 0.001;
+          return p.atan2(y - cy, x - cx) + p.HALF_PI + p.dist(x, y, cx, cy) * ramp;
         },
       },
       sinusoidal: {
         name: 'Sinusoidal',
-        usesNoiseScale: true,
-        usesAngleMultiplier: true,
+        usesNoiseScale: false,
+        usesAngleMultiplier: false,
         usesCenter: false,
         fn: (x, y, fp) => {
-          const freq = fp.noiseScale * 10;
+          const freq = (fp.frequency ?? fp.noiseScale ?? 0.001) * 10;
+          const phase = fp.phaseOffset ?? (fp.angleMultiplier ?? 0) * p.HALF_PI;
           return p.atan2(
-            p.sin(x * freq + fp.angleMultiplier * p.HALF_PI),
+            p.sin(x * freq + phase),
             p.cos(y * freq * 0.8),
           );
         },
@@ -590,34 +338,49 @@ export function createSketch(
           );
         },
       },
+      constant: {
+        name: 'Constant Angle',
+        usesNoiseScale: false,
+        usesAngleMultiplier: false,
+        usesCenter: false,
+        noSingularities: true,
+        fn: (_x, _y, fp) => fp.angle ?? 0,
+      },
     };
 
     // --- Color helpers ---
 
     function getPalette(key: string): Palette {
-      return PALETTES[key] ?? (PALETTES['luxe'] as Palette);
+      return coreGetPalette(key);
     }
 
     function weightedColorPick(palette: Palette): string {
-      let totalWeight = 0;
-      for (const c of palette.colors) totalWeight += c.weight;
-      let r = p.random(totalWeight);
-      let cumulative = 0;
-      for (const c of palette.colors) {
-        cumulative += c.weight;
-        if (r < cumulative) return c.hex;
-      }
-      return palette.colors[0]?.hex ?? '#000000';
+      if (palette.pickColorFn) return palette.pickColorFn(() => p.random());
+      // Adapt p5's random() to the Rng interface expected by coreWeightedColorPick
+      const rng = { random: (...args: number[]) => p.random(...args) } as Parameters<typeof coreWeightedColorPick>[1];
+      return coreWeightedColorPick(palette, rng);
+    }
+
+    function resolveBackground(palette: Palette): string {
+      return palette.pickBackgroundFn
+        ? palette.pickBackgroundFn(ps.seed)
+        : palette.background;
     }
 
     function assignColorChunks(curve: Curve): void {
       curve.colorChunks = [];
       let pos = 0;
       while (pos < curve.points.length - 1) {
-        const t = skewedRandom(ps.chunkSkew);
-        const chunkLen = Math.floor(
-          ps.chunkMinLen + t * (ps.chunkMaxLen - ps.chunkMinLen),
-        );
+        let chunkLen: number;
+        if (ps.squareChunks) {
+          const nominalLen = curve.width / ps.stepLength;
+          chunkLen = Math.max(2, Math.round(nominalLen * p.random(0.75, 1.25)));
+        } else {
+          const t = skewedRandom(ps.chunkSkew);
+          chunkLen = Math.floor(
+            ps.chunkMinLen + t * (ps.chunkMaxLen - ps.chunkMinLen),
+          );
+        }
         const endIdx = Math.min(pos + chunkLen, curve.points.length - 1);
         curve.colorChunks.push({
           startIdx: pos,
@@ -646,6 +409,10 @@ export function createSketch(
             canvasH: ps.canvasHeight,
             noiseScale: layer.noiseScale || 0.001,
             angleMultiplier: layer.angleMultiplier || 2,
+            angle: layer.angle ?? 0,
+            spiralRamp: layer.spiralRamp ?? 0.001,
+            frequency: layer.frequency ?? 0.001,
+            phaseOffset: layer.phaseOffset ?? 0,
             centerX: layer.centerX ?? 0.5,
             centerY: layer.centerY ?? 0.5,
             centerX2: layer.centerX2 ?? 0.67,
@@ -1264,6 +1031,8 @@ export function createSketch(
       hash: SpatialHash,
       curveId: number,
     ): boolean {
+      if (ps.collisionMode === 'anywhereGoes') return false;
+
       const queryRadius =
         ps.stepLength +
         newSeg.width / 2 +
@@ -1320,8 +1089,9 @@ export function createSketch(
         const crossFactor = 1 - dotDir;
         const hw1 = newSeg.width / 2;
         const hw2 = other.width / 2;
+        const effectiveMargin = ps.collisionMode === 'relaxed' ? 0 : ps.collisionMargin;
         const minDist =
-          ps.collisionMargin +
+          effectiveMargin +
           hw1 +
           hw2 +
           crossFactor * Math.max(hw1, hw2) * 0.5;
@@ -1818,6 +1588,7 @@ export function createSketch(
     }
 
     function randomWidth(): number {
+      if (ps.uniformWidth) return ps.uniformWidthValue;
       const t = skewedRandom(ps.widthSkew);
       return ps.minWidth + t * (ps.maxWidth - ps.minWidth);
     }
@@ -1934,6 +1705,7 @@ export function createSketch(
 
       let curveId = 0;
       let consecutiveFailures = 0;
+      let totalAttempts = 0;
       const bw = ps.borderWidth;
       const spawnInset = Math.max(bw, ps.marginInset + bw);
       const spawnW = ps.canvasWidth - spawnInset * 2;
@@ -1943,6 +1715,7 @@ export function createSketch(
 
       while (consecutiveFailures < ps.maxSpawnAttempts) {
         if (Date.now() - startTime > ps.maxGenerationTime) break;
+        if (++totalAttempts > ps.maxSpawnAttempts) break;
         const x = p.random(spawnOffset, spawnOffset + spawnW);
         const y = p.random(spawnOffset, spawnOffset + spawnH);
         const w = randomWidth();
@@ -2116,8 +1889,9 @@ export function createSketch(
       svgParts.push(
         `<svg xmlns="http://www.w3.org/2000/svg" width="${size.w}" height="${size.h}" viewBox="0 0 ${size.w} ${size.h}">`,
       );
+      const svgBg = resolveBackground(currentPalette!);
       svgParts.push(
-        `<rect width="${size.w}" height="${size.h}" fill="${currentPalette!.background}"/>`,
+        `<rect width="${size.w}" height="${size.h}" fill="${svgBg}"/>`,
       );
 
       for (const curve of curves) {
@@ -2134,7 +1908,7 @@ export function createSketch(
 
       if (ps.borderWidth > 0) {
         const bw = ps.borderWidth;
-        const bg = currentPalette!.background;
+        const bg = svgBg;
         const w = size.w;
         const h = size.h;
         svgParts.push(
@@ -2168,8 +1942,9 @@ export function createSketch(
 
     function render(): void {
       currentPalette = getPalette(ps.paletteKey);
+      const bg = resolveBackground(currentPalette);
 
-      p.background(currentPalette.background);
+      p.background(bg);
 
       if (ps.renderMode === 'flowField') {
         drawFlowFieldDebug();
@@ -2192,7 +1967,6 @@ export function createSketch(
 
       if (ps.borderWidth > 0) {
         const bw = ps.borderWidth;
-        const bg = currentPalette.background;
         p.noStroke();
         p.fill(bg);
         p.rect(0, 0, ps.canvasWidth, bw);
@@ -2224,6 +1998,8 @@ export function createSketch(
     p.draw = (): void => {
       // draw is called once because noLoop() is set in setup and at end of render
     };
+
+    exportSVGRef = exportSVG;
   };
 
   p5Instance = new p5(sketch);
@@ -2233,6 +2009,6 @@ export function createSketch(
       p5Instance?.remove();
       p5Instance = null;
     },
-    exportSvg: exportSVG,
+    exportSvg() { exportSVGRef?.(); },
   };
 }

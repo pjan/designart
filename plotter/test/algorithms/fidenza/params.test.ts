@@ -60,6 +60,15 @@ describe('createFidenzaParams', () => {
     const p = createFidenzaParams();
     expect(p.chunkMinLen).toBeLessThan(p.chunkMaxLen);
   });
+
+  it('has new explore-mode fields with correct defaults', () => {
+    const p = createFidenzaParams();
+    expect(p.uniformWidth).toBe(false);
+    expect(p.uniformWidthValue).toBe(30);
+    expect(p.squareChunks).toBe(false);
+    expect(p.collisionMode).toBe('noOverlap');
+    expect(p.exploreSeed).toBeNull();
+  });
 });
 
 // ─── FIDENZA_PARAM_SCHEMA ───────────────────────────────────────────────────
@@ -93,12 +102,37 @@ describe('FIDENZA_PARAM_SCHEMA', () => {
       }
     }
   });
+
+  it('seed max accommodates 32-bit explore seeds (V0)', () => {
+    expect(FIDENZA_PARAM_SCHEMA.seed.max).toBe(1073741823);
+  });
+
+  it('maxSpawnAttempts max accommodates highAF density', () => {
+    expect(FIDENZA_PARAM_SCHEMA.maxSpawnAttempts.max).toBeGreaterThanOrEqual(25000);
+  });
+
+  it('maxWidth max accommodates jumboXL scale', () => {
+    expect(FIDENZA_PARAM_SCHEMA.maxWidth.max).toBeGreaterThanOrEqual(400);
+  });
+
+  it('chunkMaxLen max accommodates explore defaults', () => {
+    expect(FIDENZA_PARAM_SCHEMA.chunkMaxLen.max).toBeGreaterThanOrEqual(100);
+  });
+
+  it('has uniformWidthValue schema entry', () => {
+    expect(FIDENZA_PARAM_SCHEMA).toHaveProperty('uniformWidthValue');
+    expect(FIDENZA_PARAM_SCHEMA.uniformWidthValue.min).toBeLessThan(FIDENZA_PARAM_SCHEMA.uniformWidthValue.max);
+  });
+
+  it('maxGenerationTime is not in schema (safety valve, not user-facing)', () => {
+    expect(FIDENZA_PARAM_SCHEMA).not.toHaveProperty('maxGenerationTime');
+  });
 });
 
 // ─── FIELD_TYPE_SCHEMA ──────────────────────────────────────────────────────
 
 describe('FIELD_TYPE_SCHEMA', () => {
-  it('covers all 13 supported field types', () => {
+  it('covers all 14 supported field types', () => {
     for (const type of FIELD_TYPES) {
       expect(FIELD_TYPE_SCHEMA, `missing schema for "${type}"`).toHaveProperty(type);
     }
@@ -169,6 +203,44 @@ describe('createDefaultLayer', () => {
     expect(typeof layer.centerY).toBe('number');
     expect(typeof layer.centerX2).toBe('number');
     expect(typeof layer.centerY2).toBe('number');
+    expect(typeof layer.angle).toBe('number');
+    expect(typeof layer.spiralRamp).toBe('number');
+    expect(typeof layer.frequency).toBe('number');
+    expect(typeof layer.phaseOffset).toBe('number');
+  });
+
+  it('creates a constant layer with angle within schema range', () => {
+    const layer = createDefaultLayer('constant');
+    expect(layer.type).toBe('constant');
+    const schema = FIELD_TYPE_SCHEMA.constant;
+    if (schema.angle) {
+      expect(layer.angle).toBeGreaterThanOrEqual(schema.angle.min);
+      expect(layer.angle).toBeLessThanOrEqual(schema.angle.max);
+    }
+  });
+
+  it('creates a spiral layer with spiralRamp within schema range', () => {
+    const layer = createDefaultLayer('spiral');
+    expect(layer.type).toBe('spiral');
+    const schema = FIELD_TYPE_SCHEMA.spiral;
+    if (schema.spiralRamp) {
+      expect(layer.spiralRamp).toBeGreaterThanOrEqual(schema.spiralRamp.min);
+      expect(layer.spiralRamp).toBeLessThanOrEqual(schema.spiralRamp.max);
+    }
+  });
+
+  it('creates a sinusoidal layer with frequency and phaseOffset within schema range', () => {
+    const layer = createDefaultLayer('sinusoidal');
+    expect(layer.type).toBe('sinusoidal');
+    const schema = FIELD_TYPE_SCHEMA.sinusoidal;
+    if (schema.frequency) {
+      expect(layer.frequency).toBeGreaterThanOrEqual(schema.frequency.min);
+      expect(layer.frequency).toBeLessThanOrEqual(schema.frequency.max);
+    }
+    if (schema.phaseOffset) {
+      expect(layer.phaseOffset).toBeGreaterThanOrEqual(schema.phaseOffset.min);
+      expect(layer.phaseOffset).toBeLessThanOrEqual(schema.phaseOffset.max);
+    }
   });
 });
 
@@ -208,6 +280,21 @@ describe('deserializeFidenzaParams', () => {
     const bad = LZString.compressToEncodedURIComponent(JSON.stringify({ v: 99, params: {} }));
     const result = deserializeFidenzaParams(bad);
     expect(result.fieldLayers.length).toBe(1);
+  });
+
+  it('roundtrips new explore-mode fields correctly', () => {
+    const p = createFidenzaParams();
+    p.uniformWidth = true;
+    p.uniformWidthValue = 28;
+    p.squareChunks = true;
+    p.collisionMode = 'relaxed';
+    p.exploreSeed = 987654321;
+    const restored = deserializeFidenzaParams(serializeFidenzaParams(p));
+    expect(restored.uniformWidth).toBe(true);
+    expect(restored.uniformWidthValue).toBe(28);
+    expect(restored.squareChunks).toBe(true);
+    expect(restored.collisionMode).toBe('relaxed');
+    expect(restored.exploreSeed).toBe(987654321);
   });
 
   it('roundtrips fieldLayers correctly', () => {

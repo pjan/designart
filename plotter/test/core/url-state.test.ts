@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import LZString from 'lz-string';
-import { encodeState, decodeState } from '../../src/lib/core/url-state.ts';
+import {
+  encodeState,
+  decodeState,
+  isExploreHash,
+  decodeExploreHash,
+  encodeExploreHash,
+} from '../../src/lib/core/url-state.ts';
 
 const SIMPLE_PARAMS = { seed: 42, width: 1500, mode: 'superBlocks' };
 
@@ -78,5 +84,75 @@ describe('decodeState', () => {
       JSON.stringify({ v: 1, params: null }),
     );
     expect(decodeState(`#${bad}`)).toBeNull();
+  });
+});
+
+// ─── Explore hash ────────────────────────────────────────────────────────────
+
+describe('isExploreHash', () => {
+  it('returns true for a valid integer hash', () => {
+    expect(isExploreHash('#12345')).toBe(true);
+    expect(isExploreHash('#0')).toBe(true);
+    expect(isExploreHash('#536870912')).toBe(true);
+  });
+
+  it('returns false for LZ-string hashes', () => {
+    const lz = encodeState({ seed: 42 });
+    expect(isExploreHash(lz)).toBe(false);
+  });
+
+  it('returns false for empty or missing hash', () => {
+    expect(isExploreHash('')).toBe(false);
+    expect(isExploreHash('#')).toBe(false);
+  });
+
+  it('returns false for negative numbers', () => {
+    expect(isExploreHash('#-1')).toBe(false);
+  });
+
+  it('returns false for non-numeric strings', () => {
+    expect(isExploreHash('#abc')).toBe(false);
+    expect(isExploreHash('#12.5')).toBe(false);
+  });
+});
+
+describe('decodeExploreHash', () => {
+  it('extracts seed from valid integer hash', () => {
+    expect(decodeExploreHash('#12345')).toBe(12345);
+    expect(decodeExploreHash('#0')).toBe(0);
+    expect(decodeExploreHash('#536870912')).toBe(536870912);
+  });
+
+  it('returns null for LZ-string hashes', () => {
+    const lz = encodeState({ seed: 42 });
+    expect(decodeExploreHash(lz)).toBeNull();
+  });
+
+  it('returns null for empty or missing hash', () => {
+    expect(decodeExploreHash('')).toBeNull();
+    expect(decodeExploreHash('#')).toBeNull();
+  });
+
+  it('returns null for negative numbers', () => {
+    expect(decodeExploreHash('#-1')).toBeNull();
+  });
+
+  it('returns null for non-integer strings', () => {
+    expect(decodeExploreHash('#abc')).toBeNull();
+    expect(decodeExploreHash('#12.5')).toBeNull();
+  });
+});
+
+describe('encodeExploreHash', () => {
+  it('produces #<seed> format', () => {
+    expect(encodeExploreHash(12345)).toBe('#12345');
+    expect(encodeExploreHash(0)).toBe('#0');
+  });
+
+  it('roundtrips with decodeExploreHash', () => {
+    const seeds = [0, 1, 12345, 536870912, 1073741823];
+    for (const seed of seeds) {
+      expect(decodeExploreHash(encodeExploreHash(seed))).toBe(seed);
+    }
   });
 });

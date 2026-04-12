@@ -29,6 +29,7 @@
     role="dialog"
     aria-modal="true"
     aria-label="Formula presets"
+    tabindex="-1"
   >
     <div class="overlay-panel">
       <button class="close-btn" onclick={onClose} aria-label="Close">&times;</button>

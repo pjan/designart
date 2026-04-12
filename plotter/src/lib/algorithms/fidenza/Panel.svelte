@@ -3,7 +3,7 @@
   import SidebarCard from '$lib/components/primitives/SidebarCard.svelte';
   import CardDivider from '$lib/components/primitives/CardDivider.svelte';
   import ControlGroup from '$lib/components/primitives/ControlGroup.svelte';
-  import RangeSlider from '$lib/components/primitives/RangeSlider.svelte';
+  import Slider from '$lib/components/primitives/Slider.svelte';
   import DropdownSelect from '$lib/components/primitives/DropdownSelect.svelte';
   import Button from '$lib/components/primitives/Button.svelte';
   import ToggleButton from '$lib/components/primitives/ToggleButton.svelte';
@@ -25,11 +25,13 @@
     onRegenerate,
     canRegenerate = true,
     onExportSvg = undefined,
+    onSwitchToExplore = undefined,
   }: {
     store: FidenzaParams;
     onRegenerate: () => void;
     canRegenerate?: boolean;
     onExportSvg?(): void;
+    onSwitchToExplore?(): void;
   } = $props();
 
   const palettes = getAllPalettes();
@@ -77,6 +79,7 @@
       cylinder: 'Cylinder Flow',
       beltrami: 'Beltrami',
       custom: 'Custom Formula',
+      constant: 'Constant Angle',
     };
     return labels[type];
   }
@@ -89,8 +92,14 @@
   }
 
   function randomiseSeed() {
-    store.seed = Math.floor(Math.random() * 999999);
+    store.seed = Math.floor(Math.random() * FIDENZA_PARAM_SCHEMA.seed.max);
   }
+
+  const collisionModeOptions: Array<{ value: FidenzaParams['collisionMode']; label: string }> = [
+    { value: 'noOverlap', label: 'No Overlap' },
+    { value: 'relaxed', label: 'Relaxed' },
+    { value: 'anywhereGoes', label: 'Anything Goes' },
+  ];
 
   function addLayer() {
     store.fieldLayers = [...store.fieldLayers, createDefaultLayer('perlin')];
@@ -113,6 +122,13 @@
     if (canvas) downloadPng(canvas, `fidenza-${store.seed}`);
   }
 </script>
+
+{#if store.exploreSeed != null && onSwitchToExplore}
+  <div class="explore-banner">
+    <span class="explore-banner-seed">Explore seed: <code>{store.exploreSeed}</code></span>
+    <Button onclick={onSwitchToExplore}>Back to Explore</Button>
+  </div>
+{/if}
 
 <!-- ─── Seed ─────────────────────────────────────────────────────────────── -->
 <CollapsibleSection title="Seed">
@@ -145,12 +161,12 @@
       </ControlGroup>
 
       <ControlGroup label="Weight — {layer.weight.toFixed(2)}">
-        <RangeSlider bind:value={layer.weight} min={-3} max={3} step={0.05} />
+        <Slider bind:value={layer.weight} min={-3} max={3} step={0.05} />
       </ControlGroup>
 
       {#each Object.entries(FIELD_TYPE_SCHEMA[layer.type]) as [param, meta] (param)}
         <ControlGroup label="{meta.label} — {((layer as unknown as Record<string, number>)[param] ?? 0).toFixed(4)}">
-          <RangeSlider
+          <Slider
             bind:value={(layer as unknown as Record<string, number>)[param]}
             min={meta.min}
             max={meta.max}
@@ -194,44 +210,63 @@
 <CollapsibleSection title="Curves">
   <SidebarCard>
     <ControlGroup label="Step length — {store.stepLength}">
-      <RangeSlider bind:value={store.stepLength} min={FIDENZA_PARAM_SCHEMA.stepLength.min} max={FIDENZA_PARAM_SCHEMA.stepLength.max} step={FIDENZA_PARAM_SCHEMA.stepLength.step} />
+      <Slider bind:value={store.stepLength} min={FIDENZA_PARAM_SCHEMA.stepLength.min} max={FIDENZA_PARAM_SCHEMA.stepLength.max} step={FIDENZA_PARAM_SCHEMA.stepLength.step} />
     </ControlGroup>
     <ControlGroup label="Angle divisor — {store.angleDivisor === 0 ? 'off' : store.angleDivisor}">
-      <RangeSlider bind:value={store.angleDivisor} min={FIDENZA_PARAM_SCHEMA.angleDivisor.min} max={FIDENZA_PARAM_SCHEMA.angleDivisor.max} step={FIDENZA_PARAM_SCHEMA.angleDivisor.step} />
+      <Slider bind:value={store.angleDivisor} min={FIDENZA_PARAM_SCHEMA.angleDivisor.min} max={FIDENZA_PARAM_SCHEMA.angleDivisor.max} step={FIDENZA_PARAM_SCHEMA.angleDivisor.step} />
     </ControlGroup>
     <ControlGroup label="Max steps — {store.maxSteps}">
-      <RangeSlider bind:value={store.maxSteps} min={FIDENZA_PARAM_SCHEMA.maxSteps.min} max={FIDENZA_PARAM_SCHEMA.maxSteps.max} step={FIDENZA_PARAM_SCHEMA.maxSteps.step} />
+      <Slider bind:value={store.maxSteps} min={FIDENZA_PARAM_SCHEMA.maxSteps.min} max={FIDENZA_PARAM_SCHEMA.maxSteps.max} step={FIDENZA_PARAM_SCHEMA.maxSteps.step} />
     </ControlGroup>
     <CardDivider />
-    <ControlGroup label="Min width — {store.minWidth}">
-      <RangeSlider bind:value={store.minWidth} min={FIDENZA_PARAM_SCHEMA.minWidth.min} max={FIDENZA_PARAM_SCHEMA.minWidth.max} step={FIDENZA_PARAM_SCHEMA.minWidth.step} />
+    <ControlGroup label="Uniform width">
+      <ToggleButton label={store.uniformWidth ? 'On' : 'Off'} bind:active={store.uniformWidth} />
     </ControlGroup>
-    <ControlGroup label="Max width — {store.maxWidth}">
-      <RangeSlider bind:value={store.maxWidth} min={FIDENZA_PARAM_SCHEMA.maxWidth.min} max={FIDENZA_PARAM_SCHEMA.maxWidth.max} step={FIDENZA_PARAM_SCHEMA.maxWidth.step} />
-    </ControlGroup>
-    <ControlGroup label="Width skew — {store.widthSkew.toFixed(1)}">
-      <RangeSlider bind:value={store.widthSkew} min={FIDENZA_PARAM_SCHEMA.widthSkew.min} max={FIDENZA_PARAM_SCHEMA.widthSkew.max} step={FIDENZA_PARAM_SCHEMA.widthSkew.step} />
-    </ControlGroup>
+    {#if store.uniformWidth}
+      <ControlGroup label="Uniform width value — {store.uniformWidthValue}">
+        <Slider bind:value={store.uniformWidthValue} min={FIDENZA_PARAM_SCHEMA.uniformWidthValue.min} max={FIDENZA_PARAM_SCHEMA.uniformWidthValue.max} step={FIDENZA_PARAM_SCHEMA.uniformWidthValue.step} />
+      </ControlGroup>
+    {:else}
+      <ControlGroup label="Min width — {store.minWidth}">
+        <Slider bind:value={store.minWidth} min={FIDENZA_PARAM_SCHEMA.minWidth.min} max={FIDENZA_PARAM_SCHEMA.minWidth.max} step={FIDENZA_PARAM_SCHEMA.minWidth.step} />
+      </ControlGroup>
+      <ControlGroup label="Max width — {store.maxWidth}">
+        <Slider bind:value={store.maxWidth} min={FIDENZA_PARAM_SCHEMA.maxWidth.min} max={FIDENZA_PARAM_SCHEMA.maxWidth.max} step={FIDENZA_PARAM_SCHEMA.maxWidth.step} />
+      </ControlGroup>
+      <ControlGroup label="Width skew — {store.widthSkew.toFixed(1)}">
+        <Slider bind:value={store.widthSkew} min={FIDENZA_PARAM_SCHEMA.widthSkew.min} max={FIDENZA_PARAM_SCHEMA.widthSkew.max} step={FIDENZA_PARAM_SCHEMA.widthSkew.step} />
+      </ControlGroup>
+    {/if}
     <CardDivider />
-    <ControlGroup label="Collision margin — {store.collisionMargin}">
-      <RangeSlider bind:value={store.collisionMargin} min={FIDENZA_PARAM_SCHEMA.collisionMargin.min} max={FIDENZA_PARAM_SCHEMA.collisionMargin.max} step={FIDENZA_PARAM_SCHEMA.collisionMargin.step} />
+    <ControlGroup label="Collision mode">
+      <DropdownSelect bind:value={store.collisionMode} options={collisionModeOptions} />
     </ControlGroup>
+    {#if store.collisionMode === 'noOverlap'}
+      <ControlGroup label="Collision margin — {store.collisionMargin}">
+        <Slider bind:value={store.collisionMargin} min={FIDENZA_PARAM_SCHEMA.collisionMargin.min} max={FIDENZA_PARAM_SCHEMA.collisionMargin.max} step={FIDENZA_PARAM_SCHEMA.collisionMargin.step} />
+      </ControlGroup>
+    {/if}
     <CardDivider />
-    <ControlGroup label="Chunk min length — {store.chunkMinLen}">
-      <RangeSlider bind:value={store.chunkMinLen} min={FIDENZA_PARAM_SCHEMA.chunkMinLen.min} max={FIDENZA_PARAM_SCHEMA.chunkMinLen.max} step={FIDENZA_PARAM_SCHEMA.chunkMinLen.step} />
+    <ControlGroup label="Square chunks">
+      <ToggleButton label={store.squareChunks ? 'On' : 'Off'} bind:active={store.squareChunks} />
     </ControlGroup>
-    <ControlGroup label="Chunk max length — {store.chunkMaxLen}">
-      <RangeSlider bind:value={store.chunkMaxLen} min={FIDENZA_PARAM_SCHEMA.chunkMaxLen.min} max={FIDENZA_PARAM_SCHEMA.chunkMaxLen.max} step={FIDENZA_PARAM_SCHEMA.chunkMaxLen.step} />
-    </ControlGroup>
-    <ControlGroup label="Chunk skew — {store.chunkSkew.toFixed(1)}">
-      <RangeSlider bind:value={store.chunkSkew} min={FIDENZA_PARAM_SCHEMA.chunkSkew.min} max={FIDENZA_PARAM_SCHEMA.chunkSkew.max} step={FIDENZA_PARAM_SCHEMA.chunkSkew.step} />
-    </ControlGroup>
+    {#if !store.squareChunks}
+      <ControlGroup label="Chunk min length — {store.chunkMinLen}">
+        <Slider bind:value={store.chunkMinLen} min={FIDENZA_PARAM_SCHEMA.chunkMinLen.min} max={FIDENZA_PARAM_SCHEMA.chunkMinLen.max} step={FIDENZA_PARAM_SCHEMA.chunkMinLen.step} />
+      </ControlGroup>
+      <ControlGroup label="Chunk max length — {store.chunkMaxLen}">
+        <Slider bind:value={store.chunkMaxLen} min={FIDENZA_PARAM_SCHEMA.chunkMaxLen.min} max={FIDENZA_PARAM_SCHEMA.chunkMaxLen.max} step={FIDENZA_PARAM_SCHEMA.chunkMaxLen.step} />
+      </ControlGroup>
+      <ControlGroup label="Chunk skew — {store.chunkSkew.toFixed(1)}">
+        <Slider bind:value={store.chunkSkew} min={FIDENZA_PARAM_SCHEMA.chunkSkew.min} max={FIDENZA_PARAM_SCHEMA.chunkSkew.max} step={FIDENZA_PARAM_SCHEMA.chunkSkew.step} />
+      </ControlGroup>
+    {/if}
     <CardDivider />
     <ControlGroup label="Spawn attempts — {store.maxSpawnAttempts}">
-      <RangeSlider bind:value={store.maxSpawnAttempts} min={FIDENZA_PARAM_SCHEMA.maxSpawnAttempts.min} max={FIDENZA_PARAM_SCHEMA.maxSpawnAttempts.max} step={FIDENZA_PARAM_SCHEMA.maxSpawnAttempts.step} />
+      <Slider bind:value={store.maxSpawnAttempts} min={FIDENZA_PARAM_SCHEMA.maxSpawnAttempts.min} max={FIDENZA_PARAM_SCHEMA.maxSpawnAttempts.max} step={FIDENZA_PARAM_SCHEMA.maxSpawnAttempts.step} />
     </ControlGroup>
     <ControlGroup label="Min curve length — {store.minCurveLength}">
-      <RangeSlider bind:value={store.minCurveLength} min={FIDENZA_PARAM_SCHEMA.minCurveLength.min} max={FIDENZA_PARAM_SCHEMA.minCurveLength.max} step={FIDENZA_PARAM_SCHEMA.minCurveLength.step} />
+      <Slider bind:value={store.minCurveLength} min={FIDENZA_PARAM_SCHEMA.minCurveLength.min} max={FIDENZA_PARAM_SCHEMA.minCurveLength.max} step={FIDENZA_PARAM_SCHEMA.minCurveLength.step} />
     </ControlGroup>
   </SidebarCard>
 </CollapsibleSection>
@@ -249,28 +284,28 @@
     {#if store.renderMode === 'superBlocks'}
       <CardDivider />
       <ControlGroup label="Edge stroke weight — {store.edgeStrokeWeight}">
-        <RangeSlider bind:value={store.edgeStrokeWeight} min={FIDENZA_PARAM_SCHEMA.edgeStrokeWeight.min} max={FIDENZA_PARAM_SCHEMA.edgeStrokeWeight.max} step={FIDENZA_PARAM_SCHEMA.edgeStrokeWeight.step} />
+        <Slider bind:value={store.edgeStrokeWeight} min={FIDENZA_PARAM_SCHEMA.edgeStrokeWeight.min} max={FIDENZA_PARAM_SCHEMA.edgeStrokeWeight.max} step={FIDENZA_PARAM_SCHEMA.edgeStrokeWeight.step} />
       </ControlGroup>
       {#if store.edgeStrokeWeight > 0}
         <ControlGroup label="Edge stroke opacity — {store.edgeStrokeOpacity}%">
-          <RangeSlider bind:value={store.edgeStrokeOpacity} min={FIDENZA_PARAM_SCHEMA.edgeStrokeOpacity.min} max={FIDENZA_PARAM_SCHEMA.edgeStrokeOpacity.max} step={FIDENZA_PARAM_SCHEMA.edgeStrokeOpacity.step} />
+          <Slider bind:value={store.edgeStrokeOpacity} min={FIDENZA_PARAM_SCHEMA.edgeStrokeOpacity.min} max={FIDENZA_PARAM_SCHEMA.edgeStrokeOpacity.max} step={FIDENZA_PARAM_SCHEMA.edgeStrokeOpacity.step} />
         </ControlGroup>
       {/if}
       <ControlGroup label="Boil amount — {store.boilAmount}">
-        <RangeSlider bind:value={store.boilAmount} min={FIDENZA_PARAM_SCHEMA.boilAmount.min} max={FIDENZA_PARAM_SCHEMA.boilAmount.max} step={FIDENZA_PARAM_SCHEMA.boilAmount.step} />
+        <Slider bind:value={store.boilAmount} min={FIDENZA_PARAM_SCHEMA.boilAmount.min} max={FIDENZA_PARAM_SCHEMA.boilAmount.max} step={FIDENZA_PARAM_SCHEMA.boilAmount.step} />
       </ControlGroup>
     {/if}
 
     {#if store.renderMode === 'softShapes'}
       <CardDivider />
       <ControlGroup label="Stroke density — {store.softStrokeDensity.toFixed(1)}">
-        <RangeSlider bind:value={store.softStrokeDensity} min={FIDENZA_PARAM_SCHEMA.softStrokeDensity.min} max={FIDENZA_PARAM_SCHEMA.softStrokeDensity.max} step={FIDENZA_PARAM_SCHEMA.softStrokeDensity.step} />
+        <Slider bind:value={store.softStrokeDensity} min={FIDENZA_PARAM_SCHEMA.softStrokeDensity.min} max={FIDENZA_PARAM_SCHEMA.softStrokeDensity.max} step={FIDENZA_PARAM_SCHEMA.softStrokeDensity.step} />
       </ControlGroup>
       <ControlGroup label="Stroke noise — {store.softStrokeNoise}">
-        <RangeSlider bind:value={store.softStrokeNoise} min={FIDENZA_PARAM_SCHEMA.softStrokeNoise.min} max={FIDENZA_PARAM_SCHEMA.softStrokeNoise.max} step={FIDENZA_PARAM_SCHEMA.softStrokeNoise.step} />
+        <Slider bind:value={store.softStrokeNoise} min={FIDENZA_PARAM_SCHEMA.softStrokeNoise.min} max={FIDENZA_PARAM_SCHEMA.softStrokeNoise.max} step={FIDENZA_PARAM_SCHEMA.softStrokeNoise.step} />
       </ControlGroup>
       <ControlGroup label="Stroke opacity — {store.softStrokeOpacity}%">
-        <RangeSlider bind:value={store.softStrokeOpacity} min={FIDENZA_PARAM_SCHEMA.softStrokeOpacity.min} max={FIDENZA_PARAM_SCHEMA.softStrokeOpacity.max} step={FIDENZA_PARAM_SCHEMA.softStrokeOpacity.step} />
+        <Slider bind:value={store.softStrokeOpacity} min={FIDENZA_PARAM_SCHEMA.softStrokeOpacity.min} max={FIDENZA_PARAM_SCHEMA.softStrokeOpacity.max} step={FIDENZA_PARAM_SCHEMA.softStrokeOpacity.step} />
       </ControlGroup>
     {/if}
   </SidebarCard>
@@ -280,17 +315,17 @@
 <CollapsibleSection title="Composition">
   <SidebarCard>
     <ControlGroup label="Canvas width — {store.canvasWidth}px">
-      <RangeSlider bind:value={store.canvasWidth} min={FIDENZA_PARAM_SCHEMA.canvasWidth.min} max={FIDENZA_PARAM_SCHEMA.canvasWidth.max} step={FIDENZA_PARAM_SCHEMA.canvasWidth.step} />
+      <Slider bind:value={store.canvasWidth} min={FIDENZA_PARAM_SCHEMA.canvasWidth.min} max={FIDENZA_PARAM_SCHEMA.canvasWidth.max} step={FIDENZA_PARAM_SCHEMA.canvasWidth.step} />
     </ControlGroup>
     <ControlGroup label="Canvas height — {store.canvasHeight}px">
-      <RangeSlider bind:value={store.canvasHeight} min={FIDENZA_PARAM_SCHEMA.canvasHeight.min} max={FIDENZA_PARAM_SCHEMA.canvasHeight.max} step={FIDENZA_PARAM_SCHEMA.canvasHeight.step} />
+      <Slider bind:value={store.canvasHeight} min={FIDENZA_PARAM_SCHEMA.canvasHeight.min} max={FIDENZA_PARAM_SCHEMA.canvasHeight.max} step={FIDENZA_PARAM_SCHEMA.canvasHeight.step} />
     </ControlGroup>
     <CardDivider />
     <ControlGroup label="Border width — {store.borderWidth}">
-      <RangeSlider bind:value={store.borderWidth} min={FIDENZA_PARAM_SCHEMA.borderWidth.min} max={FIDENZA_PARAM_SCHEMA.borderWidth.max} step={FIDENZA_PARAM_SCHEMA.borderWidth.step} />
+      <Slider bind:value={store.borderWidth} min={FIDENZA_PARAM_SCHEMA.borderWidth.min} max={FIDENZA_PARAM_SCHEMA.borderWidth.max} step={FIDENZA_PARAM_SCHEMA.borderWidth.step} />
     </ControlGroup>
     <ControlGroup label="Margin inset — {store.marginInset}">
-      <RangeSlider bind:value={store.marginInset} min={FIDENZA_PARAM_SCHEMA.marginInset.min} max={FIDENZA_PARAM_SCHEMA.marginInset.max} step={FIDENZA_PARAM_SCHEMA.marginInset.step} />
+      <Slider bind:value={store.marginInset} min={FIDENZA_PARAM_SCHEMA.marginInset.min} max={FIDENZA_PARAM_SCHEMA.marginInset.max} step={FIDENZA_PARAM_SCHEMA.marginInset.step} />
     </ControlGroup>
   </SidebarCard>
 </CollapsibleSection>
@@ -344,6 +379,24 @@
 </div>
 
 <style>
+  .explore-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    margin-bottom: 12px;
+    background: var(--bg-neutral);
+    border: 1px solid var(--border-control);
+    border-radius: var(--radius-sm);
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .explore-banner code {
+    font-family: var(--font-mono);
+    color: var(--text);
+  }
+
   .seed-row {
     display: flex;
     gap: 6px;

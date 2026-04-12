@@ -41,3 +41,22 @@ function isValidPayload(value: unknown): value is UrlStatePayload {
   if (typeof obj['params'] !== 'object' || obj['params'] === null) return false;
   return true;
 }
+
+// ─── Explore hash (integer seed, no prefix) ──────────────────────────────────
+
+export function isExploreHash(hash: string): boolean {
+  return decodeExploreHash(hash) !== null;
+}
+
+export function decodeExploreHash(hash: string): number | null {
+  if (!hash || hash === '#') return null;
+  const raw = hash.startsWith('#') ? hash.slice(1) : hash;
+  if (!raw || !/^\d+$/.test(raw)) return null;
+  const num = parseInt(raw, 10);
+  if (!isFinite(num) || num < 0) return null;
+  return num;
+}
+
+export function encodeExploreHash(seed: number): string {
+  return `#${seed}`;
+}

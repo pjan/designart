@@ -6,7 +6,9 @@
   import ButtonDemo from '../_demos/Button.svelte';
   import SliderDemo from '../_demos/Slider.svelte';
   import DropdownSelectDemo from '../_demos/DropdownSelect.svelte';
+  import ToggleSwitchDemo from '../_demos/ToggleSwitch.svelte';
   import ToggleButtonDemo from '../_demos/ToggleButton.svelte';
+  import ChipGroupDemo from '../_demos/ChipGroup.svelte';
   import SegmentedControlDemo from '../_demos/SegmentedControl.svelte';
   import CollapsibleSectionDemo from '../_demos/CollapsibleSection.svelte';
   import NumberInputDemo from '../_demos/NumberInput.svelte';
@@ -16,7 +18,9 @@
     button: ButtonDemo,
     slider: SliderDemo,
     'dropdown-select': DropdownSelectDemo,
+    'toggle-switch': ToggleSwitchDemo,
     'toggle-button': ToggleButtonDemo,
+    'chip-group': ChipGroupDemo,
     'segmented-control': SegmentedControlDemo,
     'collapsible-section': CollapsibleSectionDemo,
     'number-input': NumberInputDemo,

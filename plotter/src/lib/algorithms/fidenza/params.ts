@@ -47,6 +47,11 @@ export interface FidenzaParams extends Record<string, unknown> {
   chunkMinLen: number;
   chunkMaxLen: number;
   angleDivisor: number;
+  uniformWidth: boolean;
+  uniformWidthValue: number;
+  squareChunks: boolean;
+  collisionMode: 'noOverlap' | 'relaxed' | 'anywhereGoes';
+  exploreSeed: number | null;
 }
 
 // ─── Schema types ─────────────────────────────────────────────────────────────
@@ -60,16 +65,16 @@ type FidenzaParamMeta = Partial<Record<NumericFidenzaKeys, NumericMeta>>;
 // ─── FIDENZA_PARAM_SCHEMA ─────────────────────────────────────────────────────
 
 export const FIDENZA_PARAM_SCHEMA = {
-  seed:              { min: 0,    max: 999999, step: 1,      label: 'Seed' },
+  seed:              { min: 0,    max: 1073741823, step: 1,   label: 'Seed' },
   canvasWidth:       { min: 500,  max: 3000,   step: 100,    label: 'Canvas width' },
   canvasHeight:      { min: 500,  max: 3000,   step: 100,    label: 'Canvas height' },
   borderWidth:       { min: 0,    max: 150,    step: 5,      label: 'Border width' },
   stepLength:        { min: 1,    max: 20,     step: 1,      label: 'Step length' },
   maxSteps:          { min: 50,   max: 2000,   step: 50,     label: 'Max steps' },
   minCurveLength:    { min: 3,    max: 50,     step: 1,      label: 'Min curve length' },
-  maxSpawnAttempts:  { min: 500,  max: 10000,  step: 500,    label: 'Spawn attempts' },
+  maxSpawnAttempts:  { min: 500,  max: 25000,  step: 500,    label: 'Spawn attempts' },
   minWidth:          { min: 2,    max: 50,     step: 1,      label: 'Min width' },
-  maxWidth:          { min: 10,   max: 200,    step: 1,      label: 'Max width' },
+  maxWidth:          { min: 10,   max: 400,    step: 5,      label: 'Max width' },
   widthSkew:         { min: -1,   max: 1,      step: 0.1,    label: 'Width skew' },
   chunkSkew:         { min: -1,   max: 1,      step: 0.1,    label: 'Chunk skew' },
   collisionMargin:   { min: 0,    max: 15,     step: 0.5,    label: 'Collision margin' },
@@ -78,11 +83,12 @@ export const FIDENZA_PARAM_SCHEMA = {
   boilAmount:        { min: 0,    max: 30,     step: 1,      label: 'Boil amount' },
   marginInset:       { min: 0,    max: 150,    step: 5,      label: 'Margin inset' },
   chunkMinLen:       { min: 3,    max: 30,     step: 1,      label: 'Chunk min length' },
-  chunkMaxLen:       { min: 5,    max: 60,     step: 1,      label: 'Chunk max length' },
+  chunkMaxLen:       { min: 5,    max: 100,    step: 1,      label: 'Chunk max length' },
   softStrokeDensity: { min: 0.1,  max: 2,      step: 0.1,    label: 'Stroke density' },
   softStrokeNoise:   { min: 0,    max: 15,     step: 0.5,    label: 'Stroke noise' },
   softStrokeOpacity: { min: 10,   max: 100,    step: 5,      label: 'Stroke opacity' },
   angleDivisor:      { min: 0,    max: 10,     step: 1,      label: 'Angle divisor' },
+  uniformWidthValue: { min: 1,    max: 400,    step: 1,      label: 'Uniform width value' },
 } satisfies FidenzaParamMeta;
 
 // ─── Defaults ─────────────────────────────────────────────────────────────────
@@ -98,7 +104,7 @@ export function createFidenzaParams(): FidenzaParams {
     maxSteps:          500,
     minCurveLength:    10,
     maxSpawnAttempts:  5000,
-    maxGenerationTime: 5000,
+    maxGenerationTime: 60000,
     minWidth:          5,
     maxWidth:          100,
     widthSkew:         -0.5,
@@ -118,6 +124,11 @@ export function createFidenzaParams(): FidenzaParams {
     chunkMinLen:       8,
     chunkMaxLen:       40,
     angleDivisor:      0,
+    uniformWidth:      false,
+    uniformWidthValue: 30,
+    squareChunks:      false,
+    collisionMode:     'noOverlap' as const,
+    exploreSeed:       null,
   };
 }
 

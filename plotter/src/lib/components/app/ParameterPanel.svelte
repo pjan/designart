@@ -1,13 +1,14 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
 
-  let { title = '', children }: { title?: string; children?: Snippet } = $props();
+  let { title = '', children, header }: { title?: string; children?: Snippet; header?: Snippet } = $props();
 </script>
 
 <aside class="parameter-panel">
-  {#if title}
+  {#if title || header}
     <header class="panel-header">
-      <h2 class="panel-title">{title}</h2>
+      {#if title}<h2 class="panel-title">{title}</h2>{/if}
+      {@render header?.()}
     </header>
   {/if}
   <div class="panel-content">

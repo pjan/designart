@@ -1,4 +1,5 @@
 import type { Rng } from './rng.ts';
+import { hsbToHex } from '$lib/color/convert.ts';
 
 export interface PaletteColor {
   readonly hex: string;
@@ -10,23 +11,210 @@ export interface Palette {
   readonly name: string;
   readonly background: string;
   readonly colors: readonly PaletteColor[];
+  readonly pickColorFn?: (rnd: () => number) => string;
+  readonly pickBackgroundFn?: (seed: number) => string;
 }
 
-// Ported from fidenza/sketch.js PALETTES constant.
+// ─── Fidenza palettes (14 source-derived) ────────────────────────────────────
+
 const PALETTES: Record<string, Palette> = {
   luxe: {
     key: 'luxe',
     name: 'Luxe',
-    background: '#F5F0E8',
+    background: '#EAE4D8',
     colors: [
-      { hex: '#D4543A', weight: 3 },
-      { hex: '#E8A547', weight: 2 },
-      { hex: '#2B4162', weight: 3 },
-      { hex: '#F0DCC8', weight: 4 },
-      { hex: '#7B9E89', weight: 1 },
-      { hex: '#1A1A2E', weight: 2 },
+      { hex: '#DB4F54', weight: 5  }, { hex: '#D12A2F', weight: 3  },
+      { hex: '#E0D7C5', weight: 12 }, { hex: '#E67D32', weight: 2  },
+      { hex: '#FCD265', weight: 6  }, { hex: '#FCBC19', weight: 6  },
+      { hex: '#F7B1A1', weight: 3  }, { hex: '#29A691', weight: 4  },
+      { hex: '#B8D9CE', weight: 18 }, { hex: '#121A33', weight: 2  },
+      { hex: '#1F3359', weight: 5  }, { hex: '#315F8C', weight: 5  },
+      { hex: '#7CA9BF', weight: 3  }, { hex: '#543E2F', weight: 17 },
+      { hex: '#3B2B20', weight: 9  }, { hex: '#211812', weight: 3  },
     ],
   },
+
+  rad: {
+    key: 'rad',
+    name: 'Rad',
+    background: '#E0D7C5',
+    colors: [
+      { hex: '#FAF8F5', weight: 60 }, { hex: '#DB4F54', weight: 5  },
+      { hex: '#D12A2F', weight: 2  }, { hex: '#E0D7C5', weight: 5  },
+      { hex: '#E67D32', weight: 5  }, { hex: '#FCD265', weight: 5  },
+      { hex: '#FCBC19', weight: 3  }, { hex: '#B8D9CE', weight: 1  },
+      { hex: '#315F8C', weight: 1  }, { hex: '#7CA9BF', weight: 4  },
+      { hex: '#543E2F', weight: 9  },
+    ],
+  },
+
+  golfSocks: {
+    key: 'golfSocks',
+    name: 'Golf Socks',
+    background: '#66806B',
+    colors: [
+      { hex: '#EAE4D8', weight: 41 }, { hex: '#204973', weight: 15 },
+      { hex: '#15314D', weight: 5  }, { hex: '#F29191', weight: 7  },
+      { hex: '#F2C7C2', weight: 5  }, { hex: '#264D2D', weight: 20 },
+      { hex: '#FCD9B1', weight: 4  }, { hex: '#4D4236', weight: 3  },
+    ],
+  },
+
+  politique: {
+    key: 'politique',
+    name: 'Politique',
+    background: '#E0D7C5',
+    colors: [
+      { hex: '#FAF8F5', weight: 58 }, { hex: '#DB4F54', weight: 2  },
+      { hex: '#FCD265', weight: 20 }, { hex: '#F7B1A1', weight: 15 },
+      { hex: '#315F8C', weight: 5  },
+    ],
+  },
+
+  am: {
+    key: 'am',
+    name: 'AM',
+    background: '#2D1F3D',
+    colors: [
+      { hex: '#2D1F40', weight: 77 }, { hex: '#3D3866', weight: 3  },
+      { hex: '#735980', weight: 5  }, { hex: '#26524D', weight: 6  },
+      { hex: '#59A666', weight: 5  }, { hex: '#CCBFBA', weight: 2  },
+      { hex: '#F0B8AD', weight: 1  }, { hex: '#E8D5AD', weight: 1  },
+    ],
+  },
+
+  rose: {
+    key: 'rose',
+    name: 'Rose',
+    background: '#475C50',
+    colors: [
+      { hex: '#617A6E', weight: 50 }, { hex: '#3B5247', weight: 5  },
+      { hex: '#E61A40', weight: 5  }, { hex: '#CC3D59', weight: 5  },
+      { hex: '#B21435', weight: 5  }, { hex: '#FFD6CC', weight: 20 },
+      { hex: '#F7CBBA', weight: 10 },
+    ],
+  },
+
+  baked: {
+    key: 'baked',
+    name: 'Baked',
+    background: '#E0D7C5',
+    colors: [
+      { hex: '#FAF8F5', weight: 20 }, { hex: '#F7B1A1', weight: 5  },
+      { hex: '#F7DDD3', weight: 10 }, { hex: '#3F8C43', weight: 50 },
+      { hex: '#CAE6CB', weight: 10 }, { hex: '#634D3A', weight: 5  },
+    ],
+  },
+
+  whiteMono: {
+    key: 'whiteMono',
+    name: 'White Mono',
+    background: '#E0D7C5',
+    colors: [
+      { hex: '#FAF8F5', weight: 100 },
+    ],
+    pickBackgroundFn: (seed: number): string => {
+      const pool = [
+        { hex: '#DB4F54', w: 10 }, { hex: '#D12A2F', w: 10 },
+        { hex: '#E0D7C5', w: 1  }, { hex: '#E67D32', w: 10 },
+        { hex: '#FCD265', w: 4  }, { hex: '#FCBC19', w: 5  },
+        { hex: '#F7B1A1', w: 10 }, { hex: '#29A691', w: 10 },
+        { hex: '#121A33', w: 10 }, { hex: '#1F3359', w: 10 },
+        { hex: '#315F8C', w: 10 }, { hex: '#3B2B20', w: 2  },
+        { hex: '#211812', w: 2  }, { hex: '#1A1A1A', w: 9  },
+      ];
+      const total = pool.reduce((s, c) => s + c.w, 0);
+      let pick = (seed >>> 0) % total;
+      for (const entry of pool) {
+        pick -= entry.w;
+        if (pick < 0) return entry.hex;
+      }
+      return pool[0]!.hex;
+    },
+  },
+
+  black: {
+    key: 'black',
+    name: 'Black',
+    background: '#1A1A1A',
+    colors: [
+      { hex: '#EAE4D8', weight: 15 },
+      { hex: '#1A1A1A', weight: 85 },
+    ],
+  },
+
+  partyTime: {
+    key: 'partyTime',
+    name: 'Party Time',
+    background: '#0A1433',
+    colors: [
+      { hex: '#E61A50', weight: 3 }, { hex: '#E61A6E', weight: 3 },
+      { hex: '#D91AC2', weight: 2 }, { hex: '#E63680', weight: 3 },
+      { hex: '#F04040', weight: 2 },
+    ],
+    pickColorFn: (rnd: () => number): string => {
+      const u1 = Math.max(1e-10, rnd()), u2 = rnd();
+      const mag = Math.sqrt(-2 * Math.log(u1));
+      const z0 = mag * Math.cos(2 * Math.PI * u2);
+      const z1 = mag * Math.sin(2 * Math.PI * u2);
+      const h = ((350 + z0 * 30) % 360 + 360) % 360;
+      const s = Math.max(40, Math.min(95, 65 + z1 * 8));
+      const b = Math.max(60, Math.min(100, 85 + z0 * 5));
+      return hsbToHex(h, s, b);
+    },
+  },
+
+  cool: {
+    key: 'cool',
+    name: 'Cool',
+    background: '#E0D7C5',
+    colors: [
+      { hex: '#E0D7C5', weight: 13 }, { hex: '#FCD265', weight: 1  },
+      { hex: '#D1CCEA', weight: 3  }, { hex: '#29A691', weight: 10 },
+      { hex: '#CDE3E0', weight: 4  }, { hex: '#B8D9CE', weight: 4  },
+      { hex: '#121A33', weight: 11 }, { hex: '#1F3359', weight: 15 },
+      { hex: '#315F8C', weight: 25 }, { hex: '#7CA9BF', weight: 10 },
+      { hex: '#543E2F', weight: 1  }, { hex: '#3B2B20', weight: 4  },
+      { hex: '#211812', weight: 2  },
+    ],
+  },
+
+  whiteOnCream: {
+    key: 'whiteOnCream',
+    name: 'White on Cream',
+    background: '#EAE4D8',
+    colors: [
+      { hex: '#FAF8F5', weight: 100 },
+    ],
+  },
+
+  darkLifestyle: {
+    key: 'darkLifestyle',
+    name: 'Dark Lifestyle',
+    background: '#1A1A1A',
+    colors: [
+      { hex: '#212121', weight: 20 }, { hex: '#292929', weight: 48 },
+      { hex: '#303030', weight: 20 }, { hex: '#383838', weight: 10 },
+      { hex: '#404040', weight: 2  },
+    ],
+  },
+
+  luxeDerived: {
+    key: 'luxeDerived',
+    name: 'Luxe-Derived',
+    background: '#E0D7C5',
+    colors: [
+      { hex: '#B8D9CE', weight: 30 }, { hex: '#7CA9BF', weight: 20 },
+      { hex: '#DB4F54', weight: 3  }, { hex: '#D12A2F', weight: 2  },
+      { hex: '#E0D7C5', weight: 8  }, { hex: '#FCD265', weight: 4  },
+      { hex: '#FCBC19', weight: 4  }, { hex: '#29A691', weight: 5  },
+      { hex: '#1F3359', weight: 4  }, { hex: '#315F8C', weight: 4  },
+      { hex: '#543E2F', weight: 8  }, { hex: '#3B2B20', weight: 5  },
+    ],
+  },
+
+  // ─── Non-Fidenza palettes (creative variety) ──────────────────────────────
+
   earthy: {
     key: 'earthy',
     name: 'Earthy',
@@ -156,130 +344,6 @@ const PALETTES: Record<string, Palette> = {
       { hex: '#A8CCC4', weight: 2 },
       { hex: '#E2D5C3', weight: 3 },
       { hex: '#6B8E5E', weight: 1 },
-    ],
-  },
-  qqlFidenza: {
-    key: 'qqlFidenza',
-    name: 'QQL Fidenza',
-    background: '#E0D7C5',
-    colors: [
-      { hex: '#db4f54', weight: 2 },
-      { hex: '#d12a2f', weight: 2 },
-      { hex: '#e67d32', weight: 2 },
-      { hex: '#fcd265', weight: 2 },
-      { hex: '#fcbc19', weight: 2 },
-      { hex: '#f7b1a1', weight: 2 },
-      { hex: '#e0d7c5', weight: 3 },
-      { hex: '#b8d9ce', weight: 2 },
-      { hex: '#29a691', weight: 2 },
-      { hex: '#121a33', weight: 2 },
-      { hex: '#1f3359', weight: 2 },
-      { hex: '#315f8c', weight: 2 },
-      { hex: '#7ca9bf', weight: 2 },
-      { hex: '#543e2e', weight: 1 },
-      { hex: '#3b2b20', weight: 1 },
-      { hex: '#261c15', weight: 1 },
-    ],
-  },
-  qqlAustin: {
-    key: 'qqlAustin',
-    name: 'QQL Austin',
-    background: '#F2EDE4',
-    colors: [
-      { hex: '#1b73b3', weight: 3 },
-      { hex: '#1c4580', weight: 2 },
-      { hex: '#2e3f73', weight: 2 },
-      { hex: '#dea2a9', weight: 2 },
-      { hex: '#459299', weight: 2 },
-      { hex: '#a9c4bd', weight: 3 },
-      { hex: '#f0c030', weight: 2 },
-      { hex: '#e05b22', weight: 2 },
-      { hex: '#4d3c2e', weight: 1 },
-      { hex: '#ebb4a0', weight: 2 },
-    ],
-  },
-  qqlBerlin: {
-    key: 'qqlBerlin',
-    name: 'QQL Berlin',
-    background: '#1a1f2b',
-    colors: [
-      { hex: '#384f66', weight: 3 },
-      { hex: '#243e59', weight: 2 },
-      { hex: '#e68627', weight: 2 },
-      { hex: '#a62714', weight: 2 },
-      { hex: '#751a1a', weight: 1 },
-      { hex: '#1d2e45', weight: 2 },
-      { hex: '#1f2445', weight: 2 },
-      { hex: '#1f403d', weight: 2 },
-      { hex: '#40232a', weight: 1 },
-    ],
-  },
-  qqlEdinburgh: {
-    key: 'qqlEdinburgh',
-    name: 'QQL Edinburgh',
-    background: '#F5F2EB',
-    colors: [
-      { hex: '#f5f2eb', weight: 3 },
-      { hex: '#f29991', weight: 2 },
-      { hex: '#de351b', weight: 2 },
-      { hex: '#385766', weight: 2 },
-      { hex: '#594a3a', weight: 2 },
-      { hex: '#de4b1b', weight: 2 },
-      { hex: '#f0851a', weight: 2 },
-      { hex: '#f7b819', weight: 2 },
-      { hex: '#fabf3e', weight: 2 },
-      { hex: '#1f403a', weight: 1 },
-      { hex: '#24593e', weight: 1 },
-    ],
-  },
-  qqlMiami: {
-    key: 'qqlMiami',
-    name: 'QQL Miami',
-    background: '#F0F0F0',
-    colors: [
-      { hex: '#e0e0e0', weight: 3 },
-      { hex: '#f2bdc6', weight: 2 },
-      { hex: '#4e9fd9', weight: 3 },
-      { hex: '#89cdf0', weight: 3 },
-      { hex: '#f0b96c', weight: 2 },
-      { hex: '#f2d055', weight: 2 },
-      { hex: '#96d8d9', weight: 2 },
-      { hex: '#7670ba', weight: 2 },
-    ],
-  },
-  qqlSeattle: {
-    key: 'qqlSeattle',
-    name: 'QQL Seattle',
-    background: '#1f2933',
-    colors: [
-      { hex: '#62879e', weight: 3 },
-      { hex: '#46698c', weight: 2 },
-      { hex: '#ebc26a', weight: 2 },
-      { hex: '#f2b32c', weight: 2 },
-      { hex: '#babd9d', weight: 2 },
-      { hex: '#888c70', weight: 2 },
-      { hex: '#33402d', weight: 2 },
-      { hex: '#3d4d36', weight: 2 },
-      { hex: '#242621', weight: 1 },
-      { hex: '#1f2933', weight: 2 },
-      { hex: '#b3b19d', weight: 2 },
-      { hex: '#d9cfba', weight: 2 },
-    ],
-  },
-  qqlSeoul: {
-    key: 'qqlSeoul',
-    name: 'QQL Seoul',
-    background: '#C7BFB3',
-    colors: [
-      { hex: '#8093a6', weight: 3 },
-      { hex: '#516d94', weight: 2 },
-      { hex: '#343e4d', weight: 2 },
-      { hex: '#d47985', weight: 2 },
-      { hex: '#cc959c', weight: 2 },
-      { hex: '#c7bfb3', weight: 3 },
-      { hex: '#94798b', weight: 2 },
-      { hex: '#39394d', weight: 2 },
-      { hex: '#102440', weight: 1 },
     ],
   },
 };

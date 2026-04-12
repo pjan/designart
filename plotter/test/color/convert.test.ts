@@ -19,6 +19,7 @@ import {
   labToSrgb,
   srgbToLch,
   lchToSrgb,
+  hsbToHex,
 } from '../../src/lib/color/convert.js';
 import type { ColorFormat } from '../../src/lib/color/convert.js';
 
@@ -230,5 +231,39 @@ describe('computePopoverPosition', () => {
       800,
     );
     expect(pos.top).toBe(800 - 420);
+  });
+});
+
+describe('hsbToHex', () => {
+  it('converts pure red (0, 100, 100)', () => {
+    expect(hsbToHex(0, 100, 100)).toBe('#ff0000');
+  });
+
+  it('converts pure green (120, 100, 100)', () => {
+    expect(hsbToHex(120, 100, 100)).toBe('#00ff00');
+  });
+
+  it('converts pure blue (240, 100, 100)', () => {
+    expect(hsbToHex(240, 100, 100)).toBe('#0000ff');
+  });
+
+  it('converts white (0, 0, 100)', () => {
+    expect(hsbToHex(0, 0, 100)).toBe('#ffffff');
+  });
+
+  it('converts black (0, 0, 0)', () => {
+    expect(hsbToHex(0, 0, 0)).toBe('#000000');
+  });
+
+  it('converts a mid-tone color (210, 65, 55)', () => {
+    // HSB(210, 65, 55) → blue palette entry from spec
+    const hex = hsbToHex(210, 65, 55);
+    expect(hex).toMatch(/^#[0-9a-f]{6}$/);
+    // Should be a dark blue — verify components are in right ballpark
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    expect(r).toBeLessThan(80);
+    expect(b).toBeGreaterThan(100);
   });
 });

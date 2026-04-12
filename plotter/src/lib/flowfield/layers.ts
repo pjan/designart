@@ -3,7 +3,7 @@
 export const FIELD_TYPES = [
   'perlin', 'curl', 'vortex', 'spiral', 'sinusoidal',
   'dipole', 'perlinVortex', 'domainWarp', 'streamFunction',
-  'ridged', 'cylinder', 'beltrami', 'custom',
+  'ridged', 'cylinder', 'beltrami', 'custom', 'constant',
 ] as const;
 
 export type FieldType = (typeof FIELD_TYPES)[number];
@@ -15,8 +15,12 @@ export type FieldType = (typeof FIELD_TYPES)[number];
 export interface FieldLayer {
   type: FieldType;
   weight: number;
-  noiseScale: number;       // perlin, curl, spiral, sinusoidal, perlinVortex, domainWarp, streamFunction, ridged, beltrami
-  angleMultiplier: number;  // perlin, sinusoidal, perlinVortex, domainWarp, ridged, beltrami
+  noiseScale: number;       // perlin, curl, perlinVortex, domainWarp, streamFunction, ridged, beltrami
+  angleMultiplier: number;  // perlin, perlinVortex, domainWarp, ridged, beltrami
+  angle: number;            // constant — base angle in radians [0, 2π)
+  spiralRamp: number;       // spiral — angular ramp rate per pixel
+  frequency: number;        // sinusoidal — spatial frequency
+  phaseOffset: number;      // sinusoidal — phase offset in radians
   warpAmount: number;       // domainWarp
   obstacleRadius: number;   // cylinder
   centerX: number;          // vortex, spiral, dipole, perlinVortex, cylinder
@@ -53,13 +57,13 @@ export const FIELD_TYPE_SCHEMA: Record<FieldType, FieldLayerMeta> = {
     centerY: { min: -0.5, max: 1.5, step: 0.05, label: 'Center Y' },
   },
   spiral: {
-    noiseScale: { min: 0.001, max: 0.015, step: 0.0005, label: 'Noise scale' },
-    centerX:    { min: -0.5,  max: 1.5,   step: 0.05,   label: 'Center X' },
-    centerY:    { min: -0.5,  max: 1.5,   step: 0.05,   label: 'Center Y' },
+    spiralRamp: { min: 0.0005, max: 0.005, step: 0.0001, label: 'Angular ramp' },
+    centerX:    { min: -0.5,   max: 1.5,   step: 0.05,   label: 'Center X' },
+    centerY:    { min: -0.5,   max: 1.5,   step: 0.05,   label: 'Center Y' },
   },
   sinusoidal: {
-    noiseScale:      { min: 0.0005, max: 0.01, step: 0.0005, label: 'Frequency' },
-    angleMultiplier: { min: 0,      max: 4,    step: 0.25,   label: 'Phase offset' },
+    frequency:   { min: 0.0005, max: 0.01, step: 0.0005, label: 'Frequency' },
+    phaseOffset: { min: 0,      max: 6.28, step: 0.393,  label: 'Phase offset (rad)' },
   },
   dipole: {
     centerX:  { min: -0.5, max: 1.5, step: 0.05, label: 'Pole 1 X' },
@@ -96,6 +100,9 @@ export const FIELD_TYPE_SCHEMA: Record<FieldType, FieldLayerMeta> = {
   },
   // custom has no numeric sliders — the formula textarea is rendered directly in the Panel
   custom: {},
+  constant: {
+    angle: { min: 0, max: 6.28, step: 0.393, label: 'Base angle (rad)' },
+  },
 } satisfies Record<FieldType, FieldLayerMeta>;
 
 // ─── Defaults ─────────────────────────────────────────────────────────────────
@@ -105,10 +112,14 @@ export function createDefaultLayer(type: FieldType): FieldLayer {
   return {
     type,
     weight: 1,
-    noiseScale:      schema.noiseScale?.min      ?? 0.001,
-    angleMultiplier: schema.angleMultiplier?.min ?? 1,
-    warpAmount:      schema.warpAmount?.min      ?? 200,
-    obstacleRadius:  schema.obstacleRadius?.min  ?? 0.15,
+    noiseScale:      schema.noiseScale?.min      ?? 0,
+    angleMultiplier: schema.angleMultiplier?.min  ?? 1,
+    angle:           schema.angle?.min            ?? 0,
+    spiralRamp:      schema.spiralRamp?.min       ?? 0.001,
+    frequency:       schema.frequency?.min        ?? 0.001,
+    phaseOffset:     schema.phaseOffset?.min      ?? 0,
+    warpAmount:      schema.warpAmount?.min       ?? 0,
+    obstacleRadius:  schema.obstacleRadius?.min   ?? 0.15,
     centerX:  0.5,
     centerY:  0.5,
     centerX2: 0.67,

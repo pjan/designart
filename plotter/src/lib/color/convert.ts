@@ -155,6 +155,16 @@ export function hsvToSrgb({ h, s, v }: HsvObj): [number, number, number] {
   return [r!, g!, b!];
 }
 
+/**
+ * Convert HSB/HSV (h: 0–360, s: 0–100, b: 0–100) directly to a #rrggbb hex string.
+ * HSB and HSV are the same colour model (Brightness = Value).
+ */
+export function hsbToHex(h: number, s: number, b: number): string {
+  const [r, g, bl] = hsvToSrgb({ h, s, v: b });
+  const toHex = (c: number) => Math.round(Math.max(0, Math.min(1, c)) * 255).toString(16).padStart(2, '0');
+  return `#${toHex(r)}${toHex(g)}${toHex(bl)}`;
+}
+
 // ============================================================================
 // sRGB ↔ CIE XYZ (D65)
 // ============================================================================
