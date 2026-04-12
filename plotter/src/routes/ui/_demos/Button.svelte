@@ -1,20 +1,35 @@
 <script lang="ts">
   import Button from '$lib/components/primitives/Button.svelte';
-  import SidebarCard from '$lib/components/primitives/SidebarCard.svelte';
   import ControlGroup from '$lib/components/primitives/ControlGroup.svelte';
-  import CardDivider from '$lib/components/primitives/CardDivider.svelte';
+  import DemoSection from '../_DemoSection.svelte';
 </script>
 
-<SidebarCard>
-  <ControlGroup label="Default">
+<DemoSection
+  title="Default"
+  description="Standard button. Width is determined by its content."
+  usage={'<Button onclick={handler}>Label</Button>'}
+>
+  <ControlGroup label="Primary action">
     <Button onclick={() => {}}>Click me</Button>
   </ControlGroup>
-  <CardDivider />
-  <ControlGroup label="Full width">
-    <Button variant="full" onclick={() => {}}>Full width button</Button>
+</DemoSection>
+
+<DemoSection
+  title="Full width"
+  description={'variant="full" stretches the button to fill its container. Use for primary actions in a sidebar panel.'}
+  usage={'<Button variant="full" onclick={handler}>Label</Button>'}
+>
+  <ControlGroup label="Generate">
+    <Button variant="full" onclick={() => {}}>Generate artwork</Button>
   </ControlGroup>
-  <CardDivider />
-  <ControlGroup label="Disabled">
+</DemoSection>
+
+<DemoSection
+  title="Disabled"
+  description="The disabled prop prevents interaction and reduces opacity."
+  usage={'<Button disabled>Label</Button>'}
+>
+  <ControlGroup label="Primary action">
     <Button disabled>Disabled</Button>
   </ControlGroup>
-</SidebarCard>
+</DemoSection>

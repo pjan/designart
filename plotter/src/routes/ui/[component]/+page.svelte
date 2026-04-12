@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { components } from '../_registry.js';
+  import PropsTable from '../_PropsTable.svelte';
 
   // Demo components — one import per primitive
   import ButtonDemo from '../_demos/Button.svelte';
-  import RangeSliderDemo from '../_demos/RangeSlider.svelte';
+  import SliderDemo from '../_demos/Slider.svelte';
   import DropdownSelectDemo from '../_demos/DropdownSelect.svelte';
   import ToggleButtonDemo from '../_demos/ToggleButton.svelte';
   import CollapsibleSectionDemo from '../_demos/CollapsibleSection.svelte';
@@ -13,7 +13,7 @@
 
   const demoMap: Record<string, unknown> = {
     button: ButtonDemo,
-    'range-slider': RangeSliderDemo,
+    slider: SliderDemo,
     'dropdown-select': DropdownSelectDemo,
     'toggle-button': ToggleButtonDemo,
     'collapsible-section': CollapsibleSectionDemo,
@@ -25,36 +25,25 @@
 
   const entry = $derived(components.find((c) => c.slug === data.component));
   const DemoComponent = $derived(demoMap[data.component]);
-
-  let panelEl = $state<HTMLElement | undefined>();
-  let panelWidth = $state(300);
-
-  onMount(() => {
-    if (!panelEl) return;
-    const observer = new ResizeObserver((entries) => {
-      const e = entries[0];
-      if (e) panelWidth = Math.round(e.contentRect.width);
-    });
-    observer.observe(panelEl);
-    return () => observer.disconnect();
-  });
 </script>
 
 {#if entry && DemoComponent}
   <div class="component-page">
     <header class="component-header">
       <h1 class="component-title">{entry.label}</h1>
+      <p class="component-desc">{entry.description}</p>
     </header>
 
-    <div class="demo-panel" bind:this={panelEl}>
-      <div class="panel-header">
-        <span class="panel-label">Preview</span>
-        <span class="panel-width">{panelWidth}px</span>
-      </div>
-      <div class="panel-content">
-        <svelte:component this={DemoComponent} />
-      </div>
+    <div class="component-demos">
+      <svelte:component this={DemoComponent} />
     </div>
+
+    {#if entry.props.length > 0}
+      <div class="component-props">
+        <h2 class="props-heading">Props</h2>
+        <PropsTable props={entry.props} />
+      </div>
+    {/if}
   </div>
 {:else}
   <div class="not-found">
@@ -64,75 +53,62 @@
 
 <style>
   .component-page {
-    padding: 32px;
+    padding: 40px 48px;
     display: flex;
     flex-direction: column;
-    gap: 24px;
+    gap: 48px;
     min-height: 100%;
   }
 
   .component-header {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
   }
 
   .component-title {
-    font-size: 22px;
+    font-size: 26px;
     font-weight: 700;
     color: var(--text);
     font-family: var(--font-sans);
-    letter-spacing: -0.02em;
+    letter-spacing: -0.03em;
+    margin: 0;
   }
 
-  /* Resizable demo panel — mirrors the sidebar at its natural width */
-  .demo-panel {
-    width: 300px;
-    min-width: 180px;
-    max-width: 520px;
-    resize: horizontal;
-    overflow: auto;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-    flex-shrink: 0;
-  }
-
-  .panel-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 10px 14px 8px;
-    border-bottom: 1px solid var(--border-light);
-    position: sticky;
-    top: 0;
-    background: var(--bg);
-    z-index: 1;
-  }
-
-  .panel-label {
-    font-size: 11px;
-    font-weight: 500;
+  .component-desc {
+    font-size: 13px;
     color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    line-height: 1.6;
+    max-width: 480px;
+    margin: 0;
   }
 
-  .panel-width {
-    font-size: 11px;
-    font-family: var(--font-mono);
-    color: var(--accent);
-  }
-
-  .panel-content {
-    padding: 16px 14px;
+  /* DemoSection instances are direct flex children — gap applies between them */
+  .component-demos {
     display: flex;
     flex-direction: column;
+    gap: 40px;
+  }
+
+  .component-props {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding-bottom: 48px;
+  }
+
+  .props-heading {
+    font-size: 13px;
+    font-weight: 600;
+    font-family: var(--font-sans);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    margin: 0;
   }
 
   .not-found {
-    padding: 32px;
+    padding: 40px 48px;
     font-size: 13px;
     color: var(--text-muted);
   }

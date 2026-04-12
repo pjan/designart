@@ -1,28 +1,49 @@
 <script lang="ts">
   import NumberInput from '$lib/components/primitives/NumberInput.svelte';
-  import SidebarCard from '$lib/components/primitives/SidebarCard.svelte';
   import ControlGroup from '$lib/components/primitives/ControlGroup.svelte';
-  import CardDivider from '$lib/components/primitives/CardDivider.svelte';
+  import DemoSection from '../_DemoSection.svelte';
 
-  let numBasic = $state(50);
-  let numConstrained = $state(5);
-  let numDecimal = $state(1.0);
+  let count = $state(50);
+  let angle = $state(45);
+  let opacity = $state(0.8);
 </script>
 
-<SidebarCard>
-  <ControlGroup label="Default — {numBasic}">
-    <NumberInput bind:value={numBasic} />
+<DemoSection
+  title="Default"
+  description="Unbounded range. Arrow keys and scroll wheel (when the input is focused) also step the value. Decimal places are auto-detected from step."
+  usage={'<NumberInput bind:value={v} />'}
+>
+  <ControlGroup label="Count — {count}">
+    <NumberInput bind:value={count} />
   </ControlGroup>
-  <CardDivider />
-  <ControlGroup label="Min 0 · Max 10 · Step 1 — {numConstrained}">
-    <NumberInput bind:value={numConstrained} min={0} max={10} step={1} />
+</DemoSection>
+
+<DemoSection
+  title="Constrained range"
+  description="min and max clamp the accepted value. The stepper buttons stop at the boundary."
+  usage={'<NumberInput bind:value={v} min={0} max={360} step={1} />'}
+>
+  <ControlGroup label="Angle — {angle}°">
+    <NumberInput bind:value={angle} min={0} max={360} step={1} />
   </ControlGroup>
-  <CardDivider />
-  <ControlGroup label="Step 0.01 — {numDecimal}">
-    <NumberInput bind:value={numDecimal} min={0} max={5} step={0.01} />
+</DemoSection>
+
+<DemoSection
+  title="Decimal precision"
+  description="A fractional step automatically sets the number of decimal places in the display. Override with the decimals prop."
+  usage={'<NumberInput bind:value={v} min={0} max={1} step={0.01} />'}
+>
+  <ControlGroup label="Opacity — {opacity}">
+    <NumberInput bind:value={opacity} min={0} max={1} step={0.01} />
   </ControlGroup>
-  <CardDivider />
-  <ControlGroup label="Disabled">
+</DemoSection>
+
+<DemoSection
+  title="Disabled"
+  description="The disabled prop prevents all interaction including keyboard and scroll-wheel stepping."
+  usage={'<NumberInput value={42} disabled />'}
+>
+  <ControlGroup label="Count">
     <NumberInput value={42} disabled />
   </ControlGroup>
-</SidebarCard>
+</DemoSection>

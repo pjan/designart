@@ -1,8 +1,7 @@
 <script lang="ts">
   import DropdownSelect from '$lib/components/primitives/DropdownSelect.svelte';
-  import SidebarCard from '$lib/components/primitives/SidebarCard.svelte';
   import ControlGroup from '$lib/components/primitives/ControlGroup.svelte';
-  import CardDivider from '$lib/components/primitives/CardDivider.svelte';
+  import DemoSection from '../_DemoSection.svelte';
 
   let renderMode = $state('superBlocks');
   let fieldType = $state('perlin');
@@ -22,22 +21,28 @@
   ];
 </script>
 
-<SidebarCard>
-  <ControlGroup label="Default — full width">
+<DemoSection
+  title="Default"
+  description={'Full-width select. Accepts an options array of {value, label} pairs and a bindable value.'}
+  usage={'<DropdownSelect bind:value={v} {options} />'}
+>
+  <ControlGroup label="Render mode">
     <DropdownSelect bind:value={renderMode} options={renderModes} />
   </ControlGroup>
-  <CardDivider />
-  <ControlGroup label="Default — full width">
-    <DropdownSelect bind:value={fieldType} options={fieldTypes} />
-  </ControlGroup>
-  <CardDivider />
-  <ControlGroup label="Compact — borderless inline variant">
+</DemoSection>
+
+<DemoSection
+  title="Compact"
+  description="Borderless inline variant. Intended for use inside ToggleButton or other compound controls — see Toggle Button for a live example."
+  usage={'<DropdownSelect bind:value={v} {options} variant="compact" />'}
+>
+  <ControlGroup label="Field type">
     <div class="inline-row">
-      <span class="inline-label">Mode</span>
-      <DropdownSelect bind:value={renderMode} options={renderModes} variant="compact" />
+      <span class="inline-label">Type</span>
+      <DropdownSelect bind:value={fieldType} options={fieldTypes} variant="compact" />
     </div>
   </ControlGroup>
-</SidebarCard>
+</DemoSection>
 
 <style>
   .inline-row {
