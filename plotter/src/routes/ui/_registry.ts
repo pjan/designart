@@ -75,6 +75,20 @@ export const components: ComponentEntry[] = [
     ],
   },
   {
+    slug: 'segmented-control',
+    label: 'Segmented Control',
+    description: 'Mutually exclusive options in a pill-shaped control with an animated sliding indicator. Use for 2–5 options that should all be visible simultaneously.',
+    props: [
+      { name: 'value', type: 'string', bindable: true, description: 'Value of the currently selected segment.' },
+      { name: 'options', type: 'SegmentOption[]', description: 'Array of segments. Each item: { value: string, label?: string, icon?: string, disabled?: boolean }. At least one of label or icon is required per item.' },
+      { name: 'onchange', type: '(v: string) => void', description: 'Fires when the selection changes.' },
+      { name: 'disabled', type: 'boolean', default: 'false', description: 'Disables the entire control.' },
+      { name: 'orientation', type: "'horizontal' | 'vertical'", default: "'horizontal'", description: 'Stacks segments vertically and slides the indicator vertically.' },
+      { name: 'size', type: "'sm' | 'md' | 'lg'", default: "'md'", description: 'sm: 24px. md: 28px. lg: 32px. Affects height, horizontal padding, and font size.' },
+      { name: 'fullWidth', type: 'boolean', default: 'false', description: 'Each segment takes equal width, filling the container.' },
+    ],
+  },
+  {
     slug: 'collapsible-section',
     label: 'Collapsible Section',
     description: 'Accordion-style section header that shows or hides its content on click.',

@@ -11,8 +11,7 @@
     onchange?: ((v: T) => void) | null;
   } = $props();
 
-  function handleChange(e: Event) {
-    value = (e.target as HTMLSelectElement).value as T;
+  function handleChange() {
     onchange?.(value);
   }
 </script>
@@ -20,7 +19,7 @@
 <select
   class="dropdown-select"
   class:compact={variant === 'compact'}
-  {value}
+  bind:value
   onchange={handleChange}
 >
   {#each options as opt (opt.value)}

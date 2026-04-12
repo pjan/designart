@@ -7,6 +7,7 @@
   import SliderDemo from '../_demos/Slider.svelte';
   import DropdownSelectDemo from '../_demos/DropdownSelect.svelte';
   import ToggleButtonDemo from '../_demos/ToggleButton.svelte';
+  import SegmentedControlDemo from '../_demos/SegmentedControl.svelte';
   import CollapsibleSectionDemo from '../_demos/CollapsibleSection.svelte';
   import NumberInputDemo from '../_demos/NumberInput.svelte';
   import ColorSelectorDemo from '../_demos/ColorSelector.svelte';
@@ -16,6 +17,7 @@
     slider: SliderDemo,
     'dropdown-select': DropdownSelectDemo,
     'toggle-button': ToggleButtonDemo,
+    'segmented-control': SegmentedControlDemo,
     'collapsible-section': CollapsibleSectionDemo,
     'number-input': NumberInputDemo,
     'color-selector': ColorSelectorDemo,
