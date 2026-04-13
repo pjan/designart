@@ -5,6 +5,7 @@ import {
   createDefaultLayer,
   serializeFidenzaParams,
   deserializeFidenzaParams,
+  setAllFidenzaSeeds,
   FIDENZA_PARAM_SCHEMA,
   FIELD_TYPE_SCHEMA,
   FIELD_TYPES,
@@ -68,6 +69,28 @@ describe('createFidenzaParams', () => {
     expect(p.squareChunks).toBe(false);
     expect(p.collisionMode).toBe('noOverlap');
     expect(p.exploreSeed).toBeNull();
+  });
+
+  it('exposes nested domain state with compatibility values in sync', () => {
+    const p = createFidenzaParams();
+    expect(p.shape.scalePreset).toBe('medium');
+    expect(p.segmentation.segmentMode).toBe('standard');
+    expect(p.rendering.renderMode).toBe('solid');
+    expect(p.appearance.paletteKey).toBe(p.paletteKey);
+    p.angleDivisor = 5;
+    expect(p.shape.shapeAngles).toBe('sharp');
+    p.squareChunks = true;
+    expect(p.segmentation.segmentMode).toBe('superBlocks');
+  });
+
+  it('setAllFidenzaSeeds keeps all domain seeds aligned', () => {
+    const p = createFidenzaParams();
+    setAllFidenzaSeeds(p, 424242);
+    expect(p.shape.seed).toBe(424242);
+    expect(p.segmentation.seed).toBe(424242);
+    expect(p.rendering.seed).toBe(424242);
+    expect(p.appearance.seed).toBe(424242);
+    expect(p.seed).toBe(424242);
   });
 });
 
@@ -252,6 +275,20 @@ describe('serializeFidenzaParams', () => {
     expect(typeof result).toBe('string');
     expect(result.length).toBeGreaterThan(0);
   });
+
+  it('writes a v1 payload with nested domains only', () => {
+    const serialized = serializeFidenzaParams(createFidenzaParams());
+    const decompressed = LZString.decompressFromEncodedURIComponent(serialized);
+    expect(decompressed).not.toBeNull();
+    const payload = JSON.parse(decompressed ?? '{}') as { v: number; params: Record<string, unknown> };
+    expect(payload.v).toBe(1);
+    expect(payload.params).toHaveProperty('shape');
+    expect(payload.params).toHaveProperty('segmentation');
+    expect(payload.params).toHaveProperty('rendering');
+    expect(payload.params).toHaveProperty('appearance');
+    expect(payload.params).not.toHaveProperty('seed');
+    expect(payload.params).not.toHaveProperty('renderMode');
+  });
 });
 
 describe('deserializeFidenzaParams', () => {
@@ -307,5 +344,24 @@ describe('deserializeFidenzaParams', () => {
     expect(restored.fieldLayers.length).toBe(2);
     expect(restored.fieldLayers[0]?.type).toBe('curl');
     expect(restored.fieldLayers[1]?.type).toBe('vortex');
+  });
+  it('returns defaults for old flat payloads', () => {
+    const oldFlatPayload = LZString.compressToEncodedURIComponent(
+      JSON.stringify({
+        v: 1,
+        params: {
+          seed: 2468,
+          fieldLayers: [createDefaultLayer('perlin')],
+        },
+      }),
+    );
+
+    const restored = deserializeFidenzaParams(oldFlatPayload);
+
+    expect(restored.shape).toBeDefined();
+    expect(restored.segmentation).toBeDefined();
+    expect(restored.rendering).toBeDefined();
+    expect(restored.appearance).toBeDefined();
+    expect(restored.fieldLayers.length).toBe(1);
   });
 });

@@ -6,10 +6,16 @@
 /* eslint-disable prefer-const -- ported from JS source; some variables are
    declared with let following the original pattern even when not reassigned */
 import p5 from 'p5';
-import type { FidenzaParams, FieldType, FieldLayer, TextureType } from './params.ts';
+import {
+  projectLegacyFidenzaParams,
+  type FidenzaParams,
+  type FieldType,
+  type FieldLayer,
+  type TextureType,
+} from './params.ts';
 import type { SketchInstance } from '$algorithms/types.ts';
 import { evalFormula } from '$lib/flowfield/formula.ts';
-import { getPalette as coreGetPalette, weightedColorPick as coreWeightedColorPick, type Palette } from '$lib/core/palettes.ts';
+import { getPalette as coreGetPalette, type Palette } from '$lib/core/palettes.ts';
 
 // ═══════════════════════════════════════════════════════════════════════
 // FIDENZA - Flow Field Generative Art (p5.js instance-mode TypeScript port)
@@ -28,9 +34,12 @@ interface Segment {
   growDir?: number;
 }
 
-interface ColorChunk {
+export interface SegmentRange {
   startIdx: number;
   endIdx: number;
+}
+
+interface RenderChunk extends SegmentRange {
   color: string;
 }
 
@@ -110,12 +119,97 @@ interface ConcreteParams {
   exploreSeed: number | null;
 }
 
+export function skewedRandomWith(rnd: () => number, skew: number): number {
+  const exponent = Math.pow(11, -skew);
+  return Math.pow(rnd(), exponent);
+}
+
+export function createSegmentRanges(params: {
+  pointCount: number;
+  width: number;
+  stepLength: number;
+  squareChunks: boolean;
+  chunkSkew: number;
+  chunkMinLen: number;
+  chunkMaxLen: number;
+  rnd: () => number;
+}): SegmentRange[] {
+  const {
+    pointCount,
+    width,
+    stepLength,
+    squareChunks,
+    chunkSkew,
+    chunkMinLen,
+    chunkMaxLen,
+    rnd,
+  } = params;
+  const ranges: SegmentRange[] = [];
+  let pos = 0;
+
+  while (pos < pointCount - 1) {
+    let chunkLen: number;
+    if (squareChunks) {
+      const nominalLen = width / stepLength;
+      chunkLen = Math.max(2, Math.round(nominalLen * (0.75 + rnd() * 0.5)));
+    } else {
+      const t = skewedRandomWith(rnd, chunkSkew);
+      chunkLen = Math.floor(chunkMinLen + t * (chunkMaxLen - chunkMinLen));
+    }
+    const endIdx = Math.min(pos + chunkLen, pointCount - 1);
+    ranges.push({ startIdx: pos, endIdx });
+    pos = endIdx;
+  }
+
+  return ranges;
+}
+
+export function captureColorSamples(palette: Palette, rnd: () => number): number[] {
+  if (!palette.pickColorFn) return [rnd()];
+
+  const samples: number[] = [];
+  palette.pickColorFn(() => {
+    const value = rnd();
+    samples.push(value);
+    return value;
+  });
+  return samples;
+}
+
+export function resolveColorFromSamples(palette: Palette, samples: readonly number[]): string {
+  if (palette.pickColorFn) {
+    let index = 0;
+    return palette.pickColorFn(() => samples[index++] ?? 0);
+  }
+
+  let totalWeight = 0;
+  for (const c of palette.colors) totalWeight += c.weight;
+  let pick = (samples[0] ?? 0) * totalWeight;
+  for (const c of palette.colors) {
+    pick -= c.weight;
+    if (pick < 0) return c.hex;
+  }
+  return palette.colors[0]?.hex ?? '#000000';
+}
+
 export function createSketch(
   container: HTMLElement,
   params: Readonly<FidenzaParams>,
 ): SketchInstance {
-  // Cast to the concrete interface to avoid the Record<string,unknown> widening.
-  const ps = params as unknown as Readonly<ConcreteParams>;
+  const nestedParams = params as Partial<FidenzaParams>;
+  const ps: Readonly<ConcreteParams> =
+    nestedParams.shape && nestedParams.segmentation && nestedParams.rendering && nestedParams.appearance
+      ? {
+          ...projectLegacyFidenzaParams({
+            shape: nestedParams.shape,
+            segmentation: nestedParams.segmentation,
+            rendering: nestedParams.rendering,
+            appearance: nestedParams.appearance,
+            exploreSeed: nestedParams.exploreSeed ?? null,
+          }),
+          exploreSeed: nestedParams.exploreSeed ?? null,
+        }
+      : (params as unknown as Readonly<ConcreteParams>);
 
   let p5Instance: p5 | null = null;
   let exportSVGRef: (() => void) | null = null;
@@ -354,41 +448,39 @@ export function createSketch(
       return coreGetPalette(key);
     }
 
-    function weightedColorPick(palette: Palette): string {
-      if (palette.pickColorFn) return palette.pickColorFn(() => p.random());
-      // Adapt p5's random() to the Rng interface expected by coreWeightedColorPick
-      const rng = { random: (...args: number[]) => p.random(...args) } as Parameters<typeof coreWeightedColorPick>[1];
-      return coreWeightedColorPick(palette, rng);
-    }
-
     function resolveBackground(palette: Palette): string {
       return palette.pickBackgroundFn
         ? palette.pickBackgroundFn(ps.seed)
         : palette.background;
     }
 
-    function assignColorChunks(curve: Curve): void {
-      curve.colorChunks = [];
-      let pos = 0;
-      while (pos < curve.points.length - 1) {
-        let chunkLen: number;
-        if (ps.squareChunks) {
-          const nominalLen = curve.width / ps.stepLength;
-          chunkLen = Math.max(2, Math.round(nominalLen * p.random(0.75, 1.25)));
-        } else {
-          const t = skewedRandom(ps.chunkSkew);
-          chunkLen = Math.floor(
-            ps.chunkMinLen + t * (ps.chunkMaxLen - ps.chunkMinLen),
-          );
-        }
-        const endIdx = Math.min(pos + chunkLen, curve.points.length - 1);
-        curve.colorChunks.push({
-          startIdx: pos,
-          endIdx: endIdx,
-          color: weightedColorPick(currentPalette!),
-        });
-        pos = endIdx;
-      }
+    function assignSegmentRanges(curve: Curve): void {
+      curve.segmentRanges = createSegmentRanges({
+        pointCount: curve.points.length,
+        width: curve.width,
+        stepLength: ps.stepLength,
+        squareChunks: ps.squareChunks,
+        chunkSkew: ps.chunkSkew,
+        chunkMinLen: ps.chunkMinLen,
+        chunkMaxLen: ps.chunkMaxLen,
+        rnd: () => p.random(),
+      });
+    }
+
+    function captureRenderSamples(curve: Curve): void {
+      curve.segmentColorSamples = curve.segmentRanges.map(() =>
+        captureColorSamples(currentPalette!, () => p.random()),
+      );
+    }
+
+    function buildRenderChunks(curve: Curve): RenderChunk[] {
+      return curve.segmentRanges.map((range, index) => ({
+        ...range,
+        color: resolveColorFromSamples(
+          currentPalette!,
+          curve.segmentColorSamples[index] ?? [],
+        ),
+      }));
     }
 
     // --- Flow Field ---
@@ -1108,7 +1200,8 @@ export function createSketch(
       id: number;
       alive: boolean;
       segCounter: number;
-      colorChunks: ColorChunk[];
+      segmentRanges: SegmentRange[];
+      segmentColorSamples: number[][];
 
       constructor(startX: number, startY: number, curveWidth: number, id: number) {
         this.points = [{ x: startX, y: startY }];
@@ -1116,7 +1209,8 @@ export function createSketch(
         this.id = id;
         this.alive = true;
         this.segCounter = 0;
-        this.colorChunks = [];
+        this.segmentRanges = [];
+        this.segmentColorSamples = [];
       }
 
       grow(): boolean {
@@ -1440,7 +1534,8 @@ export function createSketch(
       }
 
       displayDots(): void {
-        if (!this.colorChunks || this.colorChunks.length === 0) return;
+        const renderChunks = buildRenderChunks(this);
+        if (renderChunks.length === 0) return;
         const pts = this.smoothedPoints();
         p.noStroke();
 
@@ -1448,8 +1543,8 @@ export function createSketch(
         let distSinceLast = spacing;
 
         const chunkOf = new Array<number>(pts.length).fill(-1);
-        for (let c = 0; c < this.colorChunks.length; c++) {
-          const chunk = this.colorChunks[c]!;
+        for (let c = 0; c < renderChunks.length; c++) {
+          const chunk = renderChunks[c]!;
           for (let i = chunk.startIdx; i <= chunk.endIdx; i++)
             chunkOf[i] = c;
         }
@@ -1465,7 +1560,7 @@ export function createSketch(
           }
           if (distSinceLast >= spacing) {
             const cIdx = chunkOf[i]!;
-            const chunk = this.colorChunks[cIdx]!;
+            const chunk = renderChunks[cIdx]!;
             const pt = pts[i]!;
             p.noStroke();
             p.fill(chunk.color);
@@ -1477,6 +1572,7 @@ export function createSketch(
 
       displaySuperBlocks(): void {
         const { topEdge, bottomEdge } = this.computeEdges();
+        const renderChunks = buildRenderChunks(this);
 
         if (ps.edgeStrokeWeight > 0) {
           p.stroke(0, 0, 0, ps.edgeStrokeOpacity * 2.55);
@@ -1485,7 +1581,7 @@ export function createSketch(
           p.noStroke();
         }
 
-        if (!this.colorChunks || this.colorChunks.length === 0) {
+        if (renderChunks.length === 0) {
           p.fill(30, 30, 30);
           p.beginShape();
           for (const pt of topEdge) p.vertex(pt.x, pt.y);
@@ -1495,7 +1591,7 @@ export function createSketch(
           return;
         }
 
-        for (const chunk of this.colorChunks) {
+        for (const chunk of renderChunks) {
           p.fill(chunk.color);
           p.beginShape();
           for (let i = chunk.startIdx; i <= chunk.endIdx; i++) {
@@ -1510,11 +1606,12 @@ export function createSketch(
 
       displayOutline(): void {
         const { topEdge, bottomEdge } = this.computeEdges();
+        const renderChunks = buildRenderChunks(this);
         const sw = Math.max(1, this.width * 0.04);
 
         p.noFill();
 
-        if (!this.colorChunks || this.colorChunks.length === 0) {
+        if (renderChunks.length === 0) {
           p.stroke(30, 30, 30);
           p.strokeWeight(sw);
           p.beginShape();
@@ -1525,7 +1622,7 @@ export function createSketch(
           return;
         }
 
-        for (const chunk of this.colorChunks) {
+        for (const chunk of renderChunks) {
           p.stroke(chunk.color);
           p.strokeWeight(sw);
           p.beginShape();
@@ -1547,10 +1644,11 @@ export function createSketch(
           3,
           Math.floor(this.width * ps.softStrokeDensity),
         );
+        const renderChunks = buildRenderChunks(this);
 
-        if (!this.colorChunks || this.colorChunks.length === 0) return;
+        if (renderChunks.length === 0) return;
 
-        for (const chunk of this.colorChunks) {
+        for (const chunk of renderChunks) {
           const col = p.color(chunk.color);
           col.setAlpha(ps.softStrokeOpacity * 2.55);
           p.stroke(col);
@@ -1581,15 +1679,9 @@ export function createSketch(
 
     // --- Curve Generation helpers ---
 
-    function skewedRandom(skew: number): number {
-      const r = p.random();
-      const exponent = Math.pow(11, -skew);
-      return Math.pow(r, exponent);
-    }
-
     function randomWidth(): number {
       if (ps.uniformWidth) return ps.uniformWidthValue;
-      const t = skewedRandom(ps.widthSkew);
+      const t = skewedRandomWith(() => p.random(), ps.widthSkew);
       return ps.minWidth + t * (ps.maxWidth - ps.minWidth);
     }
 
@@ -1761,9 +1853,46 @@ export function createSketch(
       }
     }
 
-    function drawCurves(): void {
-      for (const curve of curves) {
+    function buildShapeGeometry(): Curve[] {
+      generateCurves();
+      return curves;
+    }
+
+    function buildSegmentation(curvesToSegment: Curve[]): void {
+      if (ps.sortByWidth) {
+        curvesToSegment.sort((a, b) => b.width - a.width);
+      }
+
+      p.randomSeed(ps.seed + 1);
+      for (const curve of curvesToSegment) {
+        assignSegmentRanges(curve);
+        captureRenderSamples(curve);
+      }
+    }
+
+    function renderComposition(curvesToRender: Curve[]): void {
+      for (const curve of curvesToRender) {
         curve.display();
+      }
+    }
+
+    function beginAppearance(bg: string): void {
+      p.background(bg);
+    }
+
+    function finishAppearance(bg: string): void {
+      if (ps.borderWidth > 0) {
+        const bw = ps.borderWidth;
+        p.noStroke();
+        p.fill(bg);
+        p.rect(0, 0, ps.canvasWidth, bw);
+        p.rect(0, ps.canvasHeight - bw, ps.canvasWidth, bw);
+        p.rect(0, 0, bw, ps.canvasHeight);
+        p.rect(ps.canvasWidth - bw, 0, bw, ps.canvasHeight);
+      }
+
+      if (ps.texture !== 'none') {
+        applyTexture();
       }
     }
 
@@ -1789,12 +1918,13 @@ export function createSketch(
 
     function svgExportSuperBlocks(svgParts: string[], curve: Curve): void {
       const { topEdge, bottomEdge } = curve.computeEdges();
+      const renderChunks = buildRenderChunks(curve);
       const strokeAttr =
         ps.edgeStrokeWeight > 0
           ? ` stroke="rgba(0,0,0,${(ps.edgeStrokeOpacity / 100).toFixed(2)})" stroke-width="${ps.edgeStrokeWeight}"`
           : '';
 
-      if (!curve.colorChunks || curve.colorChunks.length === 0) {
+      if (renderChunks.length === 0) {
         const pts = svgPolygonPoints(
           topEdge,
           bottomEdge,
@@ -1806,7 +1936,7 @@ export function createSketch(
         );
         return;
       }
-      for (const chunk of curve.colorChunks) {
+      for (const chunk of renderChunks) {
         const pts = svgPolygonPoints(
           topEdge,
           bottomEdge,
@@ -1821,9 +1951,10 @@ export function createSketch(
 
     function svgExportOutline(svgParts: string[], curve: Curve): void {
       const { topEdge, bottomEdge } = curve.computeEdges();
+      const renderChunks = buildRenderChunks(curve);
       const sw = Math.max(1, curve.width * 0.04).toFixed(2);
 
-      if (!curve.colorChunks || curve.colorChunks.length === 0) {
+      if (renderChunks.length === 0) {
         const pts = svgPolygonPoints(
           topEdge,
           bottomEdge,
@@ -1835,7 +1966,7 @@ export function createSketch(
         );
         return;
       }
-      for (const chunk of curve.colorChunks) {
+      for (const chunk of renderChunks) {
         const pts = svgPolygonPoints(
           topEdge,
           bottomEdge,
@@ -1852,14 +1983,15 @@ export function createSketch(
       const pts = curve.points;
       const normals = curve.computeNormals();
       const halfW = curve.width / 2;
+      const renderChunks = buildRenderChunks(curve);
       const numStrokes = Math.max(
         3,
         Math.floor(curve.width * ps.softStrokeDensity),
       );
 
-      if (!curve.colorChunks || curve.colorChunks.length === 0) return;
+      if (renderChunks.length === 0) return;
 
-      for (const chunk of curve.colorChunks) {
+      for (const chunk of renderChunks) {
         const col = chunk.color;
         for (let s = 0; s < numStrokes; s++) {
           const t = (s / (numStrokes - 1)) * 2 - 1;
@@ -1944,7 +2076,7 @@ export function createSketch(
       currentPalette = getPalette(ps.paletteKey);
       const bg = resolveBackground(currentPalette);
 
-      p.background(bg);
+      beginAppearance(bg);
 
       if (ps.renderMode === 'flowField') {
         drawFlowFieldDebug();
@@ -1952,32 +2084,10 @@ export function createSketch(
         return;
       }
 
-      generateCurves();
-
-      if (ps.sortByWidth) {
-        curves.sort((a, b) => b.width - a.width);
-      }
-
-      p.randomSeed(ps.seed + 1);
-      for (const curve of curves) {
-        assignColorChunks(curve);
-      }
-
-      drawCurves();
-
-      if (ps.borderWidth > 0) {
-        const bw = ps.borderWidth;
-        p.noStroke();
-        p.fill(bg);
-        p.rect(0, 0, ps.canvasWidth, bw);
-        p.rect(0, ps.canvasHeight - bw, ps.canvasWidth, bw);
-        p.rect(0, 0, bw, ps.canvasHeight);
-        p.rect(ps.canvasWidth - bw, 0, bw, ps.canvasHeight);
-      }
-
-      if (ps.texture !== 'none') {
-        applyTexture();
-      }
+      curves = buildShapeGeometry();
+      buildSegmentation(curves);
+      renderComposition(curves);
+      finishAppearance(bg);
 
       p.noLoop();
     }

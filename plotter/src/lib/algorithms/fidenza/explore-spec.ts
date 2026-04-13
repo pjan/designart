@@ -1,5 +1,14 @@
 import type { ExploreSpec, TraitSpec } from '$algorithms/types.ts';
-import type { FidenzaParams, FieldLayer, RenderMode } from './params.ts';
+import {
+  createDefaultFidenzaDomains,
+  projectLegacyFidenzaParams,
+  type FidenzaCollisionMode,
+  type FidenzaParams,
+  type FieldLayer,
+  type FidenzaRenderMode,
+  type FidenzaScalePreset,
+  type FidenzaTurbulence,
+} from './params.ts';
 
 // ─── FidenzaTraits ───────────────────────────────────────────────────────────
 
@@ -61,6 +70,15 @@ const DIRECTION_ANGLES = [
   Math.PI * 0.55,  // 7: near-vertical down
 ] as const;
 
+function deriveOwnedSeed(
+  traits: FidenzaTraits,
+  entropy: number,
+  overrides: Partial<FidenzaTraits>,
+  salt = 0,
+): number {
+  return (encodeSeed({ ...traits, ...overrides }, entropy) ^ salt) & 0x3FFFFFFF;
+}
+
 // ─── Encode / Decode ─────────────────────────────────────────────────────────
 
 export function encodeSeed(traits: FidenzaTraits, entropy: number): number {
@@ -101,6 +119,30 @@ export function decodeSeed(seed: number): FidenzaTraits & { entropy: number; ver
 // ─── Trait → Param mapping ───────────────────────────────────────────────────
 
 export function traitsToParams(traits: FidenzaTraits & { entropy: number }): Partial<FidenzaParams> {
+  const exploreSeed = encodeSeed(traits, traits.entropy);
+  const shapeSeed = deriveOwnedSeed(traits, traits.entropy, {
+    rendering: 'standard',
+    palette: 'luxe',
+  });
+  const segmentationSeed = deriveOwnedSeed(traits, traits.entropy, {
+    palette: 'luxe',
+  }, 0x13579b);
+  const renderingSeed = deriveOwnedSeed(traits, traits.entropy, {
+    palette: 'luxe',
+  }, 0x2468ac);
+  const appearanceSeed = deriveOwnedSeed(traits, traits.entropy, {
+    scale: 'medium',
+    turbulence: 'med',
+    angles: 'curved',
+    rendering: 'standard',
+    spiral: 'no',
+    density: 'medium',
+    margin: 'no',
+    collision: 'noOverlap',
+  }, 0x369cde);
+
+  const params = createDefaultFidenzaDomains(shapeSeed);
+
   const defaultLayer: Omit<FieldLayer, 'type'> = {
     weight: 1.0,
     angle: 0, spiralRamp: 0.001, frequency: 0.001, phaseOffset: 0,
@@ -149,47 +191,99 @@ export function traitsToParams(traits: FidenzaTraits & { entropy: number }): Par
     microUniform: { uniformWidth: true,  minWidth: 4,  maxWidth: 4,   widthSkew:  0,   uniformWidthValue: 4  },
   };
 
-  const renderMap: Record<string, { renderMode: RenderMode; squareChunks: boolean; chunkMinLen: number; chunkMaxLen: number; chunkSkew: number }> = {
-    standard:    { renderMode: 'superBlocks', squareChunks: false, chunkMinLen: 15, chunkMaxLen: 80, chunkSkew: 0 },
-    superBlocks: { renderMode: 'superBlocks', squareChunks: true,  chunkMinLen: 15, chunkMaxLen: 80, chunkSkew: 0 },
-    softShapes:  { renderMode: 'softShapes',  squareChunks: false, chunkMinLen: 15, chunkMaxLen: 80, chunkSkew: 0 },
-    outlined:    { renderMode: 'outline',     squareChunks: false, chunkMinLen: 15, chunkMaxLen: 80, chunkSkew: 0 },
+  const renderMap: Record<string, {
+    renderMode: FidenzaRenderMode;
+    segmentMode: 'standard' | 'superBlocks';
+    chunkMinLen: number;
+    chunkMaxLen: number;
+    chunkSkew: number;
+  }> = {
+    standard:    { renderMode: 'solid',   segmentMode: 'standard',    chunkMinLen: 15, chunkMaxLen: 80, chunkSkew: 0 },
+    superBlocks: { renderMode: 'solid',   segmentMode: 'superBlocks', chunkMinLen: 15, chunkMaxLen: 80, chunkSkew: 0 },
+    softShapes:  { renderMode: 'brush',   segmentMode: 'standard',    chunkMinLen: 15, chunkMaxLen: 80, chunkSkew: 0 },
+    outlined:    { renderMode: 'outline', segmentMode: 'standard',    chunkMinLen: 15, chunkMaxLen: 80, chunkSkew: 0 },
   };
 
-  const densityMap: Record<string, { maxSpawnAttempts: number; maxGenerationTime: number }> = {
-    low:    { maxSpawnAttempts: 1000,  maxGenerationTime: 30000  },
-    medium: { maxSpawnAttempts: 4000,  maxGenerationTime: 60000  },
-    high:   { maxSpawnAttempts: 8000,  maxGenerationTime: 90000  },
-    highAF: { maxSpawnAttempts: 20000, maxGenerationTime: 180000 },
+  const densityMap: Record<string, { laneSpacing: number; maxSpawnAttempts: number; maxGenerationTime: number }> = {
+    low:    { laneSpacing: 75, maxSpawnAttempts: 1000,  maxGenerationTime: 30000  },
+    medium: { laneSpacing: 40, maxSpawnAttempts: 4000,  maxGenerationTime: 60000  },
+    high:   { laneSpacing: 25, maxSpawnAttempts: 8000,  maxGenerationTime: 90000  },
+    highAF: { laneSpacing: 15, maxSpawnAttempts: 20000, maxGenerationTime: 180000 },
   };
 
+  const scale = scaleMap[traits.scale] ?? scaleMap.medium!;
+  const density = densityMap[traits.density] ?? densityMap.medium!;
+  const rendering = renderMap[traits.rendering] ?? renderMap.standard!;
   const forcedSharp = traits.rendering === 'superBlocks';
+  const shapeAngles = (forcedSharp || traits.angles === 'sharp') ? 'sharp' : 'curved';
+
+  params.shape = {
+    ...params.shape,
+    seed: shapeSeed,
+    canvasWidth: 1500,
+    canvasHeight: 1800,
+    stepLength: 5,
+    maxSteps: 500,
+    maxSpawnAttempts: density.maxSpawnAttempts,
+    maxGenerationTime: density.maxGenerationTime,
+    collisionMargin: 2,
+    marginInset: 0,
+    fieldLayers,
+    scalePreset: traits.scale as FidenzaScalePreset,
+    scaleUnlocked: false,
+    widthBucketValue: scale.uniformWidth
+      ? scale.uniformWidthValue
+      : Math.round((scale.minWidth + scale.maxWidth) / 2),
+    averageLength: 500,
+    laneSpacing: density.laneSpacing,
+    turbulence: traits.turbulence as FidenzaTurbulence,
+    baseAngle: traits.turbulence === 'none' ? fieldLayers[0]?.angle ?? 0 : 0,
+    shapeAngles,
+    spiral: traits.spiral === 'yes',
+    margin: traits.margin === 'yes',
+    collisionMode: traits.collision as FidenzaCollisionMode,
+    borderWidth: traits.margin === 'yes' ? 75 : 0,
+    minWidth: scale.minWidth,
+    maxWidth: scale.maxWidth,
+    widthSkew: scale.widthSkew,
+    uniformWidth: scale.uniformWidth,
+    uniformWidthValue: scale.uniformWidthValue,
+  };
+
+  params.segmentation = {
+    ...params.segmentation,
+    seed: segmentationSeed,
+    segmentMode: rendering.segmentMode,
+    chunkMinLen: rendering.chunkMinLen,
+    chunkMaxLen: rendering.chunkMaxLen,
+    chunkSkew: rendering.chunkSkew,
+    sortByWidth: true,
+  };
+
+  params.rendering = {
+    ...params.rendering,
+    seed: renderingSeed,
+    renderMode: rendering.renderMode,
+    angleDivisor: shapeAngles === 'sharp' ? 5 : 0,
+    edgeStrokeWeight: 0,
+    brushDensity: 0.8,
+    brushNoise: 3,
+    brushOpacity: 50,
+    boilAmount: 0,
+  };
+
+  params.appearance = {
+    ...params.appearance,
+    seed: appearanceSeed,
+    paletteKey: traits.palette,
+    texture: 'none',
+  };
+
+  params.exploreSeed = exploreSeed;
 
   return {
-    // Fixed explore-mode constants
-    canvasWidth:       1500,
-    canvasHeight:      1800,
-    stepLength:        5,
-    maxSteps:          500,
-    marginInset:       0,
-    collisionMargin:   2,
-    sortByWidth:       true,
-    edgeStrokeWeight:  0,
-    softStrokeDensity: 0.8,
-    softStrokeNoise:   3,
-    softStrokeOpacity: 50,
-    boilAmount:        0,
-    texture:           'none',
-    // Trait-derived
-    fieldLayers,
-    angleDivisor:  (forcedSharp || traits.angles === 'sharp') ? 5 : 0,
-    borderWidth:   traits.margin === 'yes' ? 75 : 0,
-    collisionMode: traits.collision as FidenzaParams['collisionMode'],
-    paletteKey:    traits.palette,
-    seed:          encodeSeed(traits, traits.entropy),
-    ...scaleMap[traits.scale],
-    ...renderMap[traits.rendering],
-    ...densityMap[traits.density],
+    ...params,
+    ...projectLegacyFidenzaParams(params),
   };
 }
 

@@ -32,10 +32,7 @@
     if (a) store = appState.getOrCreateStore(a);
   });
 
-  const isDirty = $derived(algo ? appState.isDirty(algo.id, store) : false);
-
-  let hasGenerated = $state(false);
-  const canRegenerate = $derived(!hasGenerated || isDirty);
+  const currentStoreSnapshot = $derived(JSON.stringify(store));
 
   let canvasRef: { generate(): void; exportSvg(): void } | undefined = $state();
 
@@ -97,6 +94,7 @@
   // ── URL hash sync (expert mode only) ──────────────────────────────────────
 
   $effect(() => {
+    currentStoreSnapshot;
     if (!initialized || !algo || Object.keys(store).length === 0) return;
     if (currentMode !== 'expert') return;
     window.location.hash = encodeState(store).slice(1);
@@ -127,7 +125,6 @@
     requestAnimationFrame(() => {
       appState.commit(a.id, store);
       canvasRef?.generate();
-      hasGenerated = true;
     });
   }
 
@@ -177,7 +174,6 @@
     window.location.hash = encodeExploreHash(currentExploreSeed).slice(1);
     appState.commit(a.id, store);
     canvasRef?.generate();
-    hasGenerated = true;
   }
 
   function handleLockToggle(key: string): void {
@@ -201,7 +197,6 @@
     window.location.hash = encodeExploreHash(seed).slice(1);
     appState.commit(a.id, store);
     canvasRef?.generate();
-    hasGenerated = true;
   }
 
   function handleNewSeed(): void {
@@ -217,17 +212,15 @@
     window.location.hash = encodeExploreHash(currentExploreSeed).slice(1);
     appState.commit(a.id, store);
     canvasRef?.generate();
-    hasGenerated = true;
   }
 
   // ── Expert mode handlers ──────────────────────────────────────────────────
 
   function handleRegenerate(): void {
     const a = algo;
-    if (!a || !canRegenerate) return;
+    if (!a) return;
     appState.commit(a.id, store);
     canvasRef?.generate();
-    hasGenerated = true;
   }
 
   function handleExportSvg(): void {
@@ -267,7 +260,7 @@
         />
       {:else}
         {@const Panel = algo.Panel}
-        <Panel {store} onRegenerate={handleRegenerate} {canRegenerate} onExportSvg={handleExportSvg} onSwitchToExplore={canSwitchToExplore ? switchToExplore : undefined} />
+        <Panel bind:store={store} onRegenerate={handleRegenerate} onExportSvg={handleExportSvg} onSwitchToExplore={canSwitchToExplore ? switchToExplore : undefined} />
       {/if}
     </ParameterPanel>
     <div class="canvas-area">

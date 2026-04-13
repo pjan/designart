@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { createFidenzaParams } from '../../../src/lib/algorithms/fidenza/params.ts';
 import {
   encodeSeed,
   decodeSeed,
@@ -22,6 +23,12 @@ const baseTraits: FidenzaTraits = {
   collision: 'noOverlap',
   palette: 'luxe',
 };
+
+function withoutSeed<T extends { seed: number }>(value: T | undefined): Omit<T, 'seed'> | undefined {
+  if (!value) return value;
+  const { seed: _seed, ...rest } = value;
+  return rest;
+}
 
 // ─── encodeSeed / decodeSeed ─────────────────────────────────────────────────
 
@@ -128,121 +135,172 @@ describe('decodeSeed edge cases', () => {
 // ─── traitsToParams ──────────────────────────────────────────────────────────
 
 describe('traitsToParams', () => {
-  it('returns fixed explore-mode constants', () => {
+  it('returns nested domain state with synchronized runtime compatibility fields', () => {
     const params = traitsToParams({ ...baseTraits, entropy: 0 });
-    expect(params.canvasWidth).toBe(1500);
-    expect(params.canvasHeight).toBe(1800);
-    expect(params.stepLength).toBe(5);
-    expect(params.maxSteps).toBe(500);
-    expect(params.marginInset).toBe(0);
-    expect(params.collisionMargin).toBe(2);
-    expect(params.sortByWidth).toBe(true);
-    expect(params.edgeStrokeWeight).toBe(0);
-    expect(params.softStrokeDensity).toBe(0.8);
-    expect(params.softStrokeNoise).toBe(3);
-    expect(params.softStrokeOpacity).toBe(50);
-    expect(params.boilAmount).toBe(0);
-    expect(params.texture).toBe('none');
+    expect(params.shape?.canvasWidth).toBe(1500);
+    expect(params.shape?.canvasHeight).toBe(1800);
+    expect(params.shape?.stepLength).toBe(5);
+    expect(params.shape?.maxSteps).toBe(500);
+    expect(params.shape?.marginInset).toBe(0);
+    expect(params.shape?.collisionMargin).toBe(2);
+    expect(params.segmentation?.sortByWidth).toBe(true);
+    expect(params.rendering?.edgeStrokeWeight).toBe(0);
+    expect(params.rendering?.brushDensity).toBe(0.8);
+    expect(params.rendering?.brushNoise).toBe(3);
+    expect(params.rendering?.brushOpacity).toBe(50);
+    expect(params.rendering?.boilAmount).toBe(0);
+    expect(params.appearance?.texture).toBe('none');
+    expect(params.renderMode).toBe('superBlocks');
+    expect(params.paletteKey).toBe('luxe');
+    expect(params.chunkMinLen).toBe(15);
   });
 
   it('maps scale correctly', () => {
     const small = traitsToParams({ ...baseTraits, scale: 'small', entropy: 0 });
-    expect(small.uniformWidth).toBe(false);
-    expect(small.minWidth).toBe(3);
-    expect(small.maxWidth).toBe(22);
+    expect(small.shape?.scalePreset).toBe('small');
+    expect(small.shape?.scaleUnlocked).toBe(false);
+    expect(small.shape?.uniformWidth).toBe(false);
+    expect(small.shape?.minWidth).toBe(3);
+    expect(small.shape?.maxWidth).toBe(22);
 
     const uniform = traitsToParams({ ...baseTraits, scale: 'uniform', entropy: 0 });
-    expect(uniform.uniformWidth).toBe(true);
-    expect(uniform.uniformWidthValue).toBe(28);
+    expect(uniform.shape?.uniformWidth).toBe(true);
+    expect(uniform.shape?.uniformWidthValue).toBe(28);
+    expect(uniform.shape?.widthBucketValue).toBe(28);
 
     const microUniform = traitsToParams({ ...baseTraits, scale: 'microUniform', entropy: 0 });
-    expect(microUniform.uniformWidth).toBe(true);
-    expect(microUniform.uniformWidthValue).toBe(4);
+    expect(microUniform.shape?.uniformWidth).toBe(true);
+    expect(microUniform.shape?.uniformWidthValue).toBe(4);
 
     const jumboXL = traitsToParams({ ...baseTraits, scale: 'jumboXL', entropy: 0 });
-    expect(jumboXL.minWidth).toBe(40);
-    expect(jumboXL.maxWidth).toBe(400);
+    expect(jumboXL.shape?.minWidth).toBe(40);
+    expect(jumboXL.shape?.maxWidth).toBe(400);
   });
 
   it('maps turbulence to perlin field layers', () => {
     const low = traitsToParams({ ...baseTraits, turbulence: 'low', entropy: 0 });
-    expect(low.fieldLayers![0]!.type).toBe('perlin');
-    expect(low.fieldLayers![0]!.noiseScale).toBe(0.0002);
+    expect(low.shape?.fieldLayers[0]!.type).toBe('perlin');
+    expect(low.shape?.fieldLayers[0]!.noiseScale).toBe(0.0002);
+    expect(low.shape?.turbulence).toBe('low');
 
     const med = traitsToParams({ ...baseTraits, turbulence: 'med', entropy: 0 });
-    expect(med.fieldLayers![0]!.noiseScale).toBe(0.0006);
+    expect(med.shape?.fieldLayers[0]!.noiseScale).toBe(0.0006);
 
     const high = traitsToParams({ ...baseTraits, turbulence: 'high', entropy: 0 });
-    expect(high.fieldLayers![0]!.noiseScale).toBe(0.002);
+    expect(high.shape?.fieldLayers[0]!.noiseScale).toBe(0.002);
   });
 
   it('maps turbulence none to constant field with direction', () => {
     const entropy = 5; // dirIdx = 5 & 0x7 = 5
     const params = traitsToParams({ ...baseTraits, turbulence: 'none', entropy });
-    expect(params.fieldLayers![0]!.type).toBe('constant');
-    expect(params.fieldLayers![0]!.angle).toBeCloseTo(Math.PI * 0.95);
+    expect(params.shape?.fieldLayers[0]!.type).toBe('constant');
+    expect(params.shape?.fieldLayers[0]!.angle).toBeCloseTo(Math.PI * 0.95);
+    expect(params.shape?.baseAngle).toBeCloseTo(Math.PI * 0.95);
   });
 
   it('maps spiral=yes to spiral field type', () => {
     const params = traitsToParams({ ...baseTraits, spiral: 'yes', entropy: 0 });
-    expect(params.fieldLayers![0]!.type).toBe('spiral');
-    expect(params.fieldLayers![0]!.spiralRamp).toBeCloseTo(Math.PI / (1.5 * 1500));
-    expect(params.fieldLayers![0]!.centerY).toBe(0.4);
+    expect(params.shape?.fieldLayers[0]!.type).toBe('spiral');
+    expect(params.shape?.fieldLayers[0]!.spiralRamp).toBeCloseTo(Math.PI / (1.5 * 1500));
+    expect(params.shape?.fieldLayers[0]!.centerY).toBe(0.4);
+    expect(params.shape?.spiral).toBe(true);
   });
 
   it('spiral overrides turbulence', () => {
     const params = traitsToParams({ ...baseTraits, turbulence: 'high', spiral: 'yes', entropy: 0 });
-    expect(params.fieldLayers![0]!.type).toBe('spiral');
+    expect(params.shape?.fieldLayers[0]!.type).toBe('spiral');
   });
 
-  it('superBlocks forces angleDivisor to 5', () => {
+  it('superBlocks forces sharp angles and super-block segmentation', () => {
     const params = traitsToParams({ ...baseTraits, rendering: 'superBlocks', angles: 'curved', entropy: 0 });
-    expect(params.angleDivisor).toBe(5);
-    expect(params.squareChunks).toBe(true);
+    expect(params.rendering?.angleDivisor).toBe(5);
+    expect(params.shape?.shapeAngles).toBe('sharp');
+    expect(params.segmentation?.segmentMode).toBe('superBlocks');
   });
 
-  it('standard rendering uses renderMode superBlocks without squareChunks', () => {
+  it('standard rendering uses solid render mode with standard segmentation', () => {
     const params = traitsToParams({ ...baseTraits, rendering: 'standard', entropy: 0 });
-    expect(params.renderMode).toBe('superBlocks');
-    expect(params.squareChunks).toBe(false);
+    expect(params.rendering?.renderMode).toBe('solid');
+    expect(params.segmentation?.segmentMode).toBe('standard');
   });
 
   it('outlined rendering uses renderMode outline', () => {
     const params = traitsToParams({ ...baseTraits, rendering: 'outlined', entropy: 0 });
-    expect(params.renderMode).toBe('outline');
+    expect(params.rendering?.renderMode).toBe('outline');
   });
 
   it('maps density correctly', () => {
     const low = traitsToParams({ ...baseTraits, density: 'low', entropy: 0 });
-    expect(low.maxSpawnAttempts).toBe(1000);
+    expect(low.shape?.maxSpawnAttempts).toBe(1000);
+    expect(low.shape?.laneSpacing).toBe(75);
 
     const highAF = traitsToParams({ ...baseTraits, density: 'highAF', entropy: 0 });
-    expect(highAF.maxSpawnAttempts).toBe(20000);
+    expect(highAF.shape?.maxSpawnAttempts).toBe(20000);
+    expect(highAF.shape?.laneSpacing).toBe(15);
   });
 
   it('maps margin=yes to borderWidth 75', () => {
     const params = traitsToParams({ ...baseTraits, margin: 'yes', entropy: 0 });
-    expect(params.borderWidth).toBe(75);
+    expect(params.shape?.borderWidth).toBe(75);
+    expect(params.shape?.margin).toBe(true);
   });
 
   it('maps collision mode', () => {
     const relaxed = traitsToParams({ ...baseTraits, collision: 'relaxed', entropy: 0 });
-    expect(relaxed.collisionMode).toBe('relaxed');
+    expect(relaxed.shape?.collisionMode).toBe('relaxed');
   });
 
-  it('sets seed to the encoded explore seed (round-trip)', () => {
+  it('sets domain seeds and exploreSeed to the encoded explore seed', () => {
     const entropy = 999;
     const traits = { ...baseTraits, scale: 'jumbo', turbulence: 'high' };
     const params = traitsToParams({ ...traits, entropy });
     const expectedSeed = encodeSeed(traits, entropy);
-    expect(params.seed).toBe(expectedSeed);
+    expect(typeof params.shape?.seed).toBe('number');
+    expect(typeof params.segmentation?.seed).toBe('number');
+    expect(typeof params.rendering?.seed).toBe('number');
+    expect(typeof params.appearance?.seed).toBe('number');
+    expect(params.exploreSeed).toBe(expectedSeed);
+  });
+
+  it('changing palette only changes the appearance domain', () => {
+    const a = traitsToParams({ ...baseTraits, palette: 'luxe', entropy: 0 });
+    const b = traitsToParams({ ...baseTraits, palette: 'rad', entropy: 0 });
+    expect(a.shape).toEqual(b.shape);
+    expect(withoutSeed(a.segmentation)).toEqual(withoutSeed(b.segmentation));
+    expect(withoutSeed(a.rendering)).toEqual(withoutSeed(b.rendering));
+    expect(a.appearance?.paletteKey).toBe('luxe');
+    expect(b.appearance?.paletteKey).toBe('rad');
+    expect(a.exploreSeed).not.toBe(b.exploreSeed);
+  });
+
+  it('changing angles only changes shapeAngles and angleDivisor', () => {
+    const curved = traitsToParams({ ...baseTraits, angles: 'curved', entropy: 0 });
+    const sharp = traitsToParams({ ...baseTraits, angles: 'sharp', entropy: 0 });
+    expect(curved.shape?.shapeAngles).toBe('curved');
+    expect(sharp.shape?.shapeAngles).toBe('sharp');
+    expect(curved.rendering?.angleDivisor).toBe(0);
+    expect(sharp.rendering?.angleDivisor).toBe(5);
+    expect(withoutSeed(curved.segmentation)).toEqual(withoutSeed(sharp.segmentation));
+    expect(withoutSeed(curved.appearance)).toEqual(withoutSeed(sharp.appearance));
+    expect(curved.shape?.fieldLayers).toEqual(sharp.shape?.fieldLayers);
+  });
+
+  it('nested explore patches preserve legacy compatibility when assigned to a store', () => {
+    const store = createFidenzaParams();
+    const patch = traitsToParams({ ...baseTraits, rendering: 'softShapes', margin: 'yes', entropy: 0 });
+    Object.assign(store, patch);
+    expect(store.renderMode).toBe('softShapes');
+    expect(store.squareChunks).toBe(false);
+    expect(store.borderWidth).toBe(75);
+    expect(store.softStrokeNoise).toBe(3);
+    expect(store.paletteKey).toBe('luxe');
   });
 });
 
 // ─── Round-trip seed preservation ────────────────────────────────────────────
 
 describe('round-trip seed preservation', () => {
-  it('traitsToParams(decodeSeed(N)).seed === N for encodeSeed-produced values', () => {
+  it('traitsToParams(decodeSeed(N)).exploreSeed === N for encodeSeed-produced values', () => {
     // Only seeds produced by encodeSeed are round-trippable.
     // Arbitrary integers may have alias bit patterns (e.g. collision=11)
     // that decode correctly but re-encode to a different bit pattern.
@@ -258,7 +316,7 @@ describe('round-trip seed preservation', () => {
         const seed = encodeSeed(traits, entropy);
         const decoded = decodeSeed(seed);
         const params = traitsToParams(decoded);
-        expect(params.seed, `seed from ${JSON.stringify(traits)} entropy=${entropy}`).toBe(seed);
+        expect(params.exploreSeed, `seed from ${JSON.stringify(traits)} entropy=${entropy}`).toBe(seed);
       }
     }
   });
