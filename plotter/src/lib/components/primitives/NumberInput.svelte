@@ -161,7 +161,8 @@
 <style>
   .number-input {
     display: flex;
-    align-items: center;
+    align-items: stretch;
+    height: 3rem;
     width: 100%;
     border: 1px solid var(--border-control);
     border-radius: var(--radius-sm);
@@ -177,8 +178,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
+    width: 3rem;
+    height: 100%;
     background: none;
     border: none;
     color: var(--text-subtle);
@@ -210,9 +211,9 @@
     min-width: 0;
     border: none;
     background: none;
-    padding: 5px 8px;
+    padding: 0.5rem 0.8rem;
     font-family: var(--font-sans);
-    font-size: 11px;
+    font-size: 1.1rem;
     color: var(--text);
     text-align: right;
     outline: none;

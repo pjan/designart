@@ -55,9 +55,9 @@
     align-items: center;
     justify-content: center;
     height: 100vh;
-    gap: 12px;
+    gap: 1.2rem;
     color: var(--color-error);
     font-family: var(--font-mono);
-    font-size: 13px;
+    font-size: 1.3rem;
   }
 </style>

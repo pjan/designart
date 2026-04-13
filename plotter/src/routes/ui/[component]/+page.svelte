@@ -69,21 +69,21 @@
 
 <style>
   .component-page {
-    padding: 40px 48px;
+    padding: 4rem 4.8rem;
     display: flex;
     flex-direction: column;
-    gap: 48px;
+    gap: 4.8rem;
     min-height: 100%;
   }
 
   .component-header {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 0.8rem;
   }
 
   .component-title {
-    font-size: 26px;
+    font-size: 2.6rem;
     font-weight: 700;
     color: var(--text);
     font-family: var(--font-sans);
@@ -92,10 +92,10 @@
   }
 
   .component-desc {
-    font-size: 13px;
+    font-size: 1.3rem;
     color: var(--text-muted);
     line-height: 1.6;
-    max-width: 480px;
+    max-width: 48rem;
     margin: 0;
   }
 
@@ -103,18 +103,18 @@
   .component-demos {
     display: flex;
     flex-direction: column;
-    gap: 40px;
+    gap: 4rem;
   }
 
   .component-props {
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    padding-bottom: 48px;
+    gap: 1.4rem;
+    padding-bottom: 4.8rem;
   }
 
   .props-heading {
-    font-size: 13px;
+    font-size: 1.3rem;
     font-weight: 600;
     font-family: var(--font-sans);
     text-transform: uppercase;
@@ -124,16 +124,16 @@
   }
 
   .not-found {
-    padding: 40px 48px;
-    font-size: 13px;
+    padding: 4rem 4.8rem;
+    font-size: 1.3rem;
     color: var(--text-muted);
   }
 
   .not-found code {
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 1.1rem;
     background: var(--bg-neutral);
-    padding: 1px 4px;
-    border-radius: 3px;
+    padding: 0.1rem 0.4rem;
+    border-radius: 0.3rem;
   }
 </style>

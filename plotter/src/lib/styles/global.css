@@ -1,3 +1,12 @@
+/* === Base font size — 1rem = 10px ===
+   This makes rem arithmetic trivial: 14px → 1.4rem, 28px → 2.8rem, etc.
+   Users who set a larger browser font size get proportionally scaled UI.
+*/
+
+html {
+  font-size: 62.5%;
+}
+
 /* === Reset === */
 
 *,
@@ -111,8 +120,8 @@
   --color-error: var(--red-500);
   --accent: var(--blue-500);
   --accent-hover: var(--blue-600);
-  --radius: 8px;
-  --radius-sm: 6px;
+  --radius: 0.8rem;
+  --radius-sm: 0.6rem;
   --shadow: 0 4px 20px color-mix(in srgb, var(--gray-900) 8%, transparent);
   --shadow-lg: 0 10px 30px color-mix(in srgb, var(--gray-900) 10%, transparent);
   --font-mono: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
@@ -127,8 +136,11 @@ body {
   height: 100%;
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 1.4rem;
+  line-height: 1.5;
 }

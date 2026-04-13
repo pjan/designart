@@ -33,17 +33,17 @@
 
 <style>
   .collapsible-section {
-    margin-bottom: 20px;
+    margin-bottom: 2rem;
   }
 
   .header {
-    font-size: 13px;
+    font-size: 1.3rem;
     font-weight: 600;
     color: var(--text);
-    margin-bottom: 10px;
+    margin-bottom: 1rem;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 0.6rem;
     cursor: pointer;
     user-select: none;
     background: none;
@@ -55,7 +55,7 @@
   }
 
   .toggle-icon {
-    font-size: 9px;
+    font-size: 0.9rem;
     transition: transform 0.2s;
     color: var(--text-subtle);
   }

@@ -42,7 +42,7 @@
   }
 
   .sidebar {
-    width: 220px;
+    width: 22rem;
     flex-shrink: 0;
     height: 100%;
     overflow-y: auto;
@@ -53,7 +53,7 @@
   }
 
   .sidebar-header {
-    padding: 18px 16px 12px;
+    padding: 1.8rem 1.6rem 1.2rem;
     border-bottom: 1px solid var(--border-light);
     position: sticky;
     top: 0;
@@ -61,11 +61,11 @@
     z-index: 1;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 0.6rem;
   }
 
   .sidebar-wordmark {
-    font-size: 13px;
+    font-size: 1.3rem;
     font-weight: 700;
     color: var(--text);
     font-family: var(--font-sans);
@@ -73,7 +73,7 @@
   }
 
   .sidebar-section {
-    font-size: 10px;
+    font-size: 1rem;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -82,17 +82,17 @@
 
   .nav-list {
     list-style: none;
-    padding: 8px;
+    padding: 0.8rem;
     display: flex;
     flex-direction: column;
-    gap: 1px;
+    gap: 0.1rem;
   }
 
   .nav-link {
     display: block;
-    padding: 6px 10px;
+    padding: 0.6rem 1rem;
     border-radius: var(--radius-sm);
-    font-size: 13px;
+    font-size: 1.3rem;
     font-family: var(--font-sans);
     color: var(--text-muted);
     text-decoration: none;

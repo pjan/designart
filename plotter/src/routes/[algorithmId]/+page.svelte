@@ -247,7 +247,7 @@
                 ? modeOptions
                 : modeOptions.map((o) => o.value === 'explore' ? { ...o, disabled: true } : o)}
               onchange={handleModeToggle}
-              size="sm"
+              size="md"
               fullWidth
             />
           </div>
@@ -313,6 +313,6 @@
   }
 
   .mode-toggle {
-    margin-top: 10px;
+    margin-top: 1rem;
   }
 </style>

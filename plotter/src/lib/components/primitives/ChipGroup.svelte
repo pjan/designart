@@ -62,7 +62,7 @@
   const gridCols = $derived(
     columns
       ? `repeat(${columns}, 1fr)`
-      : `repeat(auto-fill, minmax(${chipSize}px, 1fr))`,
+      : `repeat(auto-fill, minmax(${chipSize / 10}rem, 1fr))`,
   );
 
   // ── Interactions ───────────────────────────────────────────────────────────
@@ -130,7 +130,7 @@
   class:is-disabled={disabled}
   class:is-readonly={readonly}
   style:--cg-cols={gridCols}
-  style:--cg-gap="{gap}px"
+  style:--cg-gap="{gap / 10}rem"
   bind:this={containerEl}
   role="radiogroup"
 >
@@ -179,8 +179,8 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 5px;
-    padding: 6px;
+    gap: 0.5rem;
+    padding: 0.6rem;
     border: 1px solid var(--border-control);
     border-radius: var(--radius-sm);
     background: var(--bg);
@@ -194,10 +194,10 @@
       color 0.1s;
   }
 
-  /* Text chips: explicit height for consistency with other 28px controls */
+  /* Text chips: explicit height for consistency with other 2.8rem controls */
   .chip:not(.is-icon-only) {
-    height: 28px;
-    padding: 0 10px;
+    height: 3rem;
+    padding: 0 1rem;
   }
 
   /* Square tile for icon-only chips */
@@ -254,15 +254,15 @@
 
   /* Icon + label: fixed compact size above the label */
   .chip:not(.is-icon-only) .chip-icon :global(svg) {
-    width: 20px;
-    height: 20px;
+    width: 2rem;
+    height: 2rem;
     display: block;
   }
 
   /* ── Label ──────────────────────────────────────────────────────────────── */
 
   .chip-label {
-    font-size: 11px;
+    font-size: 1.1rem;
     font-weight: 400; /* unselected — matches SegmentedControl inactive weight */
     line-height: 1;
     white-space: nowrap;
@@ -277,9 +277,9 @@
 
   .chip-badge {
     position: absolute;
-    top: 3px;
-    right: 4px;
-    font-size: 9px;
+    top: 0.3rem;
+    right: 0.4rem;
+    font-size: 0.9rem;
     font-family: var(--font-sans);
     color: var(--text-muted);
     line-height: 1;

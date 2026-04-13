@@ -386,12 +386,12 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 8px 10px;
-    margin-bottom: 12px;
+    padding: 0.8rem 1rem;
+    margin-bottom: 1.2rem;
     background: var(--bg-neutral);
     border: 1px solid var(--border-control);
     border-radius: var(--radius-sm);
-    font-size: 11px;
+    font-size: 1.1rem;
     color: var(--text-muted);
   }
 
@@ -403,26 +403,26 @@
 
   .add-row,
   .remove-row {
-    padding: 4px 0 0;
+    padding: 0.4rem 0 0;
   }
 
   .palette-list {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 0.2rem;
   }
 
   .palette-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 5px 8px;
+    padding: 0.5rem 0.8rem;
     border: 1px solid transparent;
     border-radius: var(--radius-sm);
     background: transparent;
     cursor: pointer;
     font-family: var(--font-sans);
-    font-size: 11px;
+    font-size: 1.1rem;
     color: var(--text);
     transition: background 0.1s;
   }
@@ -439,7 +439,7 @@
   .palette-name {
     font-weight: 500;
     color: var(--text-muted);
-    min-width: 80px;
+    min-width: 8rem;
     text-align: left;
   }
 
@@ -449,21 +449,21 @@
 
   .swatches {
     display: flex;
-    gap: 2px;
+    gap: 0.2rem;
   }
 
   .swatch {
-    width: 14px;
-    height: 14px;
-    border-radius: 2px;
+    width: 1.4rem;
+    height: 1.4rem;
+    border-radius: 0.2rem;
     flex-shrink: 0;
   }
 
   .actions {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding-top: 8px;
+    gap: 0.6rem;
+    padding-top: 0.8rem;
   }
 
   .action-dimmed {
@@ -472,12 +472,12 @@
 
   .formula-textarea {
     width: 100%;
-    min-height: 72px;
-    padding: 6px 8px;
+    min-height: 7.2rem;
+    padding: 0.6rem 0.8rem;
     border: 1px solid var(--border-control);
     border-radius: var(--radius-sm);
     font-family: var(--font-sans);
-    font-size: 11px;
+    font-size: 1.1rem;
     color: var(--text);
     background: var(--bg);
     resize: vertical;
@@ -492,15 +492,15 @@
 
   .formula-error {
     display: block;
-    font-size: 10px;
+    font-size: 1rem;
     color: var(--color-error);
-    margin-top: 3px;
+    margin-top: 0.3rem;
   }
 
   .formula-hint {
-    font-size: 10px;
+    font-size: 1rem;
     color: var(--text-muted);
-    margin-top: 4px;
+    margin-top: 0.4rem;
     line-height: 1.5;
   }
 </style>

@@ -198,7 +198,7 @@
   .password-input {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 0.4rem;
     width: 100%;
   }
 
@@ -206,7 +206,8 @@
 
   .password-field {
     display: flex;
-    align-items: center;
+    align-items: stretch;
+    height: 3rem;
     border: 1px solid var(--border-control);
     border-radius: var(--radius-sm);
     overflow: hidden;
@@ -231,9 +232,9 @@
     min-width: 0;
     border: none;
     background: none;
-    padding: 5px 8px;
+    padding: 0.5rem 0.8rem;
     font-family: var(--font-sans);
-    font-size: 11px;
+    font-size: 1.1rem;
     color: var(--text);
     outline: none;
   }
@@ -248,8 +249,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
+    width: 3rem;
+    height: 100%;
     background: none;
     border: none;
     border-left: 1px solid var(--border-control);
@@ -273,28 +274,28 @@
   .strength-bar {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 0.6rem;
   }
 
   .strength-segments {
     display: flex;
     flex: 1;
-    gap: 3px;
+    gap: 0.3rem;
   }
 
   .strength-segment {
     flex: 1;
-    height: 3px;
-    border-radius: 2px;
+    height: 0.3rem;
+    border-radius: 0.2rem;
     background: var(--border-light);
     transition: background 0.2s ease;
   }
 
   .strength-label {
-    font-size: 10px;
+    font-size: 1rem;
     font-family: var(--font-sans);
     white-space: nowrap;
-    min-width: 38px;
+    min-width: 3.8rem;
     text-align: right;
     line-height: 1;
     transition: color 0.2s ease;

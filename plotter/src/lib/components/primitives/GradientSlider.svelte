@@ -137,29 +137,29 @@
 
 <style>
   .gradient-slider {
-    margin-bottom: 10px;
+    margin-bottom: 1rem;
   }
 
   .slider-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 4px;
+    margin-bottom: 0.4rem;
   }
 
   .slider-label {
-    font-size: 12px;
+    font-size: 1.2rem;
     font-weight: 500;
     color: var(--text);
   }
 
   .slider-number {
-    width: 64px;
-    padding: 3px 6px;
+    width: 6.4rem;
+    padding: 0.3rem 0.6rem;
     border: 1px solid var(--border-control);
-    border-radius: 4px;
+    border-radius: 0.4rem;
     font-family: var(--font-sans);
-    font-size: 11px;
+    font-size: 1.1rem;
     color: var(--text);
     text-align: right;
     background: var(--bg);
@@ -180,8 +180,8 @@
 
   .slider-track {
     position: relative;
-    height: 20px;
-    border-radius: 10px;
+    height: 2rem;
+    border-radius: 1rem;
     cursor: pointer;
     background-color: var(--border-light);
     background-origin: border-box;
@@ -194,8 +194,8 @@
     position: absolute;
     top: 50%;
     transform: translate(-50%, -50%);
-    width: 18px;
-    height: 18px;
+    width: 1.8rem;
+    height: 1.8rem;
     pointer-events: none;
   }
 
@@ -205,8 +205,8 @@
     border-radius: 50%;
     border: 2.5px solid white;
     box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--gray-900) 20%, transparent),
-      0 1px 3px color-mix(in srgb, var(--gray-900) 12%, transparent);
+      0 0 0 0.1rem color-mix(in srgb, var(--gray-900) 20%, transparent),
+      0 0.1rem 0.3rem color-mix(in srgb, var(--gray-900) 12%, transparent);
     background: var(--gray-400);
   }
 </style>

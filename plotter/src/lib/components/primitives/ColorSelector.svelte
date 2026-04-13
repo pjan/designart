@@ -238,7 +238,8 @@
 <style>
   .color-selector {
     display: flex;
-    align-items: center;
+    align-items: stretch;
+    height: 3rem;
     gap: 0;
     border: 1px solid var(--border-control);
     border-radius: var(--radius-sm);
@@ -257,8 +258,8 @@
   }
 
   .color-swatch {
-    width: 28px;
-    height: 28px;
+    width: 3rem;
+    height: 100%;
     flex-shrink: 0;
     border-right: 1px solid var(--border-control);
   }
@@ -268,9 +269,9 @@
     min-width: 0;
     border: none;
     background: none;
-    padding: 5px 8px;
+    padding: 0.5rem 0.8rem;
     font-family: var(--font-sans);
-    font-size: 11px;
+    font-size: 1.1rem;
     color: var(--text);
     outline: none;
   }
@@ -296,8 +297,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 28px;
+    width: 3.2rem;
+    height: 100%;
     background: none;
     border: none;
     border-left: 1px solid var(--border-control);

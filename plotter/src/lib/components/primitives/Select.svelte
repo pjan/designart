@@ -77,7 +77,7 @@
   let searchInputEl = $state<HTMLInputElement | null>(null);
   let menuTop = $state(0);
   let menuLeft = $state(0);
-  let computedMenuWidth = $state('200px');
+  let computedMenuWidth = $state('20rem');
   let openUpward = $state(false);
   let typeaheadBuffer = $state('');
   let typeaheadTimer = $state<ReturnType<typeof setTimeout> | null>(null);
@@ -466,15 +466,15 @@
   .select-trigger {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 0.6rem;
     width: 100%;
-    height: 28px;
-    padding: 0 10px;
+    height: 3rem;
+    padding: 0 1rem;
     border: 1px solid var(--border-control);
     border-radius: var(--radius-sm);
     background: var(--bg);
     font-family: var(--font-sans);
-    font-size: 11px;
+    font-size: 1.1rem;
     color: var(--text);
     cursor: pointer;
     text-align: left;
@@ -517,7 +517,7 @@
      double-lines at the top and bottom. */
   .select-trigger.compact {
     width: auto;
-    padding: 5px 8px;
+    padding: 0.5rem 0.8rem;
     border: none;
     border-radius: 0;
     flex-shrink: 0;
@@ -536,8 +536,8 @@
   }
 
   .select-visual :global(svg) {
-    width: 16px;
-    height: 16px;
+    width: 1.6rem;
+    height: 1.6rem;
     display: block;
   }
 
@@ -546,7 +546,7 @@
     display: flex;
     align-items: center;
     margin-left: auto; /* push to the right, before the chevron */
-    padding-right: 2px;
+    padding-right: 0.2rem;
   }
 
   .select-trailing-visual :global(svg) {
@@ -574,8 +574,8 @@
   }
 
   .select-arrow svg {
-    width: 12px;
-    height: 12px;
+    width: 1.2rem;
+    height: 1.2rem;
     transition: transform 0.15s ease;
   }
 
@@ -586,8 +586,8 @@
   /* Loading spinner in trigger */
   .select-spinner {
     flex-shrink: 0;
-    width: 12px;
-    height: 12px;
+    width: 1.2rem;
+    height: 1.2rem;
     border-radius: 50%;
     border: 1.5px solid color-mix(in srgb, var(--border-control) 60%, transparent);
     border-top-color: var(--text-muted);
@@ -616,27 +616,27 @@
     border-radius: var(--radius-sm);
     box-shadow: var(--shadow-lg);
     overflow: hidden;
-    min-width: 120px;
+    min-width: 12rem;
   }
 
   :global(.select-options) {
     overflow-y: auto;
-    max-height: 280px;
+    max-height: 28rem;
   }
 
   :global(.select-search) {
-    padding: 6px;
+    padding: 0.6rem;
     border-bottom: 1px solid var(--border-light);
   }
 
   :global(.select-search-input) {
     width: 100%;
-    padding: 4px 8px;
+    padding: 0.4rem 0.8rem;
     border: 1px solid var(--border-control);
     border-radius: var(--radius-sm);
     background: var(--bg-neutral);
     font-family: var(--font-sans);
-    font-size: 11px;
+    font-size: 1.1rem;
     color: var(--text);
     outline: none;
     box-sizing: border-box;
@@ -647,8 +647,8 @@
   }
 
   :global(.select-group-header) {
-    padding: 8px 10px 3px;
-    font-size: 10px;
+    padding: 0.8rem 1rem 0.3rem;
+    font-size: 1rem;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -660,14 +660,14 @@
   :global(.select-option) {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 0.8rem;
     width: 100%;
-    padding: 6px 10px;
+    padding: 0.6rem 1rem;
     border: none;
     background: none;
     text-align: left;
     font-family: var(--font-sans);
-    font-size: 11px;
+    font-size: 1.1rem;
     color: var(--text);
     cursor: pointer;
     outline: none;
@@ -693,8 +693,8 @@
   }
 
   :global(.select-option-visual svg) {
-    width: 20px;
-    height: 20px;
+    width: 2rem;
+    height: 2rem;
     display: block;
   }
 
@@ -713,9 +713,9 @@
 
   :global(.select-option-desc) {
     display: block;
-    font-size: 11px;
+    font-size: 1.1rem;
     color: var(--text-muted);
-    margin-top: 1px;
+    margin-top: 0.1rem;
     line-height: 1.3;
   }
 
@@ -724,7 +724,7 @@
     display: flex;
     align-items: center;
     margin-left: auto;
-    padding-left: 8px;
+    padding-left: 0.8rem;
   }
 
   :global(.select-option-trailing svg) {
@@ -739,13 +739,13 @@
   }
 
   :global(.select-option-check svg) {
-    width: 12px;
-    height: 12px;
+    width: 1.2rem;
+    height: 1.2rem;
   }
 
   :global(.select-empty) {
-    padding: 12px 10px;
-    font-size: 12px;
+    padding: 1.2rem 1rem;
+    font-size: 1.2rem;
     color: var(--text-muted);
     text-align: center;
     font-family: var(--font-sans);

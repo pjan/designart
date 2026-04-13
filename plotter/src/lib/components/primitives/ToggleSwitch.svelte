@@ -95,11 +95,11 @@
     position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 0.8rem;
   }
 
   /* ── Size tokens ────────────────────────────────────────────────────────────
-     All positions are inside the 1px border, so inner_w = sw-w − 2, inner_h = sw-h − 2.
+     All positions are inside the 0.1rem border, so inner_w = sw-w − 2, inner_h = sw-h − 2.
 
      --sw-w      : track outer width
      --sw-h      : track outer height
@@ -111,33 +111,33 @@
   */
 
   .size-xs {
-    --sw-w: 24px;
-    --sw-h: 14px;
-    --sw-t: 10px;    /* inner_h(12) − 2×1 = 10 → square, 1px inset all sides */
-    --sw-inset: 1px;
-    --sw-on: 11px;   /* inner_w(22) − 10 − 1 = 11 */
-    --sw-radius: 4px; /* 6px would be 43% of height — too round */
-    --sw-fs: 10px;
+    --sw-w: 2.4rem;
+    --sw-h: 1.4rem;
+    --sw-t: 1rem;    /* inner_h(12) − 2×1 = 10 → square, 0.1rem inset all sides */
+    --sw-inset: 0.1rem;
+    --sw-on: 1.1rem;   /* inner_w(22) − 10 − 1 = 11 */
+    --sw-radius: 0.4rem; /* 0.6rem would be 43% of height — too round */
+    --sw-fs: 1rem;
   }
 
   .size-sm {
-    --sw-w: 30px;
-    --sw-h: 18px;
-    --sw-t: 14px;    /* inner_h(16) − 2×1 = 14 → square, 1px inset all sides */
-    --sw-inset: 1px;
-    --sw-on: 13px;   /* inner_w(28) − 14 − 1 = 13 */
-    --sw-radius: var(--radius-sm); /* 6px */
-    --sw-fs: 11px;
+    --sw-w: 3rem;
+    --sw-h: 1.8rem;
+    --sw-t: 1.4rem;    /* inner_h(16) − 2×1 = 14 → square, 0.1rem inset all sides */
+    --sw-inset: 0.1rem;
+    --sw-on: 1.3rem;   /* inner_w(28) − 14 − 1 = 13 */
+    --sw-radius: var(--radius-sm); /* 0.6rem */
+    --sw-fs: 1.1rem;
   }
 
   .size-md {
-    --sw-w: 40px;
-    --sw-h: 24px;
-    --sw-t: 18px;    /* inner_h(22) − 2×2 = 18 → square, 2px inset all sides */
-    --sw-inset: 2px;
-    --sw-on: 18px;   /* inner_w(38) − 18 − 2 = 18 */
-    --sw-radius: var(--radius-sm); /* 6px — matches Button, SegmentedControl */
-    --sw-fs: 12px;
+    --sw-w: 5rem;
+    --sw-h: 3rem;
+    --sw-t: 2.4rem;    /* inner_h(28) − 2×2 = 24 → square, 0.2rem inset all sides */
+    --sw-inset: 0.2rem;
+    --sw-on: 2.2rem;   /* inner_w(48) − 24 − 2 = 22 */
+    --sw-radius: var(--radius-sm); /* 0.6rem — matches Button, SegmentedControl */
+    --sw-fs: 1.2rem;
   }
 
   /* ── Track ────────────────────────────────────────────────────────────────── */
@@ -194,8 +194,8 @@
     border-radius: calc(var(--sw-radius) - var(--sw-inset));
     background: var(--bg);
     box-shadow:
-      0 1px 3px color-mix(in srgb, var(--gray-900) 15%, transparent),
-      0 0 0 0.5px color-mix(in srgb, var(--gray-900) 6%, transparent);
+      0 0.1rem 0.3rem color-mix(in srgb, var(--gray-900) 15%, transparent),
+      0 0 0 0.05rem color-mix(in srgb, var(--gray-900) 6%, transparent);
     transition: left 0.15s ease;
     pointer-events: none;
   }

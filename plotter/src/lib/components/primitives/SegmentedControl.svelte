@@ -193,7 +193,8 @@
     gap: 0;
     background: var(--bg-neutral);
     border-radius: var(--radius-sm);
-    padding: 2px;
+    padding: 0.2rem;
+    overflow: hidden;
   }
 
   .is-vertical {
@@ -208,21 +209,21 @@
   /* ── Size variants ────────────────────────────────────────────────────────── */
 
   .size-sm {
-    --sc-h: 24px;
-    --sc-pad-h: 8px;
-    --sc-fs: 11px;
+    --sc-h: 2.4rem;
+    --sc-pad-h: 0.8rem;
+    --sc-fs: 1.1rem;
   }
 
   .size-md {
-    --sc-h: 28px;
-    --sc-pad-h: 12px;
-    --sc-fs: 11px;
+    --sc-h: 3rem;
+    --sc-pad-h: 1.2rem;
+    --sc-fs: 1.1rem;
   }
 
   .size-lg {
-    --sc-h: 32px;
-    --sc-pad-h: 16px;
-    --sc-fs: 13px;
+    --sc-h: 3.2rem;
+    --sc-pad-h: 1.6rem;
+    --sc-fs: 1.3rem;
   }
 
   /* ── Indicator ────────────────────────────────────────────────────────────── */
@@ -231,11 +232,11 @@
     position: absolute;
     z-index: 0;
     background: var(--bg);
-    border-radius: calc(var(--radius-sm) - 2px);
+    border-radius: calc(var(--radius-sm) - 0.2rem);
     box-shadow: var(--shadow);
     /* Horizontal: top and height are fixed; left and width come from JS. */
-    top: 2px;
-    height: calc(100% - 4px);
+    top: 0.2rem;
+    height: calc(100% - 0.4rem);
     /* No transition until the first measurement has been applied. */
   }
 
@@ -247,8 +248,8 @@
 
   /* Vertical: left and width are fixed; top and height come from JS. */
   .is-vertical .sc-indicator {
-    left: 2px;
-    width: calc(100% - 4px);
+    left: 0.2rem;
+    width: calc(100% - 0.4rem);
     top: unset;
     height: unset;
   }
@@ -267,7 +268,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 5px;
+    gap: 0.5rem;
     height: var(--sc-h);
     padding: 0 var(--sc-pad-h);
     font-family: var(--font-sans);
@@ -276,7 +277,7 @@
     color: var(--text-muted);
     background: none;
     border: none;
-    border-radius: calc(var(--radius-sm) - 2px);
+    border-radius: calc(var(--radius-sm) - 0.2rem);
     cursor: pointer;
     white-space: nowrap;
     outline: none;
@@ -314,8 +315,8 @@
   }
 
   .sc-icon :global(svg) {
-    width: 14px;
-    height: 14px;
+    width: 1.4rem;
+    height: 1.4rem;
   }
 
   .sc-label {

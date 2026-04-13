@@ -253,7 +253,7 @@
   .pin-input {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 0.6rem;
   }
 
   .pin-input.is-disabled {
@@ -263,14 +263,14 @@
   /* ── Slot ───────────────────────────────────────────────────────────────── */
 
   .pin-slot {
-    width: 28px;
-    height: 28px;
+    width: 2.8rem;
+    height: 3rem;
     padding: 0;
     border: 1px solid var(--border-control);
     border-radius: var(--radius-sm);
     background: var(--bg);
     font-family: var(--font-sans);
-    font-size: 11px;
+    font-size: 1.1rem;
     color: var(--text);
     text-align: center;
     outline: none;
@@ -309,7 +309,7 @@
   /* ── Separator ──────────────────────────────────────────────────────────── */
 
   .pin-separator {
-    font-size: 14px;
+    font-size: 1.4rem;
     font-family: var(--font-sans);
     color: var(--text-muted);
     user-select: none;

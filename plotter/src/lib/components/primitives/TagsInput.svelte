@@ -225,13 +225,13 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px;
-    padding: 4px 6px;
+    gap: 0.4rem;
+    padding: 0.4rem 0.6rem;
     border: 1px solid var(--border-control);
     border-radius: var(--radius-sm);
     background: var(--bg);
     cursor: text;
-    min-height: 28px;
+    min-height: 3rem;
     width: 100%;
     transition: border-color 0.1s;
     box-sizing: border-box;
@@ -259,16 +259,16 @@
   .tag {
     display: inline-flex;
     align-items: center;
-    gap: 3px;
-    padding: 1px 4px 1px 6px;
+    gap: 0.3rem;
+    padding: 0.1rem 0.4rem 0.1rem 0.6rem;
     background: var(--bg-neutral);
     border: 1px solid var(--border-control);
     border-radius: var(--radius-sm);
     font-family: var(--font-sans);
-    font-size: 11px;
+    font-size: 1.1rem;
     color: var(--text);
     white-space: nowrap;
-    max-width: 180px;
+    max-width: 18rem;
     line-height: 1.4;
   }
 
@@ -285,11 +285,11 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 14px;
-    height: 14px;
+    width: 1.4rem;
+    height: 1.4rem;
     background: none;
     border: none;
-    border-radius: 2px;
+    border-radius: 0.2rem;
     color: var(--text-subtle);
     cursor: pointer;
     padding: 0;
@@ -305,15 +305,15 @@
 
   .tags-input-field {
     flex: 1;
-    min-width: 80px;
+    min-width: 8rem;
     border: none;
     background: none;
     font-family: var(--font-sans);
-    font-size: 11px;
+    font-size: 1.1rem;
     color: var(--text);
     outline: none;
     padding: 0;
-    height: 20px;
+    height: 2rem;
   }
 
   .tags-input-field::placeholder {

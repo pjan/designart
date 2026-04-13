@@ -54,7 +54,7 @@
   .props-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 12px;
+    font-size: 1.2rem;
   }
 
   thead tr {
@@ -63,9 +63,9 @@
   }
 
   th {
-    padding: 8px 14px;
+    padding: 0.8rem 1.4rem;
     text-align: left;
-    font-size: 10px;
+    font-size: 1rem;
     font-weight: 600;
     font-family: var(--font-sans);
     text-transform: uppercase;
@@ -87,7 +87,7 @@
   }
 
   td {
-    padding: 8px 14px;
+    padding: 0.8rem 1.4rem;
     vertical-align: top;
   }
 
@@ -106,12 +106,12 @@
   .col-desc {
     color: var(--text-muted);
     line-height: 1.5;
-    min-width: 160px;
+    min-width: 16rem;
   }
 
   code {
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 1.1rem;
   }
 
   .prop-name {
@@ -133,13 +133,13 @@
 
   .badge-bindable {
     display: inline-block;
-    margin-left: 5px;
-    padding: 1px 5px;
-    font-size: 9px;
+    margin-left: 0.5rem;
+    padding: 0.1rem 0.5rem;
+    font-size: 0.9rem;
     font-family: var(--font-mono);
     background: var(--blue-100);
     color: var(--accent);
-    border-radius: 3px;
+    border-radius: 0.3rem;
     vertical-align: middle;
     font-weight: 500;
   }

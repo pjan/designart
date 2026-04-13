@@ -253,8 +253,8 @@
   class:is-range={range}
   class:is-vertical={isVertical}
   class:is-disabled={disabled}
-  style:--thumb-size="{thumbSize}px"
-  style:--track-size="{resolvedTrackSize}px"
+  style:--thumb-size="{thumbSize / 10}rem"
+  style:--track-size="{resolvedTrackSize / 10}rem"
 >
   <!-- ── Track ──────────────────────────────────────────────────────────── -->
   <div
@@ -442,8 +442,8 @@
 
   .is-range .slider-thumb:focus-visible .slider-thumb-dot {
     box-shadow:
-      0 0 0 2px var(--bg),
-      0 0 0 4px var(--accent);
+      0 0 0 0.2rem var(--bg),
+      0 0 0 0.4rem var(--accent);
   }
 
   /* Line variant thumb: hollow circle with accent border */
@@ -454,8 +454,8 @@
     background: var(--bg);
     border: 2px solid var(--accent);
     box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--gray-900) 15%, transparent),
-      0 1px 3px color-mix(in srgb, var(--gray-900) 12%, transparent);
+      0 0 0 0.1rem color-mix(in srgb, var(--gray-900) 15%, transparent),
+      0 0.1rem 0.3rem color-mix(in srgb, var(--gray-900) 12%, transparent);
   }
 
   /* Track variant thumb: solid dot (GradientSlider style) */
@@ -466,29 +466,29 @@
     background: var(--gray-400);
     border: 2.5px solid white;
     box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--gray-900) 20%, transparent),
-      0 1px 3px color-mix(in srgb, var(--gray-900) 12%, transparent);
+      0 0 0 0.1rem color-mix(in srgb, var(--gray-900) 20%, transparent),
+      0 0.1rem 0.3rem color-mix(in srgb, var(--gray-900) 12%, transparent);
   }
 
   /* Focus ring for single-mode track keyboard navigation */
   .slider-track:focus-visible {
     box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
-    border-radius: 2px;
+    border-radius: 0.2rem;
   }
 
   /* ── Marks ──────────────────────────────────────────────────────────────── */
 
   .slider-marks {
     position: relative;
-    height: 16px;
-    margin-top: 4px;
+    height: 1.6rem;
+    margin-top: 0.4rem;
   }
 
   .is-vertical .slider-marks {
-    width: 16px;
+    width: 1.6rem;
     height: 100%;
     margin-top: 0;
-    margin-left: 4px;
+    margin-left: 0.4rem;
   }
 
   .slider-mark {
@@ -497,7 +497,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 2px;
+    gap: 0.2rem;
   }
 
   .is-vertical .slider-mark {
@@ -507,15 +507,15 @@
   }
 
   .mark-dot {
-    width: 3px;
-    height: 3px;
+    width: 0.3rem;
+    height: 0.3rem;
     border-radius: 50%;
     background: var(--border-control);
     flex-shrink: 0;
   }
 
   .mark-label {
-    font-size: 9px;
+    font-size: 0.9rem;
     font-family: var(--font-sans);
     color: var(--text-muted);
     white-space: nowrap;

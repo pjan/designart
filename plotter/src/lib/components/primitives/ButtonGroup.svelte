@@ -64,7 +64,7 @@
   class:is-vertical={orientation === 'vertical'}
   class:is-fullwidth={fullWidth}
   class:is-disabled={disabled}
-  style:--bg-gap="{gap}px"
+  style:--bg-gap="{gap / 10}rem"
   bind:this={containerEl}
 >
   {@render children?.()}

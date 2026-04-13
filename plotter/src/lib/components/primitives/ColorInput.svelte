@@ -235,8 +235,8 @@
     color = hexToInternal(srgbToHex(hsvToSrgb(hsv)));
   }
 
-  const svThumbX = $derived(format === 'HEX' ? `calc(${hsv.s}% - 9px)` : '0');
-  const svThumbY = $derived(format === 'HEX' ? `calc(${100 - hsv.v}% - 9px)` : '0');
+  const svThumbX = $derived(format === 'HEX' ? `calc(${hsv.s}% - 0.9rem)` : '0');
+  const svThumbY = $derived(format === 'HEX' ? `calc(${100 - hsv.v}% - 0.9rem)` : '0');
 
   // ── Slider configs per format ──
 
@@ -549,10 +549,10 @@
     border: 1px solid var(--border-control);
     border-radius: var(--radius);
     box-shadow:
-      0 4px 20px color-mix(in srgb, var(--gray-900) 10%, transparent),
-      0 1px 4px color-mix(in srgb, var(--gray-900) 5%, transparent);
-    padding: 12px;
-    width: 280px;
+      0 0.4rem 2rem color-mix(in srgb, var(--gray-900) 10%, transparent),
+      0 0.1rem 0.4rem color-mix(in srgb, var(--gray-900) 5%, transparent);
+    padding: 1.2rem;
+    width: 28rem;
     overflow: hidden;
   }
 
@@ -560,17 +560,17 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 8px;
+    margin-bottom: 0.8rem;
   }
 
   .picker-format-btn {
     display: flex;
     align-items: center;
-    gap: 3px;
+    gap: 0.3rem;
     background: none;
     border: none;
     font-family: var(--font-sans);
-    font-size: 14px;
+    font-size: 1.4rem;
     font-weight: 600;
     color: var(--text);
     cursor: pointer;
@@ -578,8 +578,8 @@
   }
 
   .picker-format-btn svg {
-    width: 12px;
-    height: 12px;
+    width: 1.2rem;
+    height: 1.2rem;
     color: var(--text-subtle);
     transition: transform 0.15s;
   }
@@ -591,7 +591,7 @@
   .picker-close-btn {
     background: none;
     border: none;
-    font-size: 18px;
+    font-size: 1.8rem;
     color: var(--text-subtle);
     cursor: pointer;
     padding: 0;
@@ -604,15 +604,15 @@
 
   .picker-format-menu {
     position: absolute;
-    top: 36px;
-    left: 12px;
+    top: 3.6rem;
+    left: 1.2rem;
     background: var(--bg);
     border: 1px solid var(--border-control);
     border-radius: var(--radius-sm);
     box-shadow: 0 4px 12px color-mix(in srgb, var(--gray-900) 8%, transparent);
     z-index: 10;
-    min-width: 120px;
-    padding: 3px;
+    min-width: 12rem;
+    padding: 0.3rem;
     display: none;
   }
 
@@ -623,15 +623,15 @@
   .picker-format-option {
     display: block;
     width: 100%;
-    padding: 5px 10px;
+    padding: 0.5rem 1rem;
     border: none;
     background: none;
     text-align: left;
     font-family: var(--font-sans);
-    font-size: 12px;
+    font-size: 1.2rem;
     color: var(--text);
     cursor: pointer;
-    border-radius: 3px;
+    border-radius: 0.3rem;
   }
 
   .picker-format-option:hover {
@@ -647,11 +647,11 @@
   .picker-saturation {
     position: relative;
     width: 100%;
-    height: 160px;
+    height: 16rem;
     border-radius: var(--radius-sm);
     overflow: hidden;
     cursor: crosshair;
-    margin-bottom: 12px;
+    margin-bottom: 1.2rem;
     border: 1px solid color-mix(in srgb, var(--gray-900) 8%, transparent);
     touch-action: none;
   }
@@ -664,8 +664,8 @@
 
   .picker-2d-thumb {
     position: absolute;
-    width: 18px;
-    height: 18px;
+    width: 1.8rem;
+    height: 1.8rem;
     pointer-events: none;
   }
 
@@ -677,12 +677,12 @@
     border-radius: 50%;
     border: 2.5px solid white;
     box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--gray-900) 20%, transparent),
-      0 1px 3px color-mix(in srgb, var(--gray-900) 12%, transparent);
+      0 0 0 0.1rem color-mix(in srgb, var(--gray-900) 20%, transparent),
+      0 0.1rem 0.3rem color-mix(in srgb, var(--gray-900) 12%, transparent);
   }
 
   .picker-sliders {
-    margin-bottom: 8px;
+    margin-bottom: 0.8rem;
   }
 
   .picker-footer {
@@ -696,8 +696,8 @@
   }
 
   .picker-footer-swatch {
-    width: 28px;
-    height: 28px;
+    width: 2.8rem;
+    height: 2.8rem;
     flex-shrink: 0;
     border-right: 1px solid var(--border-control);
   }
@@ -707,9 +707,9 @@
     min-width: 0;
     border: none;
     background: none;
-    padding: 5px 8px;
+    padding: 0.5rem 0.8rem;
     font-family: var(--font-sans);
-    font-size: 11px;
+    font-size: 1.1rem;
     color: var(--text);
     outline: none;
   }

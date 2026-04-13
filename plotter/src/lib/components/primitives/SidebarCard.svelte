@@ -13,7 +13,7 @@
     background: var(--background-offset);
     border: 1px solid var(--gray-100);
     border-radius: var(--radius);
-    padding: 10px 12px;
-    margin-bottom: 6px;
+    padding: 1rem 1.2rem;
+    margin-bottom: 0.6rem;
   }
 </style>

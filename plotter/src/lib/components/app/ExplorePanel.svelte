@@ -154,19 +154,19 @@
 
 <style>
   .seed-section {
-    margin-bottom: 16px;
+    margin-bottom: 1.6rem;
   }
 
   .seed-label {
-    font-size: 11px;
+    font-size: 1.1rem;
     font-weight: 500;
     color: var(--text-muted);
-    margin-bottom: 6px;
+    margin-bottom: 0.6rem;
   }
 
   .seed-row {
     display: flex;
-    gap: 6px;
+    gap: 0.6rem;
     align-items: center;
   }
 
@@ -176,7 +176,7 @@
   }
 
   .trait-row {
-    margin-bottom: 14px;
+    margin-bottom: 1.4rem;
   }
 
   .trait-row.is-disabled {
@@ -188,17 +188,17 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 6px;
+    margin-bottom: 0.6rem;
   }
 
   .trait-label {
-    font-size: 11px;
+    font-size: 1.1rem;
     font-weight: 500;
     color: var(--text-muted);
   }
 
   .trait-forced {
-    font-size: 10px;
+    font-size: 1rem;
     color: var(--text-subtle);
     font-style: italic;
   }
@@ -211,7 +211,7 @@
   .actions {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding-top: 8px;
+    gap: 0.6rem;
+    padding-top: 0.8rem;
   }
 </style>

@@ -11,13 +11,13 @@
 
 <style>
   .control-group {
-    margin-bottom: 8px;
+    margin-bottom: 0.8rem;
   }
 
   .group-label {
     display: block;
-    margin-bottom: 3px;
-    font-size: 11px;
+    margin-bottom: 0.3rem;
+    font-size: 1.1rem;
     font-weight: 500;
     color: var(--text);
   }

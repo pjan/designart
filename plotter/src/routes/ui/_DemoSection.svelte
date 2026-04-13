@@ -44,11 +44,11 @@
   .demo-section {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 1rem;
   }
 
   .section-title {
-    font-size: 13px;
+    font-size: 1.3rem;
     font-weight: 600;
     color: var(--text);
     font-family: var(--font-sans);
@@ -56,18 +56,18 @@
   }
 
   .section-desc {
-    font-size: 12px;
+    font-size: 1.2rem;
     color: var(--text-muted);
     line-height: 1.6;
-    margin: 3px 0 0;
-    max-width: 440px;
+    margin: 0.3rem 0 0;
+    max-width: 44rem;
   }
 
   /* Resizable sidebar-simulation panel */
   .section-panel {
-    width: 300px;
-    min-width: 180px;
-    max-width: 520px;
+    width: 30rem;
+    min-width: 18rem;
+    max-width: 52rem;
     resize: horizontal;
     overflow: auto;
     background: var(--bg);
@@ -77,20 +77,20 @@
   }
 
   .panel-content {
-    padding: 14px;
+    padding: 1.4rem;
     display: flex;
     flex-direction: column;
   }
 
   .usage-snippet {
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 1.1rem;
     line-height: 1.7;
     color: var(--text-muted);
     background: var(--bg-neutral);
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
-    padding: 10px 14px;
+    padding: 1rem 1.4rem;
     white-space: pre;
     overflow-x: auto;
     width: fit-content;

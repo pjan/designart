@@ -32,14 +32,14 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: 28px;
+    height: 3rem;
     background: var(--bg);
     color: var(--text);
     border: 1px solid var(--border-control);
     border-radius: var(--radius-sm);
-    padding: 0 12px;
+    padding: 0 1.2rem;
     font-family: var(--font-sans);
-    font-size: 11px;
+    font-size: 1.1rem;
     font-weight: 500;
     cursor: pointer;
     white-space: nowrap;
