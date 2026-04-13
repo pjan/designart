@@ -4,9 +4,11 @@
   import CardDivider from '$lib/components/primitives/CardDivider.svelte';
   import ControlGroup from '$lib/components/primitives/ControlGroup.svelte';
   import Slider from '$lib/components/primitives/Slider.svelte';
-  import DropdownSelect from '$lib/components/primitives/DropdownSelect.svelte';
+  import Select from '$lib/components/primitives/Select.svelte';
   import Button from '$lib/components/primitives/Button.svelte';
-  import ToggleButton from '$lib/components/primitives/ToggleButton.svelte';
+  import ButtonGroup from '$lib/components/primitives/ButtonGroup.svelte';
+  import NumberInput from '$lib/components/primitives/NumberInput.svelte';
+  import ToggleSwitch from '$lib/components/primitives/ToggleSwitch.svelte';
   import {
     type FidenzaParams,
     type FieldLayer,
@@ -134,16 +136,15 @@
 <CollapsibleSection title="Seed">
   <SidebarCard>
     <ControlGroup label="Seed value">
-      <div class="seed-row">
-        <input
-          class="seed-input"
-          type="number"
+      <ButtonGroup fullWidth>
+        <NumberInput
+          bind:value={store.seed}
           min={FIDENZA_PARAM_SCHEMA.seed.min}
           max={FIDENZA_PARAM_SCHEMA.seed.max}
-          bind:value={store.seed}
+          step={1}
         />
         <Button onclick={randomiseSeed}>Randomise</Button>
-      </div>
+      </ButtonGroup>
     </ControlGroup>
   </SidebarCard>
 </CollapsibleSection>
@@ -153,7 +154,7 @@
   {#each store.fieldLayers as layer, i (i)}
     <SidebarCard>
       <ControlGroup label="Field type">
-        <DropdownSelect
+        <Select
           value={layer.type}
           options={fieldTypeOptions}
           onchange={(v) => changeLayerType(layer, v)}
@@ -220,7 +221,7 @@
     </ControlGroup>
     <CardDivider />
     <ControlGroup label="Uniform width">
-      <ToggleButton label={store.uniformWidth ? 'On' : 'Off'} bind:active={store.uniformWidth} />
+      <ToggleSwitch bind:checked={store.uniformWidth} />
     </ControlGroup>
     {#if store.uniformWidth}
       <ControlGroup label="Uniform width value — {store.uniformWidthValue}">
@@ -239,7 +240,7 @@
     {/if}
     <CardDivider />
     <ControlGroup label="Collision mode">
-      <DropdownSelect bind:value={store.collisionMode} options={collisionModeOptions} />
+      <Select bind:value={store.collisionMode} options={collisionModeOptions} />
     </ControlGroup>
     {#if store.collisionMode === 'noOverlap'}
       <ControlGroup label="Collision margin — {store.collisionMargin}">
@@ -248,7 +249,7 @@
     {/if}
     <CardDivider />
     <ControlGroup label="Square chunks">
-      <ToggleButton label={store.squareChunks ? 'On' : 'Off'} bind:active={store.squareChunks} />
+      <ToggleSwitch bind:checked={store.squareChunks} />
     </ControlGroup>
     {#if !store.squareChunks}
       <ControlGroup label="Chunk min length — {store.chunkMinLen}">
@@ -275,10 +276,10 @@
 <CollapsibleSection title="Rendering">
   <SidebarCard>
     <ControlGroup label="Render mode">
-      <DropdownSelect bind:value={store.renderMode} options={renderModeOptions} />
+      <Select bind:value={store.renderMode} options={renderModeOptions} />
     </ControlGroup>
     <ControlGroup label="Sort by width">
-      <ToggleButton label={store.sortByWidth ? 'On' : 'Off'} bind:active={store.sortByWidth} />
+      <ToggleSwitch bind:checked={store.sortByWidth} />
     </ControlGroup>
 
     {#if store.renderMode === 'superBlocks'}
@@ -353,7 +354,7 @@
     </ControlGroup>
     <CardDivider />
     <ControlGroup label="Texture">
-      <DropdownSelect bind:value={store.texture} options={textureOptions} />
+      <Select bind:value={store.texture} options={textureOptions} />
     </ControlGroup>
   </SidebarCard>
 </CollapsibleSection>
@@ -372,10 +373,12 @@
   <div class:action-dimmed={!canRegenerate}>
     <Button variant="full" onclick={onRegenerate}>Regenerate</Button>
   </div>
-  <Button variant="full" onclick={handleExportPng}>Export PNG</Button>
-  {#if onExportSvg}
-    <Button variant="full" onclick={onExportSvg}>Export SVG</Button>
-  {/if}
+  <ButtonGroup fullWidth>
+    <Button onclick={handleExportPng}>Export PNG</Button>
+    {#if onExportSvg}
+      <Button onclick={onExportSvg}>Export SVG</Button>
+    {/if}
+  </ButtonGroup>
 </div>
 
 <style>
@@ -393,32 +396,10 @@
   }
 
   .explore-banner code {
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     color: var(--text);
   }
 
-  .seed-row {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-  }
-
-  .seed-input {
-    flex: 1;
-    padding: 5px 8px;
-    border: 1px solid var(--border-control);
-    border-radius: var(--radius-sm);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    color: var(--text);
-    background: var(--bg);
-    outline: none;
-    min-width: 0;
-  }
-
-  .seed-input:focus {
-    border-color: var(--accent);
-  }
 
   .add-row,
   .remove-row {
@@ -495,7 +476,7 @@
     padding: 6px 8px;
     border: 1px solid var(--border-control);
     border-radius: var(--radius-sm);
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     font-size: 11px;
     color: var(--text);
     background: var(--bg);
@@ -512,7 +493,7 @@
   .formula-error {
     display: block;
     font-size: 10px;
-    color: var(--color-error, #c0392b);
+    color: var(--color-error);
     margin-top: 3px;
   }
 

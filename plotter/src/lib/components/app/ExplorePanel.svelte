@@ -124,7 +124,7 @@
         <span class="trait-forced">forced</span>
       {:else}
         <ToggleSwitch
-          size="xs"
+          size="sm"
           checked={!lockedTraits.has(traitKey)}
           onchange={() => onLockToggle(traitKey)}
           labelOn=""

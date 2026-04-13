@@ -3,26 +3,35 @@
   import PropsTable from '../_PropsTable.svelte';
 
   // Demo components — one import per primitive
+  import ButtonGroupDemo from '../_demos/ButtonGroup.svelte';
   import ButtonDemo from '../_demos/Button.svelte';
   import SliderDemo from '../_demos/Slider.svelte';
-  import DropdownSelectDemo from '../_demos/DropdownSelect.svelte';
+  import SelectDemo from '../_demos/Select.svelte';
   import ToggleSwitchDemo from '../_demos/ToggleSwitch.svelte';
   import ToggleButtonDemo from '../_demos/ToggleButton.svelte';
   import ChipGroupDemo from '../_demos/ChipGroup.svelte';
   import SegmentedControlDemo from '../_demos/SegmentedControl.svelte';
   import CollapsibleSectionDemo from '../_demos/CollapsibleSection.svelte';
+  import TagsInputDemo from '../_demos/TagsInput.svelte';
+  import PinInputDemo from '../_demos/PinInput.svelte';
+  import PasswordInputDemo from '../_demos/PasswordInput.svelte';
   import NumberInputDemo from '../_demos/NumberInput.svelte';
   import ColorSelectorDemo from '../_demos/ColorSelector.svelte';
 
-  const demoMap: Record<string, unknown> = {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const demoMap: Record<string, any> = {
+    'button-group': ButtonGroupDemo,
     button: ButtonDemo,
     slider: SliderDemo,
-    'dropdown-select': DropdownSelectDemo,
+    select: SelectDemo,
     'toggle-switch': ToggleSwitchDemo,
     'toggle-button': ToggleButtonDemo,
     'chip-group': ChipGroupDemo,
     'segmented-control': SegmentedControlDemo,
     'collapsible-section': CollapsibleSectionDemo,
+    'tags-input': TagsInputDemo,
+    'pin-input': PinInputDemo,
+    'password-input': PasswordInputDemo,
     'number-input': NumberInputDemo,
     'color-selector': ColorSelectorDemo,
   };
@@ -41,7 +50,8 @@
     </header>
 
     <div class="component-demos">
-      <svelte:component this={DemoComponent} />
+      <!-- Svelte 5: dynamic components are native — no svelte:component needed -->
+      <DemoComponent />
     </div>
 
     {#if entry.props.length > 0}

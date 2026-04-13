@@ -516,7 +516,7 @@
 
   .mark-label {
     font-size: 9px;
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     color: var(--text-muted);
     white-space: nowrap;
     line-height: 1;

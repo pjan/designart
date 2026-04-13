@@ -216,7 +216,7 @@
   .size-md {
     --sc-h: 28px;
     --sc-pad-h: 12px;
-    --sc-fs: 12px;
+    --sc-fs: 11px;
   }
 
   .size-lg {

@@ -10,6 +10,7 @@
    * <NumberInput bind:value={count} min={0} max={100} step={1} />
    */
 
+  import { untrack } from 'svelte';
   import { clamp, autoDecimals, applyStep, parseInput, formatValue } from './number-input-logic.js';
 
   let {
@@ -38,7 +39,7 @@
   // Tracks what's shown in the input. Stays in sync with `value` when the
   // input is not focused; user edits are kept while typing.
 
-  let displayText = $state(formatValue(value, resolvedDecimals));
+  let displayText = $state(untrack(() => formatValue(value, resolvedDecimals)));
   let isFocused = $state(false);
   let prevValue = $state(value);
   let inputEl = $state<HTMLInputElement | null>(null);
@@ -210,7 +211,7 @@
     border: none;
     background: none;
     padding: 5px 8px;
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     font-size: 11px;
     color: var(--text);
     text-align: right;

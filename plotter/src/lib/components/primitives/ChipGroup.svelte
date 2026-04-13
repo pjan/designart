@@ -194,6 +194,12 @@
       color 0.1s;
   }
 
+  /* Text chips: explicit height for consistency with other 28px controls */
+  .chip:not(.is-icon-only) {
+    height: 28px;
+    padding: 0 10px;
+  }
+
   /* Square tile for icon-only chips */
   .chip.is-icon-only {
     aspect-ratio: 1;
@@ -274,7 +280,7 @@
     top: 3px;
     right: 4px;
     font-size: 9px;
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     color: var(--text-muted);
     line-height: 1;
     opacity: 0.7;

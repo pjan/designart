@@ -104,7 +104,7 @@
     border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   }
 
-  .slot-content :global(.dropdown-select.compact) {
+  .slot-content :global(.select-trigger.compact) {
     border: none;
   }
 

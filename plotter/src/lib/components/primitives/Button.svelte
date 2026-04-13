@@ -29,15 +29,20 @@
 
 <style>
   .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 28px;
     background: var(--bg);
     color: var(--text);
-    border: 1px solid var(--border);
+    border: 1px solid var(--border-control);
     border-radius: var(--radius-sm);
-    padding: 5px 12px;
+    padding: 0 12px;
     font-family: var(--font-sans);
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 500;
     cursor: pointer;
+    white-space: nowrap;
     transition:
       background 0.15s,
       border-color 0.15s;

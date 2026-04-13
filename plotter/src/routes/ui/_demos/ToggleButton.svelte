@@ -1,6 +1,6 @@
 <script lang="ts">
   import ToggleButton from '$lib/components/primitives/ToggleButton.svelte';
-  import DropdownSelect from '$lib/components/primitives/DropdownSelect.svelte';
+  import Select from '$lib/components/primitives/Select.svelte';
   import ControlGroup from '$lib/components/primitives/ControlGroup.svelte';
   import DemoSection from '../_DemoSection.svelte';
 
@@ -26,14 +26,14 @@
 
 <DemoSection
   title="With embedded controls"
-  description="When active, the panel expands to reveal the children slot. An Off button at the right collapses it again. Combine with a compact DropdownSelect to build parameter toggles."
+  description="When active, the panel expands to reveal the children slot. An Off button at the right collapses it again. Combine with a compact Select to build parameter toggles."
   usage={`<ToggleButton label="Vision" bind:active={active}>
-  <DropdownSelect bind:value={type} {options} variant="compact" />
+  <Select bind:value={type} {options} variant="compact" />
 </ToggleButton>`}
 >
   <ControlGroup label="Vision simulation">
     <ToggleButton label="Vision" bind:active={visionActive}>
-      <DropdownSelect bind:value={visionType} options={visionTypes} variant="compact" />
+      <Select bind:value={visionType} options={visionTypes} variant="compact" />
     </ToggleButton>
   </ControlGroup>
 </DemoSection>

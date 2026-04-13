@@ -158,7 +158,7 @@
     padding: 3px 6px;
     border: 1px solid var(--border-control);
     border-radius: 4px;
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     font-size: 11px;
     color: var(--text);
     text-align: right;
