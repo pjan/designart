@@ -193,15 +193,64 @@ export function traitsToParams(traits: FidenzaTraits & { entropy: number }): Par
 
   const renderMap: Record<string, {
     renderMode: FidenzaRenderMode;
-    segmentMode: 'standard' | 'superBlocks';
+    segmentMode: 'standard' | 'superBlocks' | 'singleBody';
+    segmentCountPerSide: number;
+    segmentSpan: number;
+    segmentSpanVariance: number;
+    centerBodyBias: number;
+    segmentSymmetry: number;
     chunkMinLen: number;
     chunkMaxLen: number;
     chunkSkew: number;
   }> = {
-    standard:    { renderMode: 'solid',   segmentMode: 'standard',    chunkMinLen: 15, chunkMaxLen: 80, chunkSkew: 0 },
-    superBlocks: { renderMode: 'solid',   segmentMode: 'superBlocks', chunkMinLen: 15, chunkMaxLen: 80, chunkSkew: 0 },
-    softShapes:  { renderMode: 'brush',   segmentMode: 'standard',    chunkMinLen: 15, chunkMaxLen: 80, chunkSkew: 0 },
-    outlined:    { renderMode: 'outline', segmentMode: 'standard',    chunkMinLen: 15, chunkMaxLen: 80, chunkSkew: 0 },
+    standard: {
+      renderMode: 'solid',
+      segmentMode: 'standard',
+      segmentCountPerSide: 3,
+      segmentSpan: 0.18,
+      segmentSpanVariance: 0.05,
+      centerBodyBias: 0.72,
+      segmentSymmetry: 0.55,
+      chunkMinLen: 15,
+      chunkMaxLen: 80,
+      chunkSkew: 0,
+    },
+    superBlocks: {
+      renderMode: 'solid',
+      segmentMode: 'superBlocks',
+      segmentCountPerSide: 2,
+      segmentSpan: 0.24,
+      segmentSpanVariance: 0.03,
+      centerBodyBias: 0.8,
+      segmentSymmetry: 0.85,
+      chunkMinLen: 15,
+      chunkMaxLen: 80,
+      chunkSkew: 0,
+    },
+    softShapes: {
+      renderMode: 'brush',
+      segmentMode: 'singleBody',
+      segmentCountPerSide: 0,
+      segmentSpan: 0.2,
+      segmentSpanVariance: 0.06,
+      centerBodyBias: 0.68,
+      segmentSymmetry: 0.6,
+      chunkMinLen: 15,
+      chunkMaxLen: 80,
+      chunkSkew: 0,
+    },
+    outlined: {
+      renderMode: 'outline',
+      segmentMode: 'standard',
+      segmentCountPerSide: 3,
+      segmentSpan: 0.18,
+      segmentSpanVariance: 0.04,
+      centerBodyBias: 0.75,
+      segmentSymmetry: 0.7,
+      chunkMinLen: 15,
+      chunkMaxLen: 80,
+      chunkSkew: 0,
+    },
   };
 
   const densityMap: Record<string, { laneSpacing: number; maxSpawnAttempts: number; maxGenerationTime: number }> = {
@@ -254,6 +303,11 @@ export function traitsToParams(traits: FidenzaTraits & { entropy: number }): Par
     ...params.segmentation,
     seed: segmentationSeed,
     segmentMode: rendering.segmentMode,
+    segmentCountPerSide: rendering.segmentCountPerSide,
+    segmentSpan: rendering.segmentSpan,
+    segmentSpanVariance: rendering.segmentSpanVariance,
+    centerBodyBias: rendering.centerBodyBias,
+    segmentSymmetry: rendering.segmentSymmetry,
     chunkMinLen: rendering.chunkMinLen,
     chunkMaxLen: rendering.chunkMaxLen,
     chunkSkew: rendering.chunkSkew,
@@ -266,9 +320,11 @@ export function traitsToParams(traits: FidenzaTraits & { entropy: number }): Par
     renderMode: rendering.renderMode,
     angleDivisor: shapeAngles === 'sharp' ? 5 : 0,
     edgeStrokeWeight: 0,
-    brushDensity: 0.8,
-    brushNoise: 3,
-    brushOpacity: 50,
+    brushDensity: traits.rendering === 'softShapes' ? 2.0 : 0.8,
+    brushNoise: traits.rendering === 'softShapes' ? 4 : 3,
+    brushOpacity: traits.rendering === 'softShapes' ? 90 : 50,
+    brushSpanJitter: traits.rendering === 'softShapes' ? 0.04 : params.rendering.brushSpanJitter,
+    brushBoil: traits.rendering === 'softShapes' ? 0.20 : params.rendering.brushBoil,
     boilAmount: 0,
   };
 

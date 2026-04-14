@@ -9,6 +9,7 @@ import p5 from 'p5';
 import {
   projectLegacyFidenzaParams,
   type FidenzaParams,
+  type FidenzaRenderMode,
   type FieldType,
   type FieldLayer,
   type TextureType,
@@ -37,10 +38,18 @@ interface Segment {
 export interface SegmentRange {
   startIdx: number;
   endIdx: number;
+  role: 'base' | 'overlay';
+  side?: 'left' | 'right';
 }
 
 interface RenderChunk extends SegmentRange {
   color: string;
+}
+
+export interface SoftShapeLineSpec {
+  t: number;
+  tStart: number;
+  tEnd: number;
 }
 
 interface Point {
@@ -125,43 +134,248 @@ export function skewedRandomWith(rnd: () => number, skew: number): number {
 }
 
 export function createSegmentRanges(params: {
+  points: Point[];
   pointCount: number;
   width: number;
   stepLength: number;
-  squareChunks: boolean;
-  chunkSkew: number;
-  chunkMinLen: number;
-  chunkMaxLen: number;
+  segmentMode: 'standard' | 'superBlocks' | 'square' | 'singleBody';
+  segmentCountPerSide: number;
+  segmentSpan: number;
+  segmentSpanVariance: number;
+  centerBodyBias: number;
+  segmentSymmetry: number;
+  rnd: () => number;
+}): SegmentRange[] {
+  const {
+    points,
+    pointCount,
+    width,
+    stepLength,
+    segmentMode,
+    segmentCountPerSide,
+    segmentSpan,
+    segmentSpanVariance,
+    centerBodyBias,
+    segmentSymmetry,
+    rnd,
+  } = params;
+  if (segmentMode === 'singleBody') {
+    return createSingleBodySegmentRanges(pointCount);
+  }
+  if (segmentMode === 'square') {
+    return createSquareSegmentRanges({ points, width });
+  }
+
+  return createOverlaySegmentRanges({
+    pointCount,
+    width,
+    stepLength,
+    segmentMode,
+    segmentCountPerSide,
+    segmentSpan,
+    segmentSpanVariance,
+    centerBodyBias,
+    segmentSymmetry,
+    rnd,
+  });
+}
+
+export function createSingleBodySegmentRanges(pointCount: number): SegmentRange[] {
+  const lastIdx = pointCount - 1;
+  return [{ startIdx: 0, endIdx: Math.max(0, lastIdx), role: 'base' }];
+}
+
+function createOverlaySegmentRanges(params: {
+  pointCount: number;
+  width: number;
+  stepLength: number;
+  segmentMode: 'standard' | 'superBlocks';
+  segmentCountPerSide: number;
+  segmentSpan: number;
+  segmentSpanVariance: number;
+  centerBodyBias: number;
+  segmentSymmetry: number;
   rnd: () => number;
 }): SegmentRange[] {
   const {
     pointCount,
     width,
     stepLength,
-    squareChunks,
-    chunkSkew,
-    chunkMinLen,
-    chunkMaxLen,
+    segmentMode,
+    segmentCountPerSide,
+    segmentSpan,
+    segmentSpanVariance,
+    centerBodyBias,
+    segmentSymmetry,
     rnd,
   } = params;
-  const ranges: SegmentRange[] = [];
-  let pos = 0;
-
-  while (pos < pointCount - 1) {
-    let chunkLen: number;
-    if (squareChunks) {
-      const nominalLen = width / stepLength;
-      chunkLen = Math.max(2, Math.round(nominalLen * (0.75 + rnd() * 0.5)));
-    } else {
-      const t = skewedRandomWith(rnd, chunkSkew);
-      chunkLen = Math.floor(chunkMinLen + t * (chunkMaxLen - chunkMinLen));
-    }
-    const endIdx = Math.min(pos + chunkLen, pointCount - 1);
-    ranges.push({ startIdx: pos, endIdx });
-    pos = endIdx;
+  const lastIdx = pointCount - 1;
+  if (lastIdx <= 0) {
+    return [{ startIdx: 0, endIdx: Math.max(0, lastIdx), role: 'base' }];
   }
 
-  return ranges;
+  const clamp = (value: number, min: number, max: number): number =>
+    Math.max(min, Math.min(max, value));
+
+  const effectiveCount = clamp(
+    Math.floor(segmentMode === 'superBlocks' ? Math.min(segmentCountPerSide, 3) : segmentCountPerSide),
+    0,
+    6,
+  );
+  const minOverlayPoints = Math.max(3, Math.round((width / Math.max(stepLength, 1)) * 0.6));
+  const minSpacing = Math.max(1, Math.round(minOverlayPoints * 0.5));
+  const endpointSafety = clamp(Math.round(pointCount * 0.02), 1, 3);
+  const protectedCenterFraction = clamp(0.15 + centerBodyBias * 0.5, 0.15, 0.65);
+  const protectedCenterPoints = clamp(
+    Math.round(pointCount * protectedCenterFraction),
+    minOverlayPoints,
+    pointCount,
+  );
+  const centerStart = Math.floor((pointCount - protectedCenterPoints) / 2);
+  const centerEnd = centerStart + protectedCenterPoints - 1;
+  const centerGap = Math.max(1, Math.round(minOverlayPoints * 0.3));
+  const maxDepth = centerStart - centerGap - 1;
+  const minDepth = endpointSafety + minOverlayPoints - 1;
+
+  const ranges: SegmentRange[] = [
+    { startIdx: 0, endIdx: lastIdx, role: 'base' },
+  ];
+
+  if (effectiveCount === 0 || maxDepth < minDepth || centerEnd >= lastIdx) {
+    return ranges;
+  }
+
+  const spanT = clamp((segmentSpan - 0.03) / (0.45 - 0.03), 0, 1);
+  const reachScale = segmentMode === 'superBlocks'
+    ? 0.45 + spanT * 0.55
+    : 0.25 + spanT * 0.75;
+  const varianceScale = (segmentMode === 'superBlocks' ? 0.5 : 1) * segmentSpanVariance;
+  const symmetry = segmentMode === 'superBlocks'
+    ? Math.max(0.75, segmentSymmetry)
+    : segmentSymmetry;
+  const quantStep = segmentMode === 'superBlocks'
+    ? Math.max(minSpacing, Math.round(width / Math.max(stepLength, 1) * 0.75))
+    : 1;
+  const maximumReach = clamp(
+    Math.round(maxDepth * reachScale),
+    minDepth,
+    maxDepth,
+  );
+
+  function quantizeDepth(depth: number): number {
+    if (quantStep <= 1) return depth;
+    return Math.round(depth / quantStep) * quantStep;
+  }
+
+  function independentDepth(index: number): number {
+    const t = effectiveCount === 1 ? 1 : (index + 1) / effectiveCount;
+    const baseDepth = minDepth + (maximumReach - minDepth) * t;
+    const jitter = (rnd() * 2 - 1) * varianceScale * maximumReach * 0.5;
+    return quantizeDepth(Math.round(baseDepth + jitter));
+  }
+
+  function buildSideDepths(mirrorFrom?: number[]): number[] {
+    const depths: number[] = [];
+    let previous = minDepth - minSpacing;
+
+    for (let index = 0; index < effectiveCount; index++) {
+      const rawIndependent = independentDepth(index);
+      const rawMirrored = mirrorFrom?.[index] ?? rawIndependent;
+      const blended = Math.round(rawMirrored * symmetry + rawIndependent * (1 - symmetry));
+      const clamped = clamp(
+        quantizeDepth(blended),
+        Math.max(minDepth, previous + minSpacing),
+        maximumReach,
+      );
+
+      if (clamped < minDepth || clamped > maximumReach) continue;
+      if (clamped - previous < minSpacing) continue;
+
+      depths.push(clamped);
+      previous = clamped;
+    }
+
+    return depths;
+  }
+
+  const leftDepths = buildSideDepths();
+  const rightDepths = buildSideDepths(leftDepths);
+
+  const leftRanges = leftDepths
+    .map<SegmentRange>((depth) => ({
+      startIdx: 0,
+      endIdx: depth,
+      role: 'overlay',
+      side: 'left',
+    }))
+    .reverse();
+
+  const rightRanges = rightDepths
+    .map<SegmentRange>((depth) => ({
+      startIdx: lastIdx - depth,
+      endIdx: lastIdx,
+      role: 'overlay',
+      side: 'right',
+    }))
+    .reverse();
+
+  return [...ranges, ...leftRanges, ...rightRanges];
+}
+
+export function createSquareSegmentRanges(params: {
+  points: Point[];
+  width: number;
+}): SegmentRange[] {
+  const { points, width } = params;
+  const pointCount = points.length;
+  const lastIdx = pointCount - 1;
+
+  if (lastIdx <= 0) {
+    return [{ startIdx: 0, endIdx: Math.max(0, lastIdx), role: 'overlay' }];
+  }
+
+  const targetLength = Math.max(width, 1);
+  const minTailLength = targetLength * 0.5;
+  const segments: SegmentRange[] = [];
+  let startIdx = 0;
+  let accumulated = 0;
+
+  for (let i = 1; i < pointCount; i++) {
+    const prev = points[i - 1]!;
+    const cur = points[i]!;
+    const dx = cur.x - prev.x;
+    const dy = cur.y - prev.y;
+    accumulated += Math.sqrt(dx * dx + dy * dy);
+
+    if (accumulated >= targetLength) {
+      segments.push({ startIdx, endIdx: i, role: 'overlay' });
+      startIdx = i;
+      accumulated = 0;
+    }
+  }
+
+  if (segments.length === 0) {
+    return [{ startIdx: 0, endIdx: lastIdx, role: 'overlay' }];
+  }
+
+  if (startIdx < lastIdx) {
+    let tailLength = 0;
+    for (let i = startIdx + 1; i < pointCount; i++) {
+      const prev = points[i - 1]!;
+      const cur = points[i]!;
+      const dx = cur.x - prev.x;
+      const dy = cur.y - prev.y;
+      tailLength += Math.sqrt(dx * dx + dy * dy);
+    }
+
+    if (tailLength < minTailLength) {
+      segments[segments.length - 1]!.endIdx = lastIdx;
+    } else {
+      segments.push({ startIdx, endIdx: lastIdx, role: 'overlay' });
+    }
+  }
+
+  return segments;
 }
 
 export function captureColorSamples(palette: Palette, rnd: () => number): number[] {
@@ -192,11 +406,105 @@ export function resolveColorFromSamples(palette: Palette, samples: readonly numb
   return palette.colors[0]?.hex ?? '#000000';
 }
 
+function deterministicUnit(seed: number): number {
+  const raw = Math.sin(seed * 12.9898 + 78.233) * 43758.5453123;
+  return raw - Math.floor(raw);
+}
+
+function deterministicGaussian(seed: number, mean = 0, stdDev = 1): number {
+  const u1 = Math.max(1e-9, deterministicUnit(seed + 17));
+  const u2 = deterministicUnit(seed + 29);
+  const mag = Math.sqrt(-2 * Math.log(u1));
+  return mean + stdDev * mag * Math.cos(Math.PI * 2 * u2);
+}
+
+function polylineLength(points: Point[]): number {
+  if (points.length < 2) return 0;
+  let total = 0;
+  for (let i = 1; i < points.length; i++) {
+    const prev = points[i - 1]!;
+    const cur = points[i]!;
+    const dx = cur.x - prev.x;
+    const dy = cur.y - prev.y;
+    total += Math.sqrt(dx * dx + dy * dy);
+  }
+  return total;
+}
+
+function lerpPolyline(points: Point[], t: number, totalLength: number): Point {
+  if (points.length === 0) return { x: 0, y: 0 };
+  if (points.length === 1 || totalLength <= 0) return points[0]!;
+
+  const target = Math.max(0, Math.min(1, t)) * totalLength;
+  let walked = 0;
+  for (let i = 1; i < points.length; i++) {
+    const prev = points[i - 1]!;
+    const cur = points[i]!;
+    const dx = cur.x - prev.x;
+    const dy = cur.y - prev.y;
+    const segLen = Math.sqrt(dx * dx + dy * dy);
+    if (walked + segLen >= target) {
+      const localT = segLen === 0 ? 0 : (target - walked) / segLen;
+      return {
+        x: prev.x + (cur.x - prev.x) * localT,
+        y: prev.y + (cur.y - prev.y) * localT,
+      };
+    }
+    walked += segLen;
+  }
+
+  return points[points.length - 1]!;
+}
+
+export function createSoftShapeLineSpecs(params: {
+  halfWidth: number;
+  curveLength: number;
+  canvasWidth: number;
+  density: number;
+  spanJitter: number;
+  seed: number;
+}): SoftShapeLineSpec[] {
+  const {
+    halfWidth,
+    curveLength,
+    canvasWidth,
+    density,
+    spanJitter,
+    seed,
+  } = params;
+  const lineSpacing = Math.max(0.5, canvasWidth * 0.0004);
+  const count = Math.max(12, Math.floor((halfWidth / lineSpacing) * Math.max(0.1, density)));
+  const spreadBase = Math.max(0.002, 0.013 * (1 - curveLength / Math.max(1, canvasWidth)));
+  const spread = spreadBase * Math.max(0.1, spanJitter * 12);
+  const specs: SoftShapeLineSpec[] = [];
+
+  for (let i = 0; i < count; i++) {
+    const t = count === 0 ? 0.5 : i / count;
+    const tStart = deterministicGaussian(seed + i * 17, 2 * spread, spread);
+    const tEnd = deterministicGaussian(seed + i * 17 + 1, 1 - 2 * spread, spread);
+    specs.push({ t, tStart, tEnd });
+  }
+
+  return specs;
+}
+
 export function createSketch(
   container: HTMLElement,
   params: Readonly<FidenzaParams>,
 ): SketchInstance {
   const nestedParams = params as Partial<FidenzaParams>;
+  const segmentationState = nestedParams.segmentation;
+  const activeRenderMode: FidenzaRenderMode =
+    nestedParams.rendering?.renderMode ??
+    (params.renderMode === 'outline'
+      ? 'outline'
+      : params.renderMode === 'softShapes'
+        ? 'strands'
+        : params.renderMode === 'dots'
+          ? 'dots'
+          : params.renderMode === 'flowField'
+            ? 'flowField'
+            : 'solid');
   const ps: Readonly<ConcreteParams> =
     nestedParams.shape && nestedParams.segmentation && nestedParams.rendering && nestedParams.appearance
       ? {
@@ -456,13 +764,16 @@ export function createSketch(
 
     function assignSegmentRanges(curve: Curve): void {
       curve.segmentRanges = createSegmentRanges({
+        points: curve.points,
         pointCount: curve.points.length,
         width: curve.width,
         stepLength: ps.stepLength,
-        squareChunks: ps.squareChunks,
-        chunkSkew: ps.chunkSkew,
-        chunkMinLen: ps.chunkMinLen,
-        chunkMaxLen: ps.chunkMaxLen,
+        segmentMode: segmentationState?.segmentMode ?? (ps.squareChunks ? 'superBlocks' : 'standard'),
+        segmentCountPerSide: segmentationState?.segmentCountPerSide ?? 3,
+        segmentSpan: segmentationState?.segmentSpan ?? 0.12,
+        segmentSpanVariance: segmentationState?.segmentSpanVariance ?? 0.04,
+        centerBodyBias: segmentationState?.centerBodyBias ?? 0.7,
+        segmentSymmetry: segmentationState?.segmentSymmetry ?? 0.85,
         rnd: () => p.random(),
       });
     }
@@ -1522,11 +1833,13 @@ export function createSketch(
       display(): void {
         if (this.points.length < 2) return;
 
-        if (ps.renderMode === 'outline') {
+        if (activeRenderMode === 'outline') {
           this.displayOutline();
-        } else if (ps.renderMode === 'softShapes') {
-          this.displaySoftShapes();
-        } else if (ps.renderMode === 'dots') {
+        } else if (activeRenderMode === 'brush') {
+          this.displayBrush();
+        } else if (activeRenderMode === 'strands') {
+          this.displayStrands();
+        } else if (activeRenderMode === 'dots') {
           this.displayDots();
         } else {
           this.displaySuperBlocks();
@@ -1636,7 +1949,7 @@ export function createSketch(
         }
       }
 
-      displaySoftShapes(): void {
+      displayStrands(): void {
         const pts = this.smoothedPoints();
         const normals = this.computeNormals();
         const halfW = this.width / 2;
@@ -1671,6 +1984,59 @@ export function createSketch(
               const y = pt.y + nm.y * totalOffset;
               p.vertex(x, y);
             }
+            p.endShape();
+          }
+        }
+      }
+
+      displayBrush(): void {
+        const { topEdge, bottomEdge } = this.computeEdges();
+        const renderChunks = buildRenderChunks(this);
+
+        if (renderChunks.length === 0) return;
+
+        const brushColor = renderChunks[0]?.color ?? '#000000';
+        const lineDensity = nestedParams.rendering?.brushDensity ?? ps.softStrokeDensity;
+        const spanJitter = nestedParams.rendering?.brushSpanJitter ?? 0.04;
+        const boilAmount = nestedParams.rendering?.brushBoil ?? 0.2;
+        const noiseFrequency = Math.max(0.25, (nestedParams.rendering?.brushNoise ?? ps.softStrokeNoise) / 4);
+
+        for (const chunk of renderChunks) {
+          const col = p.color(brushColor);
+          col.setAlpha(ps.softStrokeOpacity * 2.55);
+          p.stroke(col);
+          p.strokeWeight(1);
+          p.noFill();
+
+          const topSegment = topEdge.slice(chunk.startIdx, chunk.endIdx + 1);
+          const bottomSegment = bottomEdge.slice(chunk.startIdx, chunk.endIdx + 1);
+          const topLen = polylineLength(topSegment);
+          const botLen = polylineLength(bottomSegment);
+          const strokeSeed = ps.seed * 1000 + this.id * 97 + chunk.startIdx * 17 + chunk.endIdx * 19;
+          const lineSpecs = createSoftShapeLineSpecs({
+            halfWidth: this.width / 2,
+            curveLength: topLen,
+            canvasWidth: ps.canvasWidth,
+            density: lineDensity,
+            spanJitter,
+            seed: strokeSeed,
+          });
+          const noiseOff = deterministicUnit(strokeSeed + 1001) * 10000;
+
+          for (const spec of lineSpecs) {
+            const pathPts = buildSoftShapePolylinePoints(
+              spec,
+              topSegment,
+              bottomSegment,
+              topLen,
+              botLen,
+              noiseOff,
+              boilAmount,
+              noiseFrequency,
+            );
+            if (pathPts.length < 3) continue;
+            p.beginShape();
+            for (const pt of pathPts) p.vertex(pt.x, pt.y);
             p.endShape();
           }
         }
@@ -1876,6 +2242,37 @@ export function createSketch(
       }
     }
 
+    function buildSoftShapePolylinePoints(
+      spec: SoftShapeLineSpec,
+      topSegment: Point[],
+      bottomSegment: Point[],
+      topLen: number,
+      botLen: number,
+      noiseOff: number,
+      boilAmount: number,
+      noiseFrequency: number,
+    ): Point[] {
+      if (topSegment.length < 2 || bottomSegment.length < 2) return [];
+
+      const points: Point[] = [];
+      const crossAmplitude = 0.15 * (0.5 + boilAmount);
+      for (let a = spec.tStart; a < spec.tEnd; a += 0.01) {
+        const nv = p.noise(
+          4 * (a * (topLen / Math.max(1, ps.canvasWidth * 0.25))) + noiseOff,
+          1.5 * spec.t * noiseFrequency,
+        );
+        const tCross = spec.t + crossAmplitude * (0.5 - nv);
+        const top = lerpPolyline(topSegment, a, topLen);
+        const bottom = lerpPolyline(bottomSegment, a, botLen);
+        points.push({
+          x: p.lerp(top.x, bottom.x, tCross),
+          y: p.lerp(top.y, bottom.y, tCross),
+        });
+      }
+
+      return points;
+    }
+
     function beginAppearance(bg: string): void {
       p.background(bg);
     }
@@ -1979,7 +2376,7 @@ export function createSketch(
       }
     }
 
-    function svgExportSoftShapes(svgParts: string[], curve: Curve): void {
+    function svgExportStrands(svgParts: string[], curve: Curve): void {
       const pts = curve.points;
       const normals = curve.computeNormals();
       const halfW = curve.width / 2;
@@ -2015,6 +2412,53 @@ export function createSketch(
       }
     }
 
+    function svgExportBrush(svgParts: string[], curve: Curve): void {
+      const { topEdge, bottomEdge } = curve.computeEdges();
+      const renderChunks = buildRenderChunks(curve);
+
+      if (renderChunks.length === 0) return;
+
+      const brushColor = renderChunks[0]?.color ?? '#000000';
+      const lineDensity = nestedParams.rendering?.brushDensity ?? ps.softStrokeDensity;
+      const spanJitter = nestedParams.rendering?.brushSpanJitter ?? 0.04;
+      const boilAmount = nestedParams.rendering?.brushBoil ?? 0.2;
+      const noiseFrequency = Math.max(0.25, (nestedParams.rendering?.brushNoise ?? ps.softStrokeNoise) / 4);
+
+      for (const chunk of renderChunks) {
+        const strokeSeed = ps.seed * 1000 + curve.id * 97 + chunk.startIdx * 17 + chunk.endIdx * 19;
+        const topSegment = topEdge.slice(chunk.startIdx, chunk.endIdx + 1);
+        const bottomSegment = bottomEdge.slice(chunk.startIdx, chunk.endIdx + 1);
+        const topLen = polylineLength(topSegment);
+        const botLen = polylineLength(bottomSegment);
+        const lineSpecs = createSoftShapeLineSpecs({
+          halfWidth: curve.width / 2,
+          curveLength: topLen,
+          canvasWidth: ps.canvasWidth,
+          density: lineDensity,
+          spanJitter,
+          seed: strokeSeed,
+        });
+        const noiseOff = deterministicUnit(strokeSeed + 1001) * 10000;
+
+        for (const spec of lineSpecs) {
+          const pathPts = buildSoftShapePolylinePoints(
+            spec,
+            topSegment,
+            bottomSegment,
+            topLen,
+            botLen,
+            noiseOff,
+            boilAmount,
+            noiseFrequency,
+          );
+          if (pathPts.length < 3) continue;
+          svgParts.push(
+            `<polyline points="${pathPts.map((pt) => `${pt.x.toFixed(2)},${pt.y.toFixed(2)}`).join(' ')}" fill="none" stroke="${brushColor}" stroke-opacity="${(ps.softStrokeOpacity / 100).toFixed(2)}" stroke-width="1"/>`,
+          );
+        }
+      }
+    }
+
     function exportSVG(): void {
       const size = { w: ps.canvasWidth, h: ps.canvasHeight };
       const svgParts: string[] = [];
@@ -2029,9 +2473,11 @@ export function createSketch(
       for (const curve of curves) {
         if (curve.points.length < 2) continue;
 
-        if (ps.renderMode === 'softShapes') {
-          svgExportSoftShapes(svgParts, curve);
-        } else if (ps.renderMode === 'outline') {
+        if (activeRenderMode === 'brush') {
+          svgExportBrush(svgParts, curve);
+        } else if (activeRenderMode === 'strands') {
+          svgExportStrands(svgParts, curve);
+        } else if (activeRenderMode === 'outline') {
           svgExportOutline(svgParts, curve);
         } else {
           svgExportSuperBlocks(svgParts, curve);
@@ -2078,7 +2524,7 @@ export function createSketch(
 
       beginAppearance(bg);
 
-      if (ps.renderMode === 'flowField') {
+      if (activeRenderMode === 'flowField') {
         drawFlowFieldDebug();
         p.noLoop();
         return;

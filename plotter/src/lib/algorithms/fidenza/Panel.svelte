@@ -41,6 +41,7 @@
   const renderModeOptions: Array<{ value: FidenzaRenderMode; label: string }> = [
     { value: 'solid', label: 'Solid' },
     { value: 'brush', label: 'Brush' },
+    { value: 'strands', label: 'Strands' },
     { value: 'outline', label: 'Outline' },
     { value: 'dots', label: 'Dots' },
     { value: 'flowField', label: 'Flow Field (debug)' },
@@ -110,6 +111,8 @@
   const segmentModeOptions: Array<{ value: FidenzaParams['segmentation']['segmentMode']; label: string }> = [
     { value: 'standard', label: 'Standard' },
     { value: 'superBlocks', label: 'Super Blocks' },
+    { value: 'square', label: 'Square' },
+    { value: 'singleBody', label: 'Single Body' },
   ];
 
   const scalePresetOptions: Array<{ value: FidenzaParams['shape']['scalePreset']; label: string }> = [
@@ -327,16 +330,28 @@
     <ControlGroup label="Sort by width">
       <ToggleSwitch bind:checked={store.segmentation.sortByWidth} />
     </ControlGroup>
-    {#if store.segmentation.segmentMode !== 'superBlocks'}
+    {#if store.segmentation.segmentMode === 'square'}
       <CardDivider />
-      <ControlGroup label="Chunk min length — {store.segmentation.chunkMinLen}">
-        <Slider bind:value={store.segmentation.chunkMinLen} min={FIDENZA_PARAM_SCHEMA.chunkMinLen.min} max={FIDENZA_PARAM_SCHEMA.chunkMinLen.max} step={FIDENZA_PARAM_SCHEMA.chunkMinLen.step} />
+      <div class="formula-hint">Segments are tiled along the curve with a target length close to the rendered curve width.</div>
+    {:else if store.segmentation.segmentMode === 'singleBody'}
+      <CardDivider />
+      <div class="formula-hint">The whole curve is treated as one continuous painted body.</div>
+    {:else}
+      <CardDivider />
+      <ControlGroup label="Segments per side — {store.segmentation.segmentCountPerSide}">
+        <Slider bind:value={store.segmentation.segmentCountPerSide} min={FIDENZA_PARAM_SCHEMA.segmentCountPerSide.min} max={FIDENZA_PARAM_SCHEMA.segmentCountPerSide.max} step={FIDENZA_PARAM_SCHEMA.segmentCountPerSide.step} />
       </ControlGroup>
-      <ControlGroup label="Chunk max length — {store.segmentation.chunkMaxLen}">
-        <Slider bind:value={store.segmentation.chunkMaxLen} min={FIDENZA_PARAM_SCHEMA.chunkMaxLen.min} max={FIDENZA_PARAM_SCHEMA.chunkMaxLen.max} step={FIDENZA_PARAM_SCHEMA.chunkMaxLen.step} />
+      <ControlGroup label="Segment span — {store.segmentation.segmentSpan.toFixed(2)}">
+        <Slider bind:value={store.segmentation.segmentSpan} min={FIDENZA_PARAM_SCHEMA.segmentSpan.min} max={FIDENZA_PARAM_SCHEMA.segmentSpan.max} step={FIDENZA_PARAM_SCHEMA.segmentSpan.step} />
       </ControlGroup>
-      <ControlGroup label="Chunk skew — {store.segmentation.chunkSkew.toFixed(1)}">
-        <Slider bind:value={store.segmentation.chunkSkew} min={FIDENZA_PARAM_SCHEMA.chunkSkew.min} max={FIDENZA_PARAM_SCHEMA.chunkSkew.max} step={FIDENZA_PARAM_SCHEMA.chunkSkew.step} />
+      <ControlGroup label="Segment variance — {store.segmentation.segmentSpanVariance.toFixed(2)}">
+        <Slider bind:value={store.segmentation.segmentSpanVariance} min={FIDENZA_PARAM_SCHEMA.segmentSpanVariance.min} max={FIDENZA_PARAM_SCHEMA.segmentSpanVariance.max} step={FIDENZA_PARAM_SCHEMA.segmentSpanVariance.step} />
+      </ControlGroup>
+      <ControlGroup label="Center body bias — {store.segmentation.centerBodyBias.toFixed(2)}">
+        <Slider bind:value={store.segmentation.centerBodyBias} min={FIDENZA_PARAM_SCHEMA.centerBodyBias.min} max={FIDENZA_PARAM_SCHEMA.centerBodyBias.max} step={FIDENZA_PARAM_SCHEMA.centerBodyBias.step} />
+      </ControlGroup>
+      <ControlGroup label="Symmetry — {store.segmentation.segmentSymmetry.toFixed(2)}">
+        <Slider bind:value={store.segmentation.segmentSymmetry} min={FIDENZA_PARAM_SCHEMA.segmentSymmetry.min} max={FIDENZA_PARAM_SCHEMA.segmentSymmetry.max} step={FIDENZA_PARAM_SCHEMA.segmentSymmetry.step} />
       </ControlGroup>
     {/if}
   </SidebarCard>
@@ -367,7 +382,7 @@
       </ControlGroup>
     {/if}
 
-    {#if store.rendering.renderMode === 'brush'}
+    {#if store.rendering.renderMode === 'brush' || store.rendering.renderMode === 'strands'}
       <CardDivider />
       <ControlGroup label="Brush density — {store.rendering.brushDensity.toFixed(1)}">
         <Slider bind:value={store.rendering.brushDensity} min={FIDENZA_PARAM_SCHEMA.softStrokeDensity.min} max={FIDENZA_PARAM_SCHEMA.softStrokeDensity.max} step={FIDENZA_PARAM_SCHEMA.softStrokeDensity.step} />
@@ -378,6 +393,14 @@
       <ControlGroup label="Brush opacity — {store.rendering.brushOpacity}%">
         <Slider bind:value={store.rendering.brushOpacity} min={FIDENZA_PARAM_SCHEMA.softStrokeOpacity.min} max={FIDENZA_PARAM_SCHEMA.softStrokeOpacity.max} step={FIDENZA_PARAM_SCHEMA.softStrokeOpacity.step} />
       </ControlGroup>
+      {#if store.rendering.renderMode === 'brush'}
+        <ControlGroup label="Brush span jitter — {store.rendering.brushSpanJitter.toFixed(2)}">
+          <Slider bind:value={store.rendering.brushSpanJitter} min={FIDENZA_PARAM_SCHEMA.brushSpanJitter.min} max={FIDENZA_PARAM_SCHEMA.brushSpanJitter.max} step={FIDENZA_PARAM_SCHEMA.brushSpanJitter.step} />
+        </ControlGroup>
+        <ControlGroup label="Brush boil — {store.rendering.brushBoil.toFixed(2)}">
+          <Slider bind:value={store.rendering.brushBoil} min={FIDENZA_PARAM_SCHEMA.brushBoil.min} max={FIDENZA_PARAM_SCHEMA.brushBoil.max} step={FIDENZA_PARAM_SCHEMA.brushBoil.step} />
+        </ControlGroup>
+      {/if}
     {/if}
   </SidebarCard>
 </CollapsibleSection>

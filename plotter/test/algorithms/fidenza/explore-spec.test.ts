@@ -150,6 +150,9 @@ describe('traitsToParams', () => {
     expect(params.rendering?.brushOpacity).toBe(50);
     expect(params.rendering?.boilAmount).toBe(0);
     expect(params.appearance?.texture).toBe('none');
+    expect(params.segmentation?.segmentCountPerSide).toBe(3);
+    expect(params.segmentation?.segmentSpan).toBeCloseTo(0.18);
+    expect(params.segmentation?.centerBodyBias).toBeCloseTo(0.72);
     expect(params.renderMode).toBe('superBlocks');
     expect(params.paletteKey).toBe('luxe');
     expect(params.chunkMinLen).toBe(15);
@@ -216,6 +219,9 @@ describe('traitsToParams', () => {
     expect(params.rendering?.angleDivisor).toBe(5);
     expect(params.shape?.shapeAngles).toBe('sharp');
     expect(params.segmentation?.segmentMode).toBe('superBlocks');
+    expect(params.segmentation?.segmentCountPerSide).toBe(2);
+    expect(params.segmentation?.centerBodyBias).toBeCloseTo(0.8);
+    expect(params.segmentation?.segmentSymmetry).toBeCloseTo(0.85);
   });
 
   it('standard rendering uses solid render mode with standard segmentation', () => {
@@ -227,6 +233,17 @@ describe('traitsToParams', () => {
   it('outlined rendering uses renderMode outline', () => {
     const params = traitsToParams({ ...baseTraits, rendering: 'outlined', entropy: 0 });
     expect(params.rendering?.renderMode).toBe('outline');
+  });
+
+  it('softShapes maps to the new brush mode with feathering defaults', () => {
+    const params = traitsToParams({ ...baseTraits, rendering: 'softShapes', entropy: 0 });
+    expect(params.rendering?.renderMode).toBe('brush');
+    expect(params.segmentation?.segmentMode).toBe('singleBody');
+    expect(params.rendering?.brushDensity).toBeCloseTo(2.0);
+    expect(params.rendering?.brushNoise).toBe(4);
+    expect(params.rendering?.brushOpacity).toBe(90);
+    expect(params.rendering?.brushSpanJitter).toBeCloseTo(0.04);
+    expect(params.rendering?.brushBoil).toBeCloseTo(0.20);
   });
 
   it('maps density correctly', () => {
@@ -292,7 +309,9 @@ describe('traitsToParams', () => {
     expect(store.renderMode).toBe('softShapes');
     expect(store.squareChunks).toBe(false);
     expect(store.borderWidth).toBe(75);
-    expect(store.softStrokeNoise).toBe(3);
+    expect(store.softStrokeNoise).toBe(4);
+    expect(store.softStrokeDensity).toBeCloseTo(2.0);
+    expect(store.softStrokeOpacity).toBe(90);
     expect(store.paletteKey).toBe('luxe');
   });
 });

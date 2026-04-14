@@ -12,7 +12,7 @@ export { FIELD_TYPES, FIELD_TYPE_SCHEMA, createDefaultLayer };
 // compatibility fields projected from the nested domain model.
 export type RenderMode = 'superBlocks' | 'outline' | 'softShapes' | 'dots' | 'flowField';
 
-export type FidenzaRenderMode = 'solid' | 'brush' | 'outline' | 'dots' | 'flowField';
+export type FidenzaRenderMode = 'solid' | 'brush' | 'strands' | 'outline' | 'dots' | 'flowField';
 
 export type FidenzaScalePreset =
   | 'microUniform'
@@ -72,7 +72,7 @@ export interface FidenzaShapeState {
 export interface FidenzaSegmentationState {
   seed: number;
 
-  segmentMode: 'standard' | 'superBlocks';
+  segmentMode: 'standard' | 'superBlocks' | 'square' | 'singleBody';
 
   segmentCountPerSide: number;
   segmentSpan: number;
@@ -96,7 +96,7 @@ export interface FidenzaRenderingState {
   brushNoise: number;
   brushOpacity: number;
   brushSpanJitter: number;
-  brushTaper: number;
+  brushBoil: number;
 
   edgeStrokeWeight: number;
   edgeStrokeOpacity: number;
@@ -172,7 +172,16 @@ type NumericFidenzaKeys = {
   [K in keyof LegacyCompatibleFidenzaParams]: LegacyCompatibleFidenzaParams[K] extends number ? K : never;
 }[keyof LegacyCompatibleFidenzaParams];
 
-type FidenzaParamMeta = Partial<Record<NumericFidenzaKeys, NumericMeta>>;
+type SemanticNumericFidenzaKeys =
+  | 'segmentCountPerSide'
+  | 'segmentSpan'
+  | 'segmentSpanVariance'
+  | 'centerBodyBias'
+  | 'segmentSymmetry'
+  | 'brushSpanJitter'
+  | 'brushBoil';
+
+type FidenzaParamMeta = Partial<Record<NumericFidenzaKeys | SemanticNumericFidenzaKeys, NumericMeta>>;
 
 // ─── FIDENZA_PARAM_SCHEMA ─────────────────────────────────────────────────────
 
@@ -196,11 +205,18 @@ export const FIDENZA_PARAM_SCHEMA = {
   marginInset:       { min: 0,    max: 150,    step: 5,      label: 'Margin inset' },
   chunkMinLen:       { min: 3,    max: 30,     step: 1,      label: 'Chunk min length' },
   chunkMaxLen:       { min: 5,    max: 100,    step: 1,      label: 'Chunk max length' },
-  softStrokeDensity: { min: 0.1,  max: 2,      step: 0.1,    label: 'Stroke density' },
+  softStrokeDensity: { min: 0.1,  max: 3,      step: 0.1,    label: 'Stroke density' },
   softStrokeNoise:   { min: 0,    max: 15,     step: 0.5,    label: 'Stroke noise' },
   softStrokeOpacity: { min: 10,   max: 100,    step: 5,      label: 'Stroke opacity' },
   angleDivisor:      { min: 0,    max: 10,     step: 1,      label: 'Angle divisor' },
   uniformWidthValue: { min: 1,    max: 400,    step: 1,      label: 'Uniform width value' },
+  segmentCountPerSide: { min: 0,  max: 6,      step: 1,      label: 'Segments per side' },
+  segmentSpan:         { min: 0.03, max: 0.45, step: 0.01,   label: 'Segment span' },
+  segmentSpanVariance: { min: 0,  max: 0.25,   step: 0.01,   label: 'Segment variance' },
+  centerBodyBias:      { min: 0,  max: 1,      step: 0.05,   label: 'Center body bias' },
+  segmentSymmetry:     { min: 0,  max: 1,      step: 0.05,   label: 'Symmetry' },
+  brushSpanJitter:     { min: 0,  max: 0.5,    step: 0.01,   label: 'Brush span jitter' },
+  brushBoil:           { min: 0,  max: 1,      step: 0.05,   label: 'Brush boil' },
 } satisfies FidenzaParamMeta;
 
 // ─── Defaults ─────────────────────────────────────────────────────────────────
@@ -259,7 +275,7 @@ export function createDefaultFidenzaDomains(
       brushNoise: 3,
       brushOpacity: 50,
       brushSpanJitter: 0.15,
-      brushTaper: 0.6,
+      brushBoil: 0.35,
       edgeStrokeWeight: 0,
       edgeStrokeOpacity: 30,
       boilAmount: 0,
@@ -276,7 +292,7 @@ export function createDefaultFidenzaDomains(
 }
 
 function fromLegacyRenderMode(renderMode: RenderMode | undefined): FidenzaRenderMode {
-  if (renderMode === 'softShapes') return 'brush';
+  if (renderMode === 'softShapes') return 'strands';
   if (renderMode === 'outline') return 'outline';
   if (renderMode === 'dots') return 'dots';
   if (renderMode === 'flowField') return 'flowField';
@@ -284,7 +300,7 @@ function fromLegacyRenderMode(renderMode: RenderMode | undefined): FidenzaRender
 }
 
 function toLegacyRenderMode(renderMode: FidenzaRenderMode): RenderMode {
-  if (renderMode === 'brush') return 'softShapes';
+  if (renderMode === 'brush' || renderMode === 'strands') return 'softShapes';
   if (renderMode === 'outline') return 'outline';
   if (renderMode === 'dots') return 'dots';
   if (renderMode === 'flowField') return 'flowField';
