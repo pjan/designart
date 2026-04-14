@@ -1,4 +1,3 @@
-import type { Component } from 'svelte';
 import type { Algorithm } from '$algorithms/types.ts';
 import { registerAlgorithm } from '$algorithms/index.ts';
 import {
@@ -8,18 +7,20 @@ import {
   deserializeFidenzaParams,
 } from './params.ts';
 import { createSketch } from './engine.ts';
-import { fidenzaExploreSpec } from './explore-spec.ts';
-import Panel from './Panel.svelte';
+import { fidenzaExploreSpec, type FidenzaTraits } from './explore-spec.ts';
+import ExpertPanel from './ExpertPanel.svelte';
+import ExplorePanel from './ExplorePanel.svelte';
 import Icon from './Icon.svelte';
 
-export const fidenzaAlgorithm: Algorithm<FidenzaParams> = {
+export const fidenzaAlgorithm: Algorithm<FidenzaParams, FidenzaTraits> = {
   id: 'fidenza',
   name: 'Fidenza',
-  icon: Icon as Component,
+  icon: Icon,
   createParamStore: createFidenzaParams,
   serializeParams: serializeFidenzaParams,
   deserializeParams: deserializeFidenzaParams,
-  Panel: Panel as Component<{ store: FidenzaParams; onRegenerate: () => void; onSwitchToExplore?(): void }>,
+  ExpertPanel,
+  ExplorePanel,
   createSketch,
   exploreSpec: fidenzaExploreSpec,
 };

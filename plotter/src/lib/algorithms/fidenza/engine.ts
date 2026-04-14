@@ -106,7 +106,6 @@ interface EngineRuntimeParams {
   edgeStrokeOpacity: number;
   boilAmount: number;
   texture: TextureType;
-  backgroundOverride: string | null;
   paletteKey: string;
   sortByWidth: boolean;
   segmentMode: FidenzaParams['segmentation']['segmentMode'];
@@ -510,7 +509,6 @@ function normalizeEngineParams(params: Readonly<FidenzaParams>): EngineRuntimePa
     edgeStrokeOpacity: params.rendering.edgeStrokeOpacity,
     boilAmount: params.rendering.boilAmount,
     texture: params.appearance.texture,
-    backgroundOverride: params.appearance.backgroundOverride,
     paletteKey: params.appearance.paletteKey,
     sortByWidth: params.segmentation.sortByWidth,
     segmentMode: params.segmentation.segmentMode,
@@ -778,7 +776,6 @@ export function createSketch(
     }
 
     function resolveBackground(palette: Palette): string {
-      if (ps.backgroundOverride) return ps.backgroundOverride;
       return palette.pickBackgroundFn
         ? palette.pickBackgroundFn(ps.seed)
         : palette.background;
@@ -1864,7 +1861,7 @@ export function createSketch(
         } else if (activeRenderMode === 'dots') {
           this.displayDots();
         } else {
-          this.displaySuperBlocks();
+          this.displayFilledSegments();
         }
       }
 
@@ -1905,7 +1902,7 @@ export function createSketch(
         }
       }
 
-      displaySuperBlocks(): void {
+      displayFilledSegments(): void {
         const { topEdge, bottomEdge } = this.computeEdges();
         const renderChunks = buildRenderChunks(this);
 

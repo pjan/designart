@@ -7,6 +7,7 @@ import {
 import {
   encodeSeed,
   decodeSeed,
+  normalizeTraits,
   traitsToParams,
   randomTraits,
   EXPLORE_WEIGHTS,
@@ -28,7 +29,9 @@ const baseTraits: FidenzaTraits = {
   palette: 'luxe',
 };
 
-function withoutSeed<T extends { seed: number }>(value: T | undefined): Omit<T, 'seed'> | undefined {
+function withoutSeed<T extends { seed: number }>(
+  value: T | undefined,
+): Omit<T, 'seed'> | undefined {
   if (!value) return value;
   const { seed: _seed, ...rest } = value;
   return rest;
@@ -87,8 +90,15 @@ describe('encodeSeed / decodeSeed', () => {
     // spiral=no(0), density=low(00), margin=no(0), collision=noOverlap(00),
     // palette=luxe(00000), entropy=0
     const traits: FidenzaTraits = {
-      scale: 'small', turbulence: 'low', angles: 'curved', rendering: 'standard',
-      spiral: 'no', density: 'low', margin: 'no', collision: 'noOverlap', palette: 'luxe',
+      scale: 'small',
+      turbulence: 'low',
+      angles: 'curved',
+      rendering: 'standard',
+      spiral: 'no',
+      density: 'low',
+      margin: 'no',
+      collision: 'noOverlap',
+      palette: 'luxe',
     };
     expect(encodeSeed(traits, 0)).toBe(0);
   });
@@ -107,7 +117,7 @@ describe('encodeSeed / decodeSeed', () => {
   it('returns unsigned 32-bit integer', () => {
     const seed = encodeSeed(baseTraits, 2047);
     expect(seed).toBeGreaterThanOrEqual(0);
-    expect(seed).toBeLessThanOrEqual(0xFFFFFFFF);
+    expect(seed).toBeLessThanOrEqual(0xffffffff);
   });
 });
 
@@ -136,6 +146,25 @@ describe('decodeSeed edge cases', () => {
   });
 });
 
+describe('normalizeTraits', () => {
+  it('forces sharp angles for superBlocks', () => {
+    expect(
+      normalizeTraits({
+        ...baseTraits,
+        rendering: 'superBlocks',
+        angles: 'curved',
+        entropy: 321,
+        version: 0,
+      }),
+    ).toMatchObject({
+      rendering: 'superBlocks',
+      angles: 'sharp',
+      entropy: 321,
+      version: 0,
+    });
+  });
+});
+
 // ─── traitsToParams ──────────────────────────────────────────────────────────
 
 describe('traitsToParams', () => {
@@ -158,13 +187,11 @@ describe('traitsToParams', () => {
     expect(params.segmentation?.segmentSpan).toBeCloseTo(0.18);
     expect(params.segmentation?.centerBodyBias).toBeCloseTo(0.72);
     expect(params.appearance?.paletteKey).toBe('luxe');
-    expect(params.segmentation?.chunkMinLen).toBe(15);
   });
 
   it('maps scale correctly', () => {
     const small = traitsToParams({ ...baseTraits, scale: 'small', entropy: 0 });
     expect(small.shape?.scalePreset).toBe('small');
-    expect(small.shape?.scaleUnlocked).toBe(false);
     expect(small.shape?.uniformWidth).toBe(false);
     expect(small.shape?.minWidth).toBe(3);
     expect(small.shape?.maxWidth).toBe(22);
@@ -201,7 +228,6 @@ describe('traitsToParams', () => {
     const params = traitsToParams({ ...baseTraits, turbulence: 'none', entropy });
     expect(params.shape?.fieldLayers[0]!.type).toBe('constant');
     expect(params.shape?.fieldLayers[0]!.angle).toBeCloseTo(Math.PI * 0.95);
-    expect(params.shape?.baseAngle).toBeCloseTo(Math.PI * 0.95);
   });
 
   it('maps spiral=yes to spiral field type', () => {
@@ -218,7 +244,12 @@ describe('traitsToParams', () => {
   });
 
   it('superBlocks forces sharp angles and super-block segmentation', () => {
-    const params = traitsToParams({ ...baseTraits, rendering: 'superBlocks', angles: 'curved', entropy: 0 });
+    const params = traitsToParams({
+      ...baseTraits,
+      rendering: 'superBlocks',
+      angles: 'curved',
+      entropy: 0,
+    });
     expect(params.rendering?.angleDivisor).toBe(5);
     expect(params.shape?.shapeAngles).toBe('sharp');
     expect(params.segmentation?.segmentMode).toBe('superBlocks');
@@ -246,17 +277,15 @@ describe('traitsToParams', () => {
     expect(params.rendering?.brushNoise).toBe(4);
     expect(params.rendering?.brushOpacity).toBe(90);
     expect(params.rendering?.brushSpanJitter).toBeCloseTo(0.04);
-    expect(params.rendering?.brushBoil).toBeCloseTo(0.20);
+    expect(params.rendering?.brushBoil).toBeCloseTo(0.2);
   });
 
   it('maps density correctly', () => {
     const low = traitsToParams({ ...baseTraits, density: 'low', entropy: 0 });
     expect(low.shape?.maxSpawnAttempts).toBe(1000);
-    expect(low.shape?.laneSpacing).toBe(75);
 
     const highAF = traitsToParams({ ...baseTraits, density: 'highAF', entropy: 0 });
     expect(highAF.shape?.maxSpawnAttempts).toBe(20000);
-    expect(highAF.shape?.laneSpacing).toBe(15);
   });
 
   it('maps margin=yes to borderWidth 75', () => {
@@ -305,8 +334,13 @@ describe('traitsToParams', () => {
     expect(curved.shape?.fieldLayers).toEqual(sharp.shape?.fieldLayers);
   });
 
-  it('returns nested-only explore patches without flat compatibility fields', () => {
-    const params = traitsToParams({ ...baseTraits, rendering: 'softShapes', margin: 'yes', entropy: 0 });
+  it('returns current nested explore patches without projected flat aliases', () => {
+    const params = traitsToParams({
+      ...baseTraits,
+      rendering: 'softShapes',
+      margin: 'yes',
+      entropy: 0,
+    });
     expect(params.shape?.borderWidth).toBe(75);
     expect(params.rendering?.brushNoise).toBe(4);
     expect(params.rendering?.brushDensity).toBeCloseTo(2.0);
@@ -332,15 +366,18 @@ describe('traitsToParams', () => {
       entropy: 0,
     });
     Object.assign(store, patch);
-    store.exploreSeed = encodeSeed({
-      ...baseTraits,
-      scale: 'large',
-      rendering: 'standard',
-      spiral: 'yes',
-      density: 'high',
-      margin: 'yes',
-      palette: 'rad',
-    }, 0);
+    store.exploreSeed = encodeSeed(
+      {
+        ...baseTraits,
+        scale: 'large',
+        rendering: 'standard',
+        spiral: 'yes',
+        density: 'high',
+        margin: 'yes',
+        palette: 'rad',
+      },
+      0,
+    );
 
     const restored = deserializeFidenzaParams(serializeFidenzaParams(store));
 
@@ -367,7 +404,9 @@ describe('round-trip seed preservation', () => {
         const seed = encodeSeed(traits, entropy);
         const decoded = decodeSeed(seed);
         const params = traitsToParams(decoded);
-        expect(params.exploreSeed, `seed from ${JSON.stringify(traits)} entropy=${entropy}`).toBe(seed);
+        expect(params.exploreSeed, `seed from ${JSON.stringify(traits)} entropy=${entropy}`).toBe(
+          seed,
+        );
       }
     }
   });
@@ -399,7 +438,9 @@ describe('randomTraits', () => {
     const locked = new Set<string>();
     const weightZeroValues: Record<string, string[]> = {};
     for (const [key, weights] of Object.entries(EXPLORE_WEIGHTS)) {
-      const zeros = Object.entries(weights).filter(([, w]) => w === 0).map(([v]) => v);
+      const zeros = Object.entries(weights)
+        .filter(([, w]) => w === 0)
+        .map(([v]) => v);
       if (zeros.length > 0) weightZeroValues[key] = zeros;
     }
 
@@ -417,7 +458,17 @@ describe('randomTraits', () => {
 // ─── EXPLORE_WEIGHTS ─────────────────────────────────────────────────────────
 
 describe('EXPLORE_WEIGHTS', () => {
-  const TRAIT_KEYS = ['scale', 'turbulence', 'angles', 'rendering', 'spiral', 'density', 'margin', 'collision', 'palette'];
+  const TRAIT_KEYS = [
+    'scale',
+    'turbulence',
+    'angles',
+    'rendering',
+    'spiral',
+    'density',
+    'margin',
+    'collision',
+    'palette',
+  ];
 
   it('has all 9 trait keys', () => {
     for (const key of TRAIT_KEYS) {
@@ -445,7 +496,17 @@ describe('EXPLORE_WEIGHTS', () => {
 // ─── EXPLORE_TRAIT_META ──────────────────────────────────────────────────────
 
 describe('EXPLORE_TRAIT_META', () => {
-  const TRAIT_KEYS = ['scale', 'turbulence', 'angles', 'rendering', 'spiral', 'density', 'margin', 'collision', 'palette'];
+  const TRAIT_KEYS = [
+    'scale',
+    'turbulence',
+    'angles',
+    'rendering',
+    'spiral',
+    'density',
+    'margin',
+    'collision',
+    'palette',
+  ];
 
   it('has all 9 trait keys', () => {
     for (const key of TRAIT_KEYS) {
@@ -465,7 +526,9 @@ describe('EXPLORE_TRAIT_META', () => {
     for (const key of TRAIT_KEYS) {
       const meta = EXPLORE_TRAIT_META[key as keyof typeof EXPLORE_TRAIT_META];
       const weights = EXPLORE_WEIGHTS[key as keyof typeof EXPLORE_WEIGHTS];
-      const expectedZeros = Object.entries(weights).filter(([, w]) => w === 0).map(([v]) => v);
+      const expectedZeros = Object.entries(weights)
+        .filter(([, w]) => w === 0)
+        .map(([v]) => v);
       expect([...(meta.weightZero ?? [])].sort()).toEqual([...expectedZeros].sort());
     }
   });

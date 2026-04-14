@@ -3,28 +3,21 @@
   import { onMount, tick } from 'svelte';
   import { getAlgorithm } from '$lib/algorithms/index.ts';
   import { appState } from '$lib/app-state.svelte.ts';
-  import {
-    isExploreHash,
-    decodeExploreHash,
-    encodeExploreHash,
-  } from '$lib/core/url-state.ts';
+  import type { ExploreTraitsState } from '$lib/algorithms/types.ts';
+  import { isExploreHash, decodeExploreHash, encodeExploreHash } from '$lib/core/url-state.ts';
   import ParameterPanel from '$lib/components/app/ParameterPanel.svelte';
   import SketchCanvas from '$lib/components/app/SketchCanvas.svelte';
-  import ExplorePanel from '$lib/components/app/ExplorePanel.svelte';
   import SegmentedControl from '$lib/components/primitives/SegmentedControl.svelte';
+  import { downloadPng } from '$lib/core/export.ts';
 
   const algo = $derived(
     page.params.algorithmId ? getAlgorithm(page.params.algorithmId) : undefined,
   );
 
   // Read page.params directly (not via $derived) to initialise store synchronously.
-  const _initAlgo = page.params.algorithmId
-    ? getAlgorithm(page.params.algorithmId)
-    : undefined;
+  const _initAlgo = page.params.algorithmId ? getAlgorithm(page.params.algorithmId) : undefined;
   type ParamStore = object & { exploreSeed?: number | null };
-  let store: ParamStore = $state(
-    _initAlgo ? appState.getOrCreateStore(_initAlgo) : {},
-  );
+  let store: ParamStore = $state(_initAlgo ? appState.getOrCreateStore(_initAlgo) : {});
 
   $effect(() => {
     const a = algo;
@@ -33,7 +26,9 @@
 
   const currentStoreSnapshot = $derived(JSON.stringify(store));
 
-  let canvasRef: { generate(): void; exportSvg(): void } | undefined = $state();
+  let canvasRef:
+    | { generate(): void; exportSvg(): void; exportPng(): HTMLCanvasElement | null }
+    | undefined = $state();
 
   // Guard: prevent URL sync effect from overwriting the hash before onMount reads it
   let initialized = $state(false);
@@ -42,9 +37,7 @@
 
   let currentMode: 'explore' | 'expert' = $state('explore');
   let currentExploreSeed: number = $state(0);
-  let currentTraits: Record<string, string> & { entropy: number; version: number } = $state(
-    { entropy: 0, version: 0 } as Record<string, string> & { entropy: number; version: number },
-  );
+  let currentTraits: ExploreTraitsState = $state({ entropy: 0, version: 0 } as ExploreTraitsState);
   let exploreLockedTraits: Set<string> = $state(new Set());
 
   const modeToggleValue = $derived(currentMode);
@@ -53,21 +46,25 @@
     { value: 'expert', label: 'Expert' },
   ];
 
+  const supportsExplore = $derived(algo?.exploreSpec != null && algo?.ExplorePanel != null);
+
   // Whether "Back to Explore" is possible (has a stored explore seed)
-  const canSwitchToExplore = $derived(
-    store.exploreSeed != null && algo?.exploreSpec != null,
-  );
+  const canSwitchToExplore = $derived(store.exploreSeed != null && supportsExplore);
 
   // ── Init ──────────────────────────────────────────────────────────────────
 
   onMount(() => {
     const a = algo;
-    if (!a) { initialized = true; return; }
+    if (!a) {
+      initialized = true;
+      return;
+    }
 
     const hash = window.location.hash;
     const spec = a.exploreSpec;
+    const hasExplore = spec != null && a.ExplorePanel != null;
 
-    if (spec && isExploreHash(hash)) {
+    if (hasExplore && isExploreHash(hash)) {
       // Explore mode from URL
       const seed = decodeExploreHash(hash)!;
       startInExploreMode(seed);
@@ -80,7 +77,7 @@
       void tick().then(() => {
         canvasRef?.generate();
       });
-    } else if (spec) {
+    } else if (hasExplore) {
       // No hash, algo supports explore → random explore seed
       startInExploreMode(generateRandomExploreSeed());
     } else {
@@ -110,16 +107,34 @@
     return spec.encodeSeed(traits, entropy);
   }
 
+  function canonicalizeExploreSeed(seed: number): {
+    seed: number;
+    traits: ExploreTraitsState;
+  } | null {
+    const spec = algo?.exploreSpec;
+    if (!spec) return null;
+
+    const decoded = spec.decodeSeed(seed);
+    const normalized = spec.normalizeTraits?.(decoded) ?? decoded;
+    return {
+      seed: spec.encodeSeed(normalized, normalized.entropy),
+      traits: normalized,
+    };
+  }
+
   function startInExploreMode(seed: number): void {
     const a = algo;
     const spec = a?.exploreSpec;
     if (!a || !spec) return;
 
-    currentExploreSeed = seed;
-    currentTraits = spec.decodeSeed(seed);
+    const canonical = canonicalizeExploreSeed(seed);
+    if (!canonical) return;
+
+    currentExploreSeed = canonical.seed;
+    currentTraits = canonical.traits;
     Object.assign(store, spec.traitsToParams(currentTraits));
     currentMode = 'explore';
-    window.location.hash = encodeExploreHash(seed).slice(1);
+    window.location.hash = encodeExploreHash(currentExploreSeed).slice(1);
 
     // Trigger render
     requestAnimationFrame(() => {
@@ -163,13 +178,11 @@
     const spec = a?.exploreSpec;
     if (!a || !spec) return;
 
-    (currentTraits as Record<string, string>)[key] = value;
-
-    // superBlocks forces sharp angles
-    if (key === 'rendering' && value === 'superBlocks') {
-      (currentTraits as Record<string, string>).angles = 'sharp';
-    }
-
+    const nextTraits = {
+      ...currentTraits,
+      [key]: value,
+    } as ExploreTraitsState;
+    currentTraits = spec.normalizeTraits?.(nextTraits) ?? nextTraits;
     currentExploreSeed = spec.encodeSeed(currentTraits, currentTraits.entropy);
     Object.assign(store, spec.traitsToParams(currentTraits));
     window.location.hash = encodeExploreHash(currentExploreSeed).slice(1);
@@ -192,10 +205,13 @@
     const spec = a?.exploreSpec;
     if (!a || !spec) return;
 
-    currentExploreSeed = seed;
-    currentTraits = spec.decodeSeed(seed);
+    const canonical = canonicalizeExploreSeed(seed);
+    if (!canonical) return;
+
+    currentExploreSeed = canonical.seed;
+    currentTraits = canonical.traits;
     Object.assign(store, spec.traitsToParams(currentTraits));
-    window.location.hash = encodeExploreHash(seed).slice(1);
+    window.location.hash = encodeExploreHash(currentExploreSeed).slice(1);
     appState.commit(a.id, store);
     canvasRef?.generate();
   }
@@ -207,8 +223,11 @@
 
     const newTraits = spec.randomTraits(exploreLockedTraits, currentTraits);
     const newEntropy = Math.floor(Math.random() * 2048);
-    currentExploreSeed = spec.encodeSeed(newTraits, newEntropy);
-    currentTraits = spec.decodeSeed(currentExploreSeed);
+    const canonical = canonicalizeExploreSeed(spec.encodeSeed(newTraits, newEntropy));
+    if (!canonical) return;
+
+    currentExploreSeed = canonical.seed;
+    currentTraits = canonical.traits;
     Object.assign(store, spec.traitsToParams(currentTraits));
     window.location.hash = encodeExploreHash(currentExploreSeed).slice(1);
     appState.commit(a.id, store);
@@ -227,19 +246,29 @@
   function handleExportSvg(): void {
     canvasRef?.exportSvg();
   }
+
+  function handleExportPng(): void {
+    const canvas = canvasRef?.exportPng();
+    if (!canvas) return;
+    const seed =
+      'shape' in store && store.shape && typeof store.shape === 'object' && 'seed' in store.shape
+        ? store.shape.seed
+        : Date.now();
+    downloadPng(canvas, `${algo?.id ?? 'sketch'}-${seed}`);
+  }
 </script>
 
 {#if algo}
   <div class="algorithm-page">
     <ParameterPanel title={algo.name}>
       {#snippet header()}
-        {#if algo.exploreSpec}
+        {#if supportsExplore}
           <div class="mode-toggle">
             <SegmentedControl
               value={modeToggleValue}
               options={canSwitchToExplore
                 ? modeOptions
-                : modeOptions.map((o) => o.value === 'explore' ? { ...o, disabled: true } : o)}
+                : modeOptions.map((o) => (o.value === 'explore' ? { ...o, disabled: true } : o))}
               onchange={handleModeToggle}
               size="md"
               fullWidth
@@ -247,9 +276,9 @@
           </div>
         {/if}
       {/snippet}
-      {#if currentMode === 'explore' && algo.exploreSpec}
+      {#if currentMode === 'explore' && supportsExplore}
+        {@const ExplorePanel = algo.ExplorePanel}
         <ExplorePanel
-          exploreSpec={algo.exploreSpec}
           {currentTraits}
           lockedTraits={exploreLockedTraits}
           onTraitChange={handleTraitChange}
@@ -257,19 +286,22 @@
           {currentExploreSeed}
           onSeedChange={handleSeedChange}
           onNewSeed={handleNewSeed}
+          onExportPng={handleExportPng}
           onExportSvg={handleExportSvg}
         />
       {:else}
-        {@const Panel = algo.Panel}
-        <Panel bind:store={store} onRegenerate={handleRegenerate} onExportSvg={handleExportSvg} onSwitchToExplore={canSwitchToExplore ? switchToExplore : undefined} />
+        {@const ExpertPanel = algo.ExpertPanel}
+        <ExpertPanel
+          bind:store
+          onRegenerate={handleRegenerate}
+          onExportPng={handleExportPng}
+          onExportSvg={handleExportSvg}
+          onSwitchToExplore={canSwitchToExplore ? switchToExplore : undefined}
+        />
       {/if}
     </ParameterPanel>
     <div class="canvas-area">
-      <SketchCanvas
-        bind:this={canvasRef}
-        algorithm={algo}
-        params={store}
-      />
+      <SketchCanvas bind:this={canvasRef} algorithm={algo} params={store} />
     </div>
   </div>
 {:else}

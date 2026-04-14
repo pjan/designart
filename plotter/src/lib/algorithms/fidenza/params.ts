@@ -1,8 +1,9 @@
 import LZString from 'lz-string';
 import type { FieldType, FieldLayer, FieldLayerMeta, NumericMeta } from '$lib/flowfield/layers.ts';
 import { FIELD_TYPES, FIELD_TYPE_SCHEMA, createDefaultLayer } from '$lib/flowfield/layers.ts';
+import { decodeSeed, normalizeTraits, traitsToParams } from './explore-spec.ts';
 
-// Re-export so all existing consumers (tests, engine, Panel) continue to work
+// Re-export so all existing consumers (tests, engine, ExpertPanel) continue to work
 export type { FieldType, FieldLayer, FieldLayerMeta, NumericMeta };
 export { FIELD_TYPES, FIELD_TYPE_SCHEMA, createDefaultLayer };
 
@@ -42,21 +43,14 @@ export interface FidenzaShapeState {
   fieldLayers: FieldLayer[];
 
   scalePreset: FidenzaScalePreset;
-  scaleUnlocked: boolean;
-
   widthBucketValue: number;
-  averageLength: number;
-  laneSpacing: number;
-
   turbulence: FidenzaTurbulence;
-  baseAngle: number;
   shapeAngles: FidenzaShapeAngles;
 
   spiral: boolean;
   margin: boolean;
   collisionMode: FidenzaCollisionMode;
 
-  // Legacy flat engine fields kept as the canonical home in Phase 1.
   canvasWidth: number;
   canvasHeight: number;
   borderWidth: number;
@@ -84,11 +78,6 @@ export interface FidenzaSegmentationState {
   segmentSpanVariance: number;
   centerBodyBias: number;
   segmentSymmetry: number;
-
-  // Legacy flat engine fields kept as the canonical home in Phase 1.
-  chunkSkew: number;
-  chunkMinLen: number;
-  chunkMaxLen: number;
   sortByWidth: boolean;
 }
 
@@ -107,7 +96,6 @@ export interface FidenzaRenderingState {
   edgeStrokeOpacity: number;
   boilAmount: number;
 
-  // Legacy flat engine fields kept as the canonical home in Phase 1.
   angleDivisor: number;
 }
 
@@ -116,7 +104,6 @@ export interface FidenzaAppearanceState {
 
   paletteKey: string;
   texture: TextureType;
-  backgroundOverride: string | null;
 }
 
 // ─── FidenzaParams ────────────────────────────────────────────────────────────
@@ -149,17 +136,14 @@ type NumericFidenzaKeys =
   | 'minWidth'
   | 'maxWidth'
   | 'widthSkew'
-  | 'chunkSkew'
   | 'collisionMargin'
   | 'edgeStrokeWeight'
   | 'edgeStrokeOpacity'
   | 'boilAmount'
   | 'marginInset'
-  | 'chunkMinLen'
-  | 'chunkMaxLen'
-  | 'softStrokeDensity'
-  | 'softStrokeNoise'
-  | 'softStrokeOpacity'
+  | 'brushDensity'
+  | 'brushNoise'
+  | 'brushOpacity'
   | 'angleDivisor'
   | 'uniformWidthValue';
 
@@ -190,17 +174,14 @@ export const FIDENZA_PARAM_SCHEMA = {
   minWidth: { min: 2, max: 50, step: 1, label: 'Min width' },
   maxWidth: { min: 10, max: 400, step: 5, label: 'Max width' },
   widthSkew: { min: -1, max: 1, step: 0.1, label: 'Width skew' },
-  chunkSkew: { min: -1, max: 1, step: 0.1, label: 'Chunk skew' },
   collisionMargin: { min: 0, max: 15, step: 0.5, label: 'Collision margin' },
   edgeStrokeWeight: { min: 0, max: 10, step: 0.5, label: 'Edge stroke weight' },
   edgeStrokeOpacity: { min: 0, max: 100, step: 5, label: 'Edge stroke opacity' },
   boilAmount: { min: 0, max: 30, step: 1, label: 'Boil amount' },
   marginInset: { min: 0, max: 150, step: 5, label: 'Margin inset' },
-  chunkMinLen: { min: 3, max: 30, step: 1, label: 'Chunk min length' },
-  chunkMaxLen: { min: 5, max: 100, step: 1, label: 'Chunk max length' },
-  softStrokeDensity: { min: 0.1, max: 3, step: 0.1, label: 'Stroke density' },
-  softStrokeNoise: { min: 0, max: 15, step: 0.5, label: 'Stroke noise' },
-  softStrokeOpacity: { min: 10, max: 100, step: 5, label: 'Stroke opacity' },
+  brushDensity: { min: 0.1, max: 3, step: 0.1, label: 'Brush density' },
+  brushNoise: { min: 0, max: 15, step: 0.5, label: 'Brush noise' },
+  brushOpacity: { min: 10, max: 100, step: 5, label: 'Brush opacity' },
   angleDivisor: { min: 0, max: 10, step: 1, label: 'Angle divisor' },
   uniformWidthValue: { min: 1, max: 400, step: 1, label: 'Uniform width value' },
   segmentCountPerSide: { min: 0, max: 6, step: 1, label: 'Segments per side' },
@@ -222,12 +203,8 @@ export function createDefaultFidenzaDomains(
       seed,
       fieldLayers: [createDefaultLayer('perlin')],
       scalePreset: 'medium',
-      scaleUnlocked: false,
       widthBucketValue: 40,
-      averageLength: 500,
-      laneSpacing: 30,
       turbulence: 'med',
-      baseAngle: 0,
       shapeAngles: 'curved',
       spiral: false,
       margin: false,
@@ -256,9 +233,6 @@ export function createDefaultFidenzaDomains(
       segmentSpanVariance: 0.04,
       centerBodyBias: 0.7,
       segmentSymmetry: 0.85,
-      chunkSkew: 0,
-      chunkMinLen: 8,
-      chunkMaxLen: 40,
       sortByWidth: true,
     },
     rendering: {
@@ -278,7 +252,6 @@ export function createDefaultFidenzaDomains(
       seed,
       paletteKey: 'luxe',
       texture: 'paper',
-      backgroundOverride: null,
     },
     exploreSeed: null,
   };
@@ -295,6 +268,192 @@ function serializableParams(params: SerializedFidenzaParams): SerializedFidenzaP
     appearance: { ...params.appearance },
     exploreSeed: params.exploreSeed,
   };
+}
+
+interface CompactParamsPayload {
+  s: FidenzaShapeState;
+  g: FidenzaSegmentationState;
+  r: FidenzaRenderingState;
+  a: FidenzaAppearanceState;
+  e: number | null;
+}
+
+type CompactParamsPatch = Partial<{
+  s: Partial<FidenzaShapeState>;
+  g: Partial<FidenzaSegmentationState>;
+  r: Partial<FidenzaRenderingState>;
+  a: Partial<FidenzaAppearanceState>;
+  e: number | null;
+}>;
+
+interface FullSerializedPayload {
+  v: 1;
+  m: 'f';
+  p: CompactParamsPayload;
+}
+
+interface DeltaSerializedPayload {
+  v: 1;
+  m: 'd';
+  e: number;
+  p: CompactParamsPatch;
+}
+
+type SerializedPayload = FullSerializedPayload | DeltaSerializedPayload;
+
+function compactParams(params: SerializedFidenzaParams): CompactParamsPayload {
+  return {
+    s: { ...params.shape, fieldLayers: params.shape.fieldLayers.map((layer) => ({ ...layer })) },
+    g: { ...params.segmentation },
+    r: { ...params.rendering },
+    a: { ...params.appearance },
+    e: params.exploreSeed,
+  };
+}
+
+function expandParams(payload: CompactParamsPayload): SerializedFidenzaParams {
+  return serializableParams({
+    shape: payload.s,
+    segmentation: payload.g,
+    rendering: payload.r,
+    appearance: payload.a,
+    exploreSeed: payload.e,
+  });
+}
+
+function cloneValue<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => cloneValue(item)) as T;
+  }
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>).map(([key, item]) => [key, cloneValue(item)]);
+    return Object.fromEntries(entries) as T;
+  }
+  return value;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function deepEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((item, index) => deepEqual(item, b[index]));
+  }
+  if (isPlainObject(a) && isPlainObject(b)) {
+    const aKeys = Object.keys(a);
+    const bKeys = Object.keys(b);
+    return (
+      aKeys.length === bKeys.length &&
+      aKeys.every((key) => deepEqual(a[key], b[key]))
+    );
+  }
+  return false;
+}
+
+function buildDiff<T>(current: T, baseline: T): T | undefined {
+  if (deepEqual(current, baseline)) return undefined;
+  if (Array.isArray(current) || !isPlainObject(current) || !isPlainObject(baseline)) {
+    return cloneValue(current);
+  }
+
+  const diffEntries = Object.entries(current)
+    .map(([key, value]) => [key, buildDiff(value, baseline[key])] as const)
+    .filter(([, value]) => value !== undefined);
+
+  if (diffEntries.length === 0) return undefined;
+  return Object.fromEntries(diffEntries) as T;
+}
+
+function applyDiff<T>(baseline: T, patch: unknown): T {
+  if (patch === undefined) return cloneValue(baseline);
+  if (Array.isArray(patch) || !isPlainObject(patch) || !isPlainObject(baseline)) {
+    return cloneValue(patch as T);
+  }
+
+  const merged: Record<string, unknown> = {
+    ...cloneValue(baseline as Record<string, unknown>),
+  };
+  for (const [key, value] of Object.entries(patch)) {
+    merged[key] = applyDiff((baseline as Record<string, unknown>)[key], value);
+  }
+  return merged as T;
+}
+
+function createBaselineFromExploreSeed(exploreSeed: number): SerializedFidenzaParams | null {
+  const traits = normalizeTraits(decodeSeed(exploreSeed));
+  const params = traitsToParams(traits);
+  if (!params.shape || !params.segmentation || !params.rendering || !params.appearance) return null;
+  return serializableParams({
+    shape: params.shape,
+    segmentation: params.segmentation,
+    rendering: params.rendering,
+    appearance: params.appearance,
+    exploreSeed,
+  });
+}
+
+function createFullPayload(params: SerializedFidenzaParams): FullSerializedPayload {
+  return {
+    v: 1,
+    m: 'f',
+    p: compactParams(params),
+  };
+}
+
+function createDeltaPayload(params: SerializedFidenzaParams): DeltaSerializedPayload | null {
+  if (params.exploreSeed == null) return null;
+  const baseline = createBaselineFromExploreSeed(params.exploreSeed);
+  if (!baseline) return null;
+
+  const patch: CompactParamsPatch = {};
+  const current = compactParams(params);
+  const baselineCompact = compactParams(baseline);
+
+  const shapeDiff = buildDiff(current.s, baselineCompact.s);
+  if (shapeDiff) patch.s = shapeDiff;
+  const segmentationDiff = buildDiff(current.g, baselineCompact.g);
+  if (segmentationDiff) patch.g = segmentationDiff;
+  const renderingDiff = buildDiff(current.r, baselineCompact.r);
+  if (renderingDiff) patch.r = renderingDiff;
+  const appearanceDiff = buildDiff(current.a, baselineCompact.a);
+  if (appearanceDiff) patch.a = appearanceDiff;
+  if (current.e !== baselineCompact.e) patch.e = current.e;
+
+  return {
+    v: 1,
+    m: 'd',
+    e: params.exploreSeed,
+    p: patch,
+  };
+}
+
+function compressPayload(payload: SerializedPayload): string {
+  return LZString.compressToEncodedURIComponent(JSON.stringify(payload));
+}
+
+function isCompactParamsPayload(value: unknown): value is CompactParamsPayload {
+  if (!isPlainObject(value)) return false;
+  return (
+    isPlainObject(value['s']) &&
+    isPlainObject(value['g']) &&
+    isPlainObject(value['r']) &&
+    isPlainObject(value['a']) &&
+    ('e' in value)
+  );
+}
+
+function isCompactParamsPatch(value: unknown): value is CompactParamsPatch {
+  if (!isPlainObject(value)) return false;
+  const obj = value as Record<string, unknown>;
+  return (
+    (obj['s'] === undefined || isPlainObject(obj['s'])) &&
+    (obj['g'] === undefined || isPlainObject(obj['g'])) &&
+    (obj['r'] === undefined || isPlainObject(obj['r'])) &&
+    (obj['a'] === undefined || isPlainObject(obj['a'])) &&
+    (obj['e'] === undefined || typeof obj['e'] === 'number' || obj['e'] === null)
+  );
 }
 
 function makeFidenzaParams(params: SerializedFidenzaParams): FidenzaParams {
@@ -347,25 +506,23 @@ export function isNestedSerializedFidenzaParams(value: unknown): value is Serial
   );
 }
 
-// ─── Serialization ────────────────────────────────────────────────────────────
-
-interface SerializedPayload {
-  v: 1;
-  params: SerializedFidenzaParams;
-}
-
 export function serializeFidenzaParams(params: FidenzaParams): string {
-  const payload: SerializedPayload = {
-    v: 1,
-    params: serializableParams({
-      shape: params.shape,
-      segmentation: params.segmentation,
-      rendering: params.rendering,
-      appearance: params.appearance,
-      exploreSeed: params.exploreSeed,
-    }),
-  };
-  return LZString.compressToEncodedURIComponent(JSON.stringify(payload));
+  const current = serializableParams({
+    shape: params.shape,
+    segmentation: params.segmentation,
+    rendering: params.rendering,
+    appearance: params.appearance,
+    exploreSeed: params.exploreSeed,
+  });
+
+  const fullPayload = createFullPayload(current);
+  const fullEncoded = compressPayload(fullPayload);
+
+  const deltaPayload = createDeltaPayload(current);
+  if (!deltaPayload) return fullEncoded;
+
+  const deltaEncoded = compressPayload(deltaPayload);
+  return deltaEncoded.length < fullEncoded.length ? deltaEncoded : fullEncoded;
 }
 
 export function deserializeFidenzaParams(raw: string): FidenzaParams {
@@ -375,7 +532,21 @@ export function deserializeFidenzaParams(raw: string): FidenzaParams {
     if (!decompressed) return createFidenzaParams();
     const parsed: unknown = JSON.parse(decompressed);
     if (!isValidPayload(parsed)) return createFidenzaParams();
-    return makeFidenzaParams(parsed.params);
+    if (parsed.m === 'f') {
+      return makeFidenzaParams(expandParams(parsed.p));
+    }
+
+    const baseline = createBaselineFromExploreSeed(parsed.e);
+    if (!baseline) return createFidenzaParams();
+    const compactBaseline = compactParams(baseline);
+    const merged: CompactParamsPayload = {
+      s: applyDiff(compactBaseline.s, parsed.p.s),
+      g: applyDiff(compactBaseline.g, parsed.p.g),
+      r: applyDiff(compactBaseline.r, parsed.p.r),
+      a: applyDiff(compactBaseline.a, parsed.p.a),
+      e: parsed.p.e === undefined ? compactBaseline.e : parsed.p.e,
+    };
+    return makeFidenzaParams(expandParams(merged));
   } catch {
     return createFidenzaParams();
   }
@@ -384,5 +555,12 @@ export function deserializeFidenzaParams(raw: string): FidenzaParams {
 function isValidPayload(value: unknown): value is SerializedPayload {
   if (typeof value !== 'object' || value === null) return false;
   const obj = value as Record<string, unknown>;
-  return obj['v'] === 1 && isNestedSerializedFidenzaParams(obj['params']);
+  if (obj['v'] !== 1) return false;
+  if (obj['m'] === 'f') {
+    return isCompactParamsPayload(obj['p']);
+  }
+  if (obj['m'] === 'd') {
+    return typeof obj['e'] === 'number' && isCompactParamsPatch(obj['p']);
+  }
+  return false;
 }

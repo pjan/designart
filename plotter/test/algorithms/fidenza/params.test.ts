@@ -12,6 +12,12 @@ import {
 } from '../../../src/lib/algorithms/fidenza/params.ts';
 import { getAllPalettes } from '../../../src/lib/core/palettes.ts';
 
+function decodeSerializedPayload(serialized: string): Record<string, unknown> {
+  const decompressed = LZString.decompressFromEncodedURIComponent(serialized);
+  expect(decompressed).not.toBeNull();
+  return JSON.parse(decompressed ?? '{}') as Record<string, unknown>;
+}
+
 function getSchemaValue(p: ReturnType<typeof createFidenzaParams>, key: keyof typeof FIDENZA_PARAM_SCHEMA): number | undefined {
   switch (key) {
     case 'seed':
@@ -36,8 +42,6 @@ function getSchemaValue(p: ReturnType<typeof createFidenzaParams>, key: keyof ty
       return p.shape.maxWidth;
     case 'widthSkew':
       return p.shape.widthSkew;
-    case 'chunkSkew':
-      return p.segmentation.chunkSkew;
     case 'collisionMargin':
       return p.shape.collisionMargin;
     case 'edgeStrokeWeight':
@@ -48,15 +52,11 @@ function getSchemaValue(p: ReturnType<typeof createFidenzaParams>, key: keyof ty
       return p.rendering.boilAmount;
     case 'marginInset':
       return p.shape.marginInset;
-    case 'chunkMinLen':
-      return p.segmentation.chunkMinLen;
-    case 'chunkMaxLen':
-      return p.segmentation.chunkMaxLen;
-    case 'softStrokeDensity':
+    case 'brushDensity':
       return p.rendering.brushDensity;
-    case 'softStrokeNoise':
+    case 'brushNoise':
       return p.rendering.brushNoise;
-    case 'softStrokeOpacity':
+    case 'brushOpacity':
       return p.rendering.brushOpacity;
     case 'angleDivisor':
       return p.rendering.angleDivisor;
@@ -122,11 +122,6 @@ describe('createFidenzaParams', () => {
   it('default minWidth < maxWidth', () => {
     const p = createFidenzaParams();
     expect(p.shape.minWidth).toBeLessThan(p.shape.maxWidth);
-  });
-
-  it('default chunkMinLen < chunkMaxLen', () => {
-    const p = createFidenzaParams();
-    expect(p.segmentation.chunkMinLen).toBeLessThan(p.segmentation.chunkMaxLen);
   });
 
   it('has new explore-mode fields with correct defaults', () => {
@@ -202,10 +197,6 @@ describe('FIDENZA_PARAM_SCHEMA', () => {
 
   it('maxWidth max accommodates jumboXL scale', () => {
     expect(FIDENZA_PARAM_SCHEMA.maxWidth.max).toBeGreaterThanOrEqual(400);
-  });
-
-  it('chunkMaxLen max accommodates explore defaults', () => {
-    expect(FIDENZA_PARAM_SCHEMA.chunkMaxLen.max).toBeGreaterThanOrEqual(100);
   });
 
   it('has uniformWidthValue schema entry', () => {
@@ -333,32 +324,33 @@ describe('createDefaultLayer', () => {
   });
 });
 
-// ─── serialize / deserialize ────────────────────────────────────────────────
+// ─── compact URL codec ───────────────────────────────────────────────────────
 
-describe('serializeFidenzaParams', () => {
+describe('compact URL codec', () => {
   it('returns a non-empty string', () => {
     const result = serializeFidenzaParams(createFidenzaParams());
     expect(typeof result).toBe('string');
     expect(result.length).toBeGreaterThan(0);
   });
 
-  it('writes a v1 payload with nested domains only', () => {
-    const serialized = serializeFidenzaParams(createFidenzaParams());
-    const decompressed = LZString.decompressFromEncodedURIComponent(serialized);
-    expect(decompressed).not.toBeNull();
-    const payload = JSON.parse(decompressed ?? '{}') as { v: number; params: Record<string, unknown> };
+  it('writes a compact full payload by default', () => {
+    const payload = decodeSerializedPayload(serializeFidenzaParams(createFidenzaParams())) as {
+      v: number;
+      m: 'f' | 'd';
+      p: Record<string, unknown>;
+    };
     expect(payload.v).toBe(1);
-    expect(payload.params).toHaveProperty('shape');
-    expect(payload.params).toHaveProperty('segmentation');
-    expect(payload.params).toHaveProperty('rendering');
-    expect(payload.params).toHaveProperty('appearance');
-    expect(payload.params).not.toHaveProperty('seed');
-    expect(payload.params).not.toHaveProperty('renderMode');
+    expect(payload.m).toBe('f');
+    expect(payload.p).toHaveProperty('s');
+    expect(payload.p).toHaveProperty('g');
+    expect(payload.p).toHaveProperty('r');
+    expect(payload.p).toHaveProperty('a');
+    expect(payload.p).toHaveProperty('e');
+    expect(payload.p).not.toHaveProperty('shape');
+    expect(payload.p).not.toHaveProperty('renderMode');
   });
-});
 
-describe('deserializeFidenzaParams', () => {
-  it('roundtrips correctly', () => {
+  it('roundtrips current nested state', () => {
     const original = createFidenzaParams();
     original.shape.seed = 12345;
     original.shape.stepLength = 7;
@@ -368,24 +360,7 @@ describe('deserializeFidenzaParams', () => {
     expect(restored.shape.stepLength).toBe(7);
   });
 
-  it('returns defaults for an empty string', () => {
-    const result = deserializeFidenzaParams('');
-    expect(result.shape.seed).toBeGreaterThanOrEqual(0);
-    expect(result.shape.fieldLayers.length).toBe(1);
-  });
-
-  it('returns defaults for garbage input', () => {
-    const result = deserializeFidenzaParams('!!!not-valid-lz-string!!!');
-    expect(result.shape.fieldLayers.length).toBe(1);
-  });
-
-  it('returns defaults when version mismatches', () => {
-    const bad = LZString.compressToEncodedURIComponent(JSON.stringify({ v: 99, params: {} }));
-    const result = deserializeFidenzaParams(bad);
-    expect(result.shape.fieldLayers.length).toBe(1);
-  });
-
-  it('roundtrips new explore-mode fields correctly', () => {
+  it('roundtrips semantic explore fields', () => {
     const p = createFidenzaParams();
     p.shape.uniformWidth = true;
     p.shape.uniformWidthValue = 28;
@@ -400,7 +375,7 @@ describe('deserializeFidenzaParams', () => {
     expect(restored.exploreSeed).toBe(987654321);
   });
 
-  it('roundtrips fieldLayers correctly', () => {
+  it('roundtrips field layers', () => {
     const p = createFidenzaParams();
     p.shape.fieldLayers = [
       createDefaultLayer('curl'),
@@ -411,19 +386,48 @@ describe('deserializeFidenzaParams', () => {
     expect(restored.shape.fieldLayers[0]?.type).toBe('curl');
     expect(restored.shape.fieldLayers[1]?.type).toBe('vortex');
   });
-  it('returns defaults for old flat payloads', () => {
-    const oldFlatPayload = LZString.compressToEncodedURIComponent(
-      JSON.stringify({
-        v: 1,
-        params: {
-          seed: 2468,
-          fieldLayers: [createDefaultLayer('perlin')],
-        },
-      }),
-    );
 
-    const restored = deserializeFidenzaParams(oldFlatPayload);
+  it('uses delta payloads when an explore-seed baseline is shorter', () => {
+    const p = createFidenzaParams();
+    p.exploreSeed = 725092354;
+    p.shape.seed = 725092354;
+    p.segmentation.seed = 846320673;
+    p.rendering.seed = 977548512;
+    p.appearance.seed = 931756011;
+    p.shape.scalePreset = 'large';
+    p.shape.canvasHeight = 1800;
+    p.shape.borderWidth = 75;
+    p.appearance.texture = 'none';
 
+    const serialized = serializeFidenzaParams(p);
+    const payload = decodeSerializedPayload(serialized) as { v: number; m: 'f' | 'd'; e?: number };
+    expect(payload.v).toBe(1);
+    expect(payload.m).toBe('d');
+    expect(payload.e).toBe(725092354);
+
+    const restored = deserializeFidenzaParams(serialized);
+    expect(restored.toJSON()).toEqual(p.toJSON());
+  });
+
+  it.each([
+    ['empty string', ''],
+    ['garbage input', '!!!not-valid-lz-string!!!'],
+    ['version mismatch', LZString.compressToEncodedURIComponent(JSON.stringify({ v: 99, m: 'f', p: {} }))],
+    [
+      'invalid compact payload',
+      LZString.compressToEncodedURIComponent(
+        JSON.stringify({
+          v: 1,
+          m: 'f',
+          p: {
+            seed: 2468,
+            fieldLayers: [createDefaultLayer('perlin')],
+          },
+        }),
+      ),
+    ],
+  ])('falls back to defaults for %s', (_label, raw) => {
+    const restored = deserializeFidenzaParams(raw);
     expect(restored.shape).toBeDefined();
     expect(restored.segmentation).toBeDefined();
     expect(restored.rendering).toBeDefined();

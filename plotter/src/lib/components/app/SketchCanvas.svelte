@@ -14,6 +14,10 @@
   let instance: SketchInstance | null = null;
   let isGenerating = $state(false);
 
+  export function exportPng(): HTMLCanvasElement | null {
+    return container?.querySelector('canvas') ?? null;
+  }
+
   export function exportSvg(): void {
     instance?.exportSvg?.();
   }

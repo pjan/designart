@@ -22,16 +22,17 @@
   import { compileFormula } from '$lib/flowfield/formula.ts';
   import FormulaPickerModal from '$lib/flowfield/FormulaPickerModal.svelte';
   import { getAllPalettes } from '$lib/core/palettes.ts';
-  import { downloadPng } from '$lib/core/export.ts';
 
   let {
     store = $bindable(),
     onRegenerate,
+    onExportPng = undefined,
     onExportSvg = undefined,
     onSwitchToExplore = undefined,
   }: {
     store: FidenzaParams;
     onRegenerate: () => void;
+    onExportPng?(): void;
     onExportSvg?(): void;
     onSwitchToExplore?(): void;
   } = $props();
@@ -195,18 +196,23 @@
     store.shape.fieldLayers = store.shape.fieldLayers.filter((_, i) => i !== index);
   }
 
-  function changeLayerType(layer: FieldLayer, newType: (typeof FIELD_TYPES)[number]) {
+  function replaceLayer(index: number, nextLayer: FieldLayer) {
+    store.shape.fieldLayers = store.shape.fieldLayers.map((layer, i) =>
+      i === index ? nextLayer : layer,
+    );
+  }
+
+  function changeLayerType(index: number, currentLayer: FieldLayer, newType: (typeof FIELD_TYPES)[number]) {
     const defaults = createDefaultLayer(newType);
-    // Preserve weight, update everything else
-    Object.assign(layer, defaults);
-    // Trigger reactivity on the array
-    store.shape.fieldLayers = [...store.shape.fieldLayers];
+    replaceLayer(index, {
+      ...defaults,
+      weight: currentLayer.weight,
+    });
   }
 
   function applyScalePreset(preset: FidenzaParams['shape']['scalePreset']) {
     const defaults = scalePresetDefaults[preset];
     store.shape.scalePreset = preset;
-    store.shape.scaleUnlocked = false;
     store.shape.uniformWidth = defaults.uniformWidth;
     store.shape.uniformWidthValue = defaults.uniformWidthValue;
     store.shape.minWidth = defaults.minWidth;
@@ -217,10 +223,6 @@
       : Math.round((defaults.minWidth + defaults.maxWidth) / 2);
   }
 
-  function handleExportPng() {
-    const canvas = document.querySelector('canvas') as HTMLCanvasElement | null;
-    if (canvas) downloadPng(canvas, `fidenza-${store.shape.seed}`);
-  }
 </script>
 
 {#if store.exploreSeed != null && onSwitchToExplore}
@@ -253,7 +255,7 @@
         <Select
           value={layer.type}
           options={fieldTypeOptions}
-          onchange={(v) => changeLayerType(layer, v)}
+          onchange={(v) => changeLayerType(i, layer, v)}
         />
       </ControlGroup>
 
@@ -560,25 +562,25 @@
       <ControlGroup label="Brush density — {store.rendering.brushDensity.toFixed(1)}">
         <Slider
           bind:value={store.rendering.brushDensity}
-          min={FIDENZA_PARAM_SCHEMA.softStrokeDensity.min}
-          max={FIDENZA_PARAM_SCHEMA.softStrokeDensity.max}
-          step={FIDENZA_PARAM_SCHEMA.softStrokeDensity.step}
+          min={FIDENZA_PARAM_SCHEMA.brushDensity.min}
+          max={FIDENZA_PARAM_SCHEMA.brushDensity.max}
+          step={FIDENZA_PARAM_SCHEMA.brushDensity.step}
         />
       </ControlGroup>
       <ControlGroup label="Brush noise — {store.rendering.brushNoise}">
         <Slider
           bind:value={store.rendering.brushNoise}
-          min={FIDENZA_PARAM_SCHEMA.softStrokeNoise.min}
-          max={FIDENZA_PARAM_SCHEMA.softStrokeNoise.max}
-          step={FIDENZA_PARAM_SCHEMA.softStrokeNoise.step}
+          min={FIDENZA_PARAM_SCHEMA.brushNoise.min}
+          max={FIDENZA_PARAM_SCHEMA.brushNoise.max}
+          step={FIDENZA_PARAM_SCHEMA.brushNoise.step}
         />
       </ControlGroup>
       <ControlGroup label="Brush opacity — {store.rendering.brushOpacity}%">
         <Slider
           bind:value={store.rendering.brushOpacity}
-          min={FIDENZA_PARAM_SCHEMA.softStrokeOpacity.min}
-          max={FIDENZA_PARAM_SCHEMA.softStrokeOpacity.max}
-          step={FIDENZA_PARAM_SCHEMA.softStrokeOpacity.step}
+          min={FIDENZA_PARAM_SCHEMA.brushOpacity.min}
+          max={FIDENZA_PARAM_SCHEMA.brushOpacity.max}
+          step={FIDENZA_PARAM_SCHEMA.brushOpacity.step}
         />
       </ControlGroup>
       {#if store.rendering.renderMode === 'brush'}
@@ -650,7 +652,9 @@
 <div class="actions">
   <Button variant="full" onclick={onRegenerate}>Regenerate</Button>
   <ButtonGroup fullWidth>
-    <Button onclick={handleExportPng}>Export PNG</Button>
+    {#if onExportPng}
+      <Button onclick={onExportPng}>Export PNG</Button>
+    {/if}
     {#if onExportSvg}
       <Button onclick={onExportSvg}>Export SVG</Button>
     {/if}

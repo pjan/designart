@@ -1,14 +1,13 @@
 <script lang="ts">
-  import type { ExploreSpec } from '$algorithms/types.ts';
+  import type { ExplorePanelProps } from '$algorithms/types.ts';
   import ChipGroup from '$lib/components/primitives/ChipGroup.svelte';
   import type { ChipOption } from '$lib/components/primitives/ChipGroup.svelte';
   import ToggleSwitch from '$lib/components/primitives/ToggleSwitch.svelte';
   import NumberInput from '$lib/components/primitives/NumberInput.svelte';
   import Button from '$lib/components/primitives/Button.svelte';
-  import { downloadPng } from '$lib/core/export.ts';
+  import { EXPLORE_TRAIT_META, type FidenzaTraits } from './explore-spec.ts';
 
   let {
-    exploreSpec,
     currentTraits,
     lockedTraits,
     onTraitChange,
@@ -16,18 +15,9 @@
     currentExploreSeed,
     onSeedChange,
     onNewSeed,
+    onExportPng = undefined,
     onExportSvg = undefined,
-  }: {
-    exploreSpec: ExploreSpec;
-    currentTraits: Record<string, string> & { entropy: number };
-    lockedTraits: Set<string>;
-    onTraitChange: (key: string, value: string) => void;
-    onLockToggle: (key: string) => void;
-    currentExploreSeed: number;
-    onSeedChange: (seed: number) => void;
-    onNewSeed: () => void;
-    onExportSvg?(): void;
-  } = $props();
+  }: ExplorePanelProps<FidenzaTraits> = $props();
 
   // ── Trait display labels ──────────────────────────────────────────────────
 
@@ -86,7 +76,7 @@
   // ── Chip options per trait ────────────────────────────────────────────────
 
   function chipOptions(traitKey: string): ChipOption[] {
-    const meta = exploreSpec.traitMeta[traitKey];
+    const meta = EXPLORE_TRAIT_META[traitKey as keyof typeof EXPLORE_TRAIT_META];
     if (!meta) return [];
     const weightZero = new Set(meta.weightZero ?? []);
     return meta.values.map((v) => ({
@@ -113,13 +103,8 @@
   // ── Angles disabled state ─────────────────────────────────────────────────
 
   const anglesDisabled = $derived(currentTraits.rendering === 'superBlocks');
+  const traitValues = $derived(currentTraits as unknown as Record<string, string>);
 
-  // ── Export PNG ─────────────────────────────────────────────────────────────
-
-  function handleExportPng() {
-    const canvas = document.querySelector('canvas') as HTMLCanvasElement | null;
-    if (canvas) downloadPng(canvas, `fidenza-${currentExploreSeed}`);
-  }
 </script>
 
 <!-- ─── Seed ──────────────────────────────────────────────────────────────── -->
@@ -140,7 +125,7 @@
 </div>
 
 <!-- ─── Traits ────────────────────────────────────────────────────────────── -->
-{#each Object.entries(exploreSpec.traitMeta) as [traitKey, _meta] (traitKey)}
+{#each Object.entries(EXPLORE_TRAIT_META) as [traitKey, _meta] (traitKey)}
   {@const isAngles = traitKey === 'angles'}
   {@const isDisabled = isAngles && anglesDisabled}
   <div class="trait-row" class:is-disabled={isDisabled}>
@@ -159,7 +144,7 @@
       {/if}
     </div>
     <ChipGroup
-      value={currentTraits[traitKey] ?? ''}
+      value={traitValues[traitKey] ?? ''}
       options={chipOptions(traitKey)}
       columns={traitColumns[traitKey] ?? 4}
       chipSize={0}
@@ -172,7 +157,9 @@
 
 <!-- ─── Actions ───────────────────────────────────────────────────────────── -->
 <div class="actions">
-  <Button variant="full" onclick={handleExportPng}>Export PNG</Button>
+  {#if onExportPng}
+    <Button variant="full" onclick={onExportPng}>Export PNG</Button>
+  {/if}
   {#if onExportSvg}
     <Button variant="full" onclick={onExportSvg}>Export SVG</Button>
   {/if}
