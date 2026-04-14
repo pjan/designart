@@ -1,11 +1,9 @@
 <script lang="ts">
   import { page } from '$app/state';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { getAlgorithm } from '$lib/algorithms/index.ts';
   import { appState } from '$lib/app-state.svelte.ts';
   import {
-    decodeState,
-    encodeState,
     isExploreHash,
     decodeExploreHash,
     encodeExploreHash,
@@ -23,7 +21,8 @@
   const _initAlgo = page.params.algorithmId
     ? getAlgorithm(page.params.algorithmId)
     : undefined;
-  let store: Record<string, unknown> = $state(
+  type ParamStore = object & { exploreSeed?: number | null };
+  let store: ParamStore = $state(
     _initAlgo ? appState.getOrCreateStore(_initAlgo) : {},
   );
 
@@ -74,12 +73,13 @@
       startInExploreMode(seed);
     } else if (hash && hash !== '#') {
       // Expert mode from URL
-      const decoded = decodeState(hash);
-      if (decoded?.params) {
-        Object.assign(store, decoded.params);
-        appState.commit(a.id, store);
-      }
+      const raw = hash.slice(1);
+      const restored = a.deserializeParams(raw);
+      store = appState.replaceStore(a, restored);
       currentMode = 'expert';
+      void tick().then(() => {
+        canvasRef?.generate();
+      });
     } else if (spec) {
       // No hash, algo supports explore → random explore seed
       startInExploreMode(generateRandomExploreSeed());
@@ -97,7 +97,7 @@
     currentStoreSnapshot;
     if (!initialized || !algo || Object.keys(store).length === 0) return;
     if (currentMode !== 'expert') return;
-    window.location.hash = encodeState(store).slice(1);
+    window.location.hash = algo.serializeParams(store);
   });
 
   // ── Explore mode functions ────────────────────────────────────────────────
@@ -133,8 +133,9 @@
     const spec = a?.exploreSpec;
     if (!a || !spec) return;
 
-    // Merge current traits into store params
-    Object.assign(store, spec.traitsToParams(currentTraits));
+    // The explore store is already the rendered source of truth.
+    // Do not re-derive params from currentTraits here; that can drift from the
+    // live store state and produce a different expert hash than the visible render.
     store.exploreSeed = currentExploreSeed;
     currentMode = 'expert';
     // Expert hash sync will fire via $effect

@@ -1,7 +1,6 @@
 import type { ExploreSpec, TraitSpec } from '$algorithms/types.ts';
 import {
   createDefaultFidenzaDomains,
-  projectLegacyFidenzaParams,
   type FidenzaCollisionMode,
   type FidenzaParams,
   type FieldLayer,
@@ -337,10 +336,7 @@ export function traitsToParams(traits: FidenzaTraits & { entropy: number }): Par
 
   params.exploreSeed = exploreSeed;
 
-  return {
-    ...params,
-    ...projectLegacyFidenzaParams(params),
-  };
+  return params;
 }
 
 // ─── Weighted randomization ──────────────────────────────────────────────────

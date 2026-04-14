@@ -8,7 +8,7 @@ const _algorithms: Algorithm[] = [];
 
 export const ALGORITHMS: ReadonlyArray<Algorithm> = _algorithms;
 
-export function registerAlgorithm<P extends Record<string, unknown>>(algo: Algorithm<P>): void {
+export function registerAlgorithm<P extends object>(algo: Algorithm<P>): void {
   _algorithms.push(algo as unknown as Algorithm);
 }
 

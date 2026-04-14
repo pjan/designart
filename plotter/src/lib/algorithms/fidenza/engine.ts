@@ -7,7 +7,6 @@
    declared with let following the original pattern even when not reassigned */
 import p5 from 'p5';
 import {
-  projectLegacyFidenzaParams,
   type FidenzaParams,
   type FidenzaRenderMode,
   type FieldType,
@@ -87,11 +86,7 @@ interface FieldDef {
   fn: (x: number, y: number, fp: FieldParams) => number;
 }
 
-// FidenzaParams extends Record<string,unknown> for the Algorithm interface, but
-// that index signature widens all property accesses to `unknown` inside the sketch.
-// Re-declare the concrete shape here without the index signature so TypeScript
-// narrows property access correctly.
-interface ConcreteParams {
+interface EngineRuntimeParams {
   seed: number;
   canvasWidth: number;
   canvasHeight: number;
@@ -105,26 +100,31 @@ interface ConcreteParams {
   minWidth: number;
   maxWidth: number;
   widthSkew: number;
-  chunkSkew: number;
   collisionMargin: number;
-  renderMode: string;
+  collisionMode: FidenzaParams['shape']['collisionMode'];
   edgeStrokeWeight: number;
   edgeStrokeOpacity: number;
   boilAmount: number;
-  texture: string;
-  sortByWidth: boolean;
-  softStrokeDensity: number;
-  softStrokeNoise: number;
-  softStrokeOpacity: number;
-  marginInset: number;
+  texture: TextureType;
+  backgroundOverride: string | null;
   paletteKey: string;
-  chunkMinLen: number;
-  chunkMaxLen: number;
+  sortByWidth: boolean;
+  segmentMode: FidenzaParams['segmentation']['segmentMode'];
+  segmentCountPerSide: number;
+  segmentSpan: number;
+  segmentSpanVariance: number;
+  centerBodyBias: number;
+  segmentSymmetry: number;
+  renderMode: FidenzaRenderMode;
+  brushDensity: number;
+  brushNoise: number;
+  brushOpacity: number;
+  brushSpanJitter: number;
+  brushBoil: number;
+  marginInset: number;
   angleDivisor: number;
   uniformWidth: boolean;
   uniformWidthValue: number;
-  squareChunks: boolean;
-  collisionMode: string;
   exploreSeed: number | null;
 }
 
@@ -464,6 +464,7 @@ export function createSoftShapeLineSpecs(params: {
   spanJitter: number;
   seed: number;
 }): SoftShapeLineSpec[] {
+  // Source-style Soft Shapes: dense parallel lines with Gaussian cutoffs.
   const {
     halfWidth,
     curveLength,
@@ -488,36 +489,56 @@ export function createSoftShapeLineSpecs(params: {
   return specs;
 }
 
+function normalizeEngineParams(params: Readonly<FidenzaParams>): EngineRuntimeParams {
+  return {
+    seed: params.shape.seed,
+    canvasWidth: params.shape.canvasWidth,
+    canvasHeight: params.shape.canvasHeight,
+    borderWidth: params.shape.borderWidth,
+    fieldLayers: params.shape.fieldLayers,
+    stepLength: params.shape.stepLength,
+    maxSteps: params.shape.maxSteps,
+    minCurveLength: params.shape.minCurveLength,
+    maxSpawnAttempts: params.shape.maxSpawnAttempts,
+    maxGenerationTime: params.shape.maxGenerationTime,
+    minWidth: params.shape.minWidth,
+    maxWidth: params.shape.maxWidth,
+    widthSkew: params.shape.widthSkew,
+    collisionMargin: params.shape.collisionMargin,
+    collisionMode: params.shape.collisionMode,
+    edgeStrokeWeight: params.rendering.edgeStrokeWeight,
+    edgeStrokeOpacity: params.rendering.edgeStrokeOpacity,
+    boilAmount: params.rendering.boilAmount,
+    texture: params.appearance.texture,
+    backgroundOverride: params.appearance.backgroundOverride,
+    paletteKey: params.appearance.paletteKey,
+    sortByWidth: params.segmentation.sortByWidth,
+    segmentMode: params.segmentation.segmentMode,
+    segmentCountPerSide: params.segmentation.segmentCountPerSide,
+    segmentSpan: params.segmentation.segmentSpan,
+    segmentSpanVariance: params.segmentation.segmentSpanVariance,
+    centerBodyBias: params.segmentation.centerBodyBias,
+    segmentSymmetry: params.segmentation.segmentSymmetry,
+    renderMode: params.rendering.renderMode,
+    brushDensity: params.rendering.brushDensity,
+    brushNoise: params.rendering.brushNoise,
+    brushOpacity: params.rendering.brushOpacity,
+    brushSpanJitter: params.rendering.brushSpanJitter,
+    brushBoil: params.rendering.brushBoil,
+    marginInset: params.shape.marginInset,
+    angleDivisor: params.rendering.angleDivisor,
+    uniformWidth: params.shape.uniformWidth,
+    uniformWidthValue: params.shape.uniformWidthValue,
+    exploreSeed: params.exploreSeed,
+  };
+}
+
 export function createSketch(
   container: HTMLElement,
   params: Readonly<FidenzaParams>,
 ): SketchInstance {
-  const nestedParams = params as Partial<FidenzaParams>;
-  const segmentationState = nestedParams.segmentation;
-  const activeRenderMode: FidenzaRenderMode =
-    nestedParams.rendering?.renderMode ??
-    (params.renderMode === 'outline'
-      ? 'outline'
-      : params.renderMode === 'softShapes'
-        ? 'strands'
-        : params.renderMode === 'dots'
-          ? 'dots'
-          : params.renderMode === 'flowField'
-            ? 'flowField'
-            : 'solid');
-  const ps: Readonly<ConcreteParams> =
-    nestedParams.shape && nestedParams.segmentation && nestedParams.rendering && nestedParams.appearance
-      ? {
-          ...projectLegacyFidenzaParams({
-            shape: nestedParams.shape,
-            segmentation: nestedParams.segmentation,
-            rendering: nestedParams.rendering,
-            appearance: nestedParams.appearance,
-            exploreSeed: nestedParams.exploreSeed ?? null,
-          }),
-          exploreSeed: nestedParams.exploreSeed ?? null,
-        }
-      : (params as unknown as Readonly<ConcreteParams>);
+  const ps: Readonly<EngineRuntimeParams> = normalizeEngineParams(params);
+  const activeRenderMode: FidenzaRenderMode = ps.renderMode;
 
   let p5Instance: p5 | null = null;
   let exportSVGRef: (() => void) | null = null;
@@ -757,6 +778,7 @@ export function createSketch(
     }
 
     function resolveBackground(palette: Palette): string {
+      if (ps.backgroundOverride) return ps.backgroundOverride;
       return palette.pickBackgroundFn
         ? palette.pickBackgroundFn(ps.seed)
         : palette.background;
@@ -768,12 +790,12 @@ export function createSketch(
         pointCount: curve.points.length,
         width: curve.width,
         stepLength: ps.stepLength,
-        segmentMode: segmentationState?.segmentMode ?? (ps.squareChunks ? 'superBlocks' : 'standard'),
-        segmentCountPerSide: segmentationState?.segmentCountPerSide ?? 3,
-        segmentSpan: segmentationState?.segmentSpan ?? 0.12,
-        segmentSpanVariance: segmentationState?.segmentSpanVariance ?? 0.04,
-        centerBodyBias: segmentationState?.centerBodyBias ?? 0.7,
-        segmentSymmetry: segmentationState?.segmentSymmetry ?? 0.85,
+        segmentMode: ps.segmentMode,
+        segmentCountPerSide: ps.segmentCountPerSide,
+        segmentSpan: ps.segmentSpan,
+        segmentSpanVariance: ps.segmentSpanVariance,
+        centerBodyBias: ps.centerBodyBias,
+        segmentSymmetry: ps.segmentSymmetry,
         rnd: () => p.random(),
       });
     }
@@ -1955,7 +1977,7 @@ export function createSketch(
         const halfW = this.width / 2;
         const numStrokes = Math.max(
           3,
-          Math.floor(this.width * ps.softStrokeDensity),
+          Math.floor(this.width * ps.brushDensity),
         );
         const renderChunks = buildRenderChunks(this);
 
@@ -1963,7 +1985,7 @@ export function createSketch(
 
         for (const chunk of renderChunks) {
           const col = p.color(chunk.color);
-          col.setAlpha(ps.softStrokeOpacity * 2.55);
+          col.setAlpha(ps.brushOpacity * 2.55);
           p.stroke(col);
           p.strokeWeight(1);
           p.noFill();
@@ -1978,7 +2000,7 @@ export function createSketch(
               const nm = normals[i]!;
               const noiseVal =
                 (p.noise(i * 0.08, s * 0.3, this.id * 5.7) - 0.5) *
-                ps.softStrokeNoise;
+                ps.brushNoise;
               const totalOffset = offset + noiseVal;
               const x = pt.x + nm.x * totalOffset;
               const y = pt.y + nm.y * totalOffset;
@@ -1996,14 +2018,14 @@ export function createSketch(
         if (renderChunks.length === 0) return;
 
         const brushColor = renderChunks[0]?.color ?? '#000000';
-        const lineDensity = nestedParams.rendering?.brushDensity ?? ps.softStrokeDensity;
-        const spanJitter = nestedParams.rendering?.brushSpanJitter ?? 0.04;
-        const boilAmount = nestedParams.rendering?.brushBoil ?? 0.2;
-        const noiseFrequency = Math.max(0.25, (nestedParams.rendering?.brushNoise ?? ps.softStrokeNoise) / 4);
+        const lineDensity = ps.brushDensity;
+        const spanJitter = ps.brushSpanJitter;
+        const boilAmount = ps.brushBoil;
+        const noiseFrequency = Math.max(0.25, ps.brushNoise / 4);
 
         for (const chunk of renderChunks) {
           const col = p.color(brushColor);
-          col.setAlpha(ps.softStrokeOpacity * 2.55);
+          col.setAlpha(ps.brushOpacity * 2.55);
           p.stroke(col);
           p.strokeWeight(1);
           p.noFill();
@@ -2383,7 +2405,7 @@ export function createSketch(
       const renderChunks = buildRenderChunks(curve);
       const numStrokes = Math.max(
         3,
-        Math.floor(curve.width * ps.softStrokeDensity),
+        Math.floor(curve.width * ps.brushDensity),
       );
 
       if (renderChunks.length === 0) return;
@@ -2399,14 +2421,14 @@ export function createSketch(
             const nm = normals[i]!;
             const noiseVal =
               (p.noise(i * 0.08, s * 0.3, curve.id * 5.7) - 0.5) *
-              ps.softStrokeNoise;
+              ps.brushNoise;
             const totalOffset = offset + noiseVal;
             const x = pt.x + nm.x * totalOffset;
             const y = pt.y + nm.y * totalOffset;
             pathPts.push(`${x.toFixed(2)},${y.toFixed(2)}`);
           }
           svgParts.push(
-            `<polyline points="${pathPts.join(' ')}" fill="none" stroke="${col}" stroke-opacity="${(ps.softStrokeOpacity / 100).toFixed(2)}" stroke-width="1"/>`,
+            `<polyline points="${pathPts.join(' ')}" fill="none" stroke="${col}" stroke-opacity="${(ps.brushOpacity / 100).toFixed(2)}" stroke-width="1"/>`,
           );
         }
       }
@@ -2419,10 +2441,10 @@ export function createSketch(
       if (renderChunks.length === 0) return;
 
       const brushColor = renderChunks[0]?.color ?? '#000000';
-      const lineDensity = nestedParams.rendering?.brushDensity ?? ps.softStrokeDensity;
-      const spanJitter = nestedParams.rendering?.brushSpanJitter ?? 0.04;
-      const boilAmount = nestedParams.rendering?.brushBoil ?? 0.2;
-      const noiseFrequency = Math.max(0.25, (nestedParams.rendering?.brushNoise ?? ps.softStrokeNoise) / 4);
+      const lineDensity = ps.brushDensity;
+      const spanJitter = ps.brushSpanJitter;
+      const boilAmount = ps.brushBoil;
+      const noiseFrequency = Math.max(0.25, ps.brushNoise / 4);
 
       for (const chunk of renderChunks) {
         const strokeSeed = ps.seed * 1000 + curve.id * 97 + chunk.startIdx * 17 + chunk.endIdx * 19;
@@ -2453,7 +2475,7 @@ export function createSketch(
           );
           if (pathPts.length < 3) continue;
           svgParts.push(
-            `<polyline points="${pathPts.map((pt) => `${pt.x.toFixed(2)},${pt.y.toFixed(2)}`).join(' ')}" fill="none" stroke="${brushColor}" stroke-opacity="${(ps.softStrokeOpacity / 100).toFixed(2)}" stroke-width="1"/>`,
+            `<polyline points="${pathPts.map((pt) => `${pt.x.toFixed(2)},${pt.y.toFixed(2)}`).join(' ')}" fill="none" stroke="${brushColor}" stroke-opacity="${(ps.brushOpacity / 100).toFixed(2)}" stroke-width="1"/>`,
           );
         }
       }

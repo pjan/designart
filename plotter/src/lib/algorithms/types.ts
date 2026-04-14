@@ -11,7 +11,7 @@ export interface TraitSpec {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export interface ExploreSpec<P extends Record<string, unknown> = any, Traits = any> {
+export interface ExploreSpec<P extends object = any, Traits = any> {
   encodeSeed(traits: Traits, entropy: number): number;
   decodeSeed(seed: number): Traits & { entropy: number; version: number };
   traitsToParams(traits: Traits & { entropy: number }): Partial<P>;
@@ -20,7 +20,7 @@ export interface ExploreSpec<P extends Record<string, unknown> = any, Traits = a
   randomTraits(lockedTraits: Set<string>, currentTraits: Traits): Traits;
 }
 
-export interface Algorithm<P extends Record<string, unknown> = Record<string, unknown>> {
+export interface Algorithm<P extends object = object> {
   readonly id: string;
   readonly name: string;
   readonly icon: Component;

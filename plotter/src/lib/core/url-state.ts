@@ -1,15 +1,15 @@
 import LZString from 'lz-string';
 
 export interface DecodedState {
-  readonly params: Record<string, unknown>;
+  readonly params: object;
 }
 
 interface UrlStatePayload {
   v: 1;
-  params: Record<string, unknown>;
+  params: object;
 }
 
-export function encodeState(params: Record<string, unknown>): string {
+export function encodeState(params: object): string {
   const payload: UrlStatePayload = { v: 1, params };
   const compressed = LZString.compressToEncodedURIComponent(JSON.stringify(payload));
   return `#${compressed}`;

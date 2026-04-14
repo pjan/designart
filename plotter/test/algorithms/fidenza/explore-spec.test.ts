@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { createFidenzaParams } from '../../../src/lib/algorithms/fidenza/params.ts';
+import {
+  createFidenzaParams,
+  serializeFidenzaParams,
+  deserializeFidenzaParams,
+} from '../../../src/lib/algorithms/fidenza/params.ts';
 import {
   encodeSeed,
   decodeSeed,
@@ -135,7 +139,7 @@ describe('decodeSeed edge cases', () => {
 // ─── traitsToParams ──────────────────────────────────────────────────────────
 
 describe('traitsToParams', () => {
-  it('returns nested domain state with synchronized runtime compatibility fields', () => {
+  it('returns nested domain state only', () => {
     const params = traitsToParams({ ...baseTraits, entropy: 0 });
     expect(params.shape?.canvasWidth).toBe(1500);
     expect(params.shape?.canvasHeight).toBe(1800);
@@ -153,9 +157,8 @@ describe('traitsToParams', () => {
     expect(params.segmentation?.segmentCountPerSide).toBe(3);
     expect(params.segmentation?.segmentSpan).toBeCloseTo(0.18);
     expect(params.segmentation?.centerBodyBias).toBeCloseTo(0.72);
-    expect(params.renderMode).toBe('superBlocks');
-    expect(params.paletteKey).toBe('luxe');
-    expect(params.chunkMinLen).toBe(15);
+    expect(params.appearance?.paletteKey).toBe('luxe');
+    expect(params.segmentation?.chunkMinLen).toBe(15);
   });
 
   it('maps scale correctly', () => {
@@ -302,17 +305,46 @@ describe('traitsToParams', () => {
     expect(curved.shape?.fieldLayers).toEqual(sharp.shape?.fieldLayers);
   });
 
-  it('nested explore patches preserve legacy compatibility when assigned to a store', () => {
+  it('returns nested-only explore patches without flat compatibility fields', () => {
+    const params = traitsToParams({ ...baseTraits, rendering: 'softShapes', margin: 'yes', entropy: 0 });
+    expect(params.shape?.borderWidth).toBe(75);
+    expect(params.rendering?.brushNoise).toBe(4);
+    expect(params.rendering?.brushDensity).toBeCloseTo(2.0);
+    expect(params.rendering?.brushOpacity).toBe(90);
+    expect(params.appearance?.paletteKey).toBe('luxe');
+    expect(params).not.toHaveProperty('renderMode');
+    expect(params).not.toHaveProperty('squareChunks');
+    expect(params).not.toHaveProperty('softStrokeNoise');
+    expect(params).not.toHaveProperty('softStrokeDensity');
+    expect(params).not.toHaveProperty('softStrokeOpacity');
+  });
+
+  it('roundtrips explore-derived params through expert serialization', () => {
     const store = createFidenzaParams();
-    const patch = traitsToParams({ ...baseTraits, rendering: 'softShapes', margin: 'yes', entropy: 0 });
+    const patch = traitsToParams({
+      ...baseTraits,
+      scale: 'large',
+      rendering: 'standard',
+      spiral: 'yes',
+      density: 'high',
+      margin: 'yes',
+      palette: 'rad',
+      entropy: 0,
+    });
     Object.assign(store, patch);
-    expect(store.renderMode).toBe('softShapes');
-    expect(store.squareChunks).toBe(false);
-    expect(store.borderWidth).toBe(75);
-    expect(store.softStrokeNoise).toBe(4);
-    expect(store.softStrokeDensity).toBeCloseTo(2.0);
-    expect(store.softStrokeOpacity).toBe(90);
-    expect(store.paletteKey).toBe('luxe');
+    store.exploreSeed = encodeSeed({
+      ...baseTraits,
+      scale: 'large',
+      rendering: 'standard',
+      spiral: 'yes',
+      density: 'high',
+      margin: 'yes',
+      palette: 'rad',
+    }, 0);
+
+    const restored = deserializeFidenzaParams(serializeFidenzaParams(store));
+
+    expect(restored.toJSON()).toEqual(store.toJSON());
   });
 });
 

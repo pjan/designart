@@ -19,6 +19,6 @@
     margin-bottom: 0.3rem;
     font-size: 1.1rem;
     font-weight: 500;
-    color: var(--text);
+    color: var(--text-muted);
   }
 </style>

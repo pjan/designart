@@ -9,15 +9,19 @@ export class AppState {
     this.activeAlgorithmId = id;
   }
 
-  getOrCreateStore<P extends Record<string, unknown>>(algo: Algorithm<P>): P {
+  getOrCreateStore<P extends object>(algo: Algorithm<P>): P {
     return this.#sessions.getOrCreate(algo.id, () => algo.createParamStore());
   }
 
-  isDirty(id: string, currentParams: Record<string, unknown>): boolean {
+  replaceStore<P extends object>(algo: Algorithm<P>, params: P): P {
+    return this.#sessions.replace(algo.id, params);
+  }
+
+  isDirty(id: string, currentParams: object): boolean {
     return this.#sessions.isDirty(id, currentParams);
   }
 
-  commit(id: string, params: Record<string, unknown>): void {
+  commit(id: string, params: object): void {
     this.#sessions.commit(id, params);
   }
 }

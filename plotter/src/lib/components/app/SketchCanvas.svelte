@@ -4,10 +4,10 @@
 
   let {
     algorithm = null as Algorithm | null,
-    params = {} as Record<string, unknown>,
+    params = {} as object,
   }: {
     algorithm?: Algorithm | null;
-    params?: Record<string, unknown>;
+    params?: object;
   } = $props();
 
   let container: HTMLElement | undefined = $state();

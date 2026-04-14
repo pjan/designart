@@ -44,17 +44,43 @@
   };
 
   const valueLabels: Record<string, string> = {
-    small: 'Small', medium: 'Medium', large: 'Large', jumbo: 'Jumbo',
-    jumboXL: 'XL', uniform: 'Uniform', microUniform: 'Micro',
-    low: 'Low', med: 'Med', high: 'High', none: 'None', highAF: 'High AF',
-    curved: 'Curved', sharp: 'Sharp',
-    standard: 'Standard', superBlocks: 'Super Blocks', softShapes: 'Soft', outlined: 'Outlined',
-    no: 'No', yes: 'Yes',
-    noOverlap: 'No Overlap', relaxed: 'Relaxed', anywhereGoes: 'Anything Goes',
-    luxe: 'Luxe', rad: 'Rad', golfSocks: 'Golf Socks', politique: 'Politique',
-    am: 'AM', rose: 'Rose', baked: 'Baked', whiteMono: 'White Mono',
-    black: 'Black', partyTime: 'Party Time', cool: 'Cool',
-    whiteOnCream: 'Cream', darkLifestyle: 'Dark', luxeDerived: 'Luxe-D',
+    small: 'Small',
+    medium: 'Medium',
+    large: 'Large',
+    jumbo: 'Jumbo',
+    jumboXL: 'XL',
+    uniform: 'Uniform',
+    microUniform: 'Micro',
+    low: 'Low',
+    med: 'Med',
+    high: 'High',
+    none: 'None',
+    highAF: 'High AF',
+    curved: 'Curved',
+    sharp: 'Sharp',
+    standard: 'Standard',
+    superBlocks: 'Super Blocks',
+    softShapes: 'Soft',
+    outlined: 'Outlined',
+    no: 'No',
+    yes: 'Yes',
+    noOverlap: 'No Overlap',
+    relaxed: 'Relaxed',
+    anywhereGoes: 'Anything Goes',
+    luxe: 'Luxe',
+    rad: 'Rad',
+    golfSocks: 'Golf Socks',
+    politique: 'Politique',
+    am: 'AM',
+    rose: 'Rose',
+    baked: 'Baked',
+    whiteMono: 'White Mono',
+    black: 'Black',
+    partyTime: 'Party Time',
+    cool: 'Cool',
+    whiteOnCream: 'Cream',
+    darkLifestyle: 'Dark',
+    luxeDerived: 'Luxe-D',
   };
 
   // ── Chip options per trait ────────────────────────────────────────────────
@@ -81,7 +107,7 @@
     density: 4,
     margin: 2,
     collision: 3,
-    palette: 4,
+    palette: 3,
   };
 
   // ── Angles disabled state ─────────────────────────────────────────────────
@@ -124,7 +150,7 @@
         <span class="trait-forced">forced</span>
       {:else}
         <ToggleSwitch
-          size="sm"
+          size="xs"
           checked={!lockedTraits.has(traitKey)}
           onchange={() => onLockToggle(traitKey)}
           labelOn=""
