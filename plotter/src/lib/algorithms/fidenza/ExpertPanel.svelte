@@ -5,6 +5,7 @@
   import ControlGroup from '$lib/components/primitives/ControlGroup.svelte';
   import Slider from '$lib/components/primitives/Slider.svelte';
   import Select from '$lib/components/primitives/Select.svelte';
+  import type { SelectOption } from '$lib/components/primitives/Select.svelte';
   import Button from '$lib/components/primitives/Button.svelte';
   import ButtonGroup from '$lib/components/primitives/ButtonGroup.svelte';
   import NumberInput from '$lib/components/primitives/NumberInput.svelte';
@@ -38,6 +39,38 @@
   } = $props();
 
   const palettes = getAllPalettes();
+
+  function paletteTrailingVisual(background: string, colors: readonly { hex: string }[]): string {
+    const swatches = [background, ...colors.slice(0, 5).map((color) => color.hex)];
+    return `
+      <span style="display:flex;gap:0.2rem;align-items:center;">
+        ${swatches
+          .map(
+            (hex, index) => `
+              <span
+                style="
+                  width:1.4rem;
+                  height:1.4rem;
+                  border-radius:0.2rem;
+                  flex-shrink:0;
+                  background:${hex};
+                  border:${index === 0 ? '1px solid var(--border-control-strong, var(--text))' : '1px solid transparent'};
+                  box-sizing:border-box;
+                "
+              ></span>`,
+          )
+          .join('')}
+      </span>
+    `;
+  }
+
+  const paletteOptions: Array<SelectOption<FidenzaParams['appearance']['paletteKey']>> = palettes.map(
+    (palette) => ({
+      value: palette.key,
+      label: palette.name,
+      trailingVisual: paletteTrailingVisual(palette.background, palette.colors),
+    }),
+  );
 
   const renderModeOptions: Array<{ value: FidenzaRenderMode; label: string }> = [
     { value: 'solid', label: 'Solid' },
@@ -609,24 +642,7 @@
 <CollapsibleSection title="Appearance">
   <SidebarCard>
     <ControlGroup label="Palette">
-      <div class="palette-list">
-        {#each palettes as palette (palette.key)}
-          <button
-            class="palette-row"
-            class:selected={store.appearance.paletteKey === palette.key}
-            onclick={() => {
-              store.appearance.paletteKey = palette.key;
-            }}
-          >
-            <span class="palette-name">{palette.name}</span>
-            <span class="swatches">
-              {#each palette.colors.slice(0, 6) as color (color.hex)}
-                <span class="swatch" style="background: {color.hex}"></span>
-              {/each}
-            </span>
-          </button>
-        {/each}
-      </div>
+      <Select bind:value={store.appearance.paletteKey} options={paletteOptions} />
     </ControlGroup>
     <CardDivider />
     <ControlGroup label="Texture">
@@ -683,59 +699,6 @@
   .add-row,
   .remove-row {
     padding: 0.4rem 0 0;
-  }
-
-  .palette-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-  }
-
-  .palette-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0.5rem 0.8rem;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    cursor: pointer;
-    font-family: var(--font-sans);
-    font-size: 1.1rem;
-    color: var(--text);
-    transition: background 0.1s;
-  }
-
-  .palette-row:hover {
-    background: var(--bg-hover);
-  }
-
-  .palette-row.selected {
-    border-color: var(--accent);
-    background: var(--bg-hover);
-  }
-
-  .palette-name {
-    font-weight: 500;
-    color: var(--text-muted);
-    min-width: 8rem;
-    text-align: left;
-  }
-
-  .palette-row.selected .palette-name {
-    color: var(--text);
-  }
-
-  .swatches {
-    display: flex;
-    gap: 0.2rem;
-  }
-
-  .swatch {
-    width: 1.4rem;
-    height: 1.4rem;
-    border-radius: 0.2rem;
-    flex-shrink: 0;
   }
 
   .actions {
