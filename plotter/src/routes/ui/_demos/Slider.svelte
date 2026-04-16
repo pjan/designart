@@ -1,6 +1,6 @@
 <script lang="ts">
   import Slider from '$lib/components/primitives/Slider.svelte';
-  import ControlGroup from '$lib/components/primitives/ControlGroup.svelte';
+  import Field from '$lib/components/primitives/Field.svelte';
   import DemoSection from '../_DemoSection.svelte';
   import { gradientHueStrip } from '$color/convert.js';
 
@@ -22,9 +22,11 @@
   description="Thin 2px line; accent fills the left side. Drop-in replacement for RangeSlider with the same min/max/step/value/oninput/onchange API."
   usage={'<Slider bind:value={v} min={1} max={100} step={1} />'}
 >
-  <ControlGroup label="Step length — {basic}">
-    <Slider bind:value={basic} min={1} max={100} step={1} />
-  </ControlGroup>
+  <Field label="Step length" description="Current value: {basic}" labelAs="span">
+    {#snippet children(control)}
+      <Slider bind:value={basic} id={control.id} aria-labelledby={control.labelId} aria-describedby={control.describedBy} invalid={control.invalid} min={1} max={100} step={1} />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -32,9 +34,11 @@
   description="A fractional step snaps values to the appropriate decimal precision automatically."
   usage={'<Slider bind:value={v} min={0} max={1} step={0.01} />'}
 >
-  <ControlGroup label="Opacity — {fractional}">
-    <Slider bind:value={fractional} min={0} max={1} step={0.01} />
-  </ControlGroup>
+  <Field label="Opacity" description="Current value: {fractional}" labelAs="span">
+    {#snippet children(control)}
+      <Slider bind:value={fractional} id={control.id} aria-labelledby={control.labelId} aria-describedby={control.describedBy} invalid={control.invalid} min={0} max={1} step={0.01} />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -42,9 +46,11 @@
   description="Large step values snap to round numbers — useful for parameters with wide numeric ranges."
   usage={'<Slider bind:value={v} min={0} max={10000} step={100} />'}
 >
-  <ControlGroup label="Spawn attempts — {coarse}">
-    <Slider bind:value={coarse} min={0} max={10000} step={100} />
-  </ControlGroup>
+  <Field label="Spawn attempts" description="Current value: {coarse}" labelAs="span">
+    {#snippet children(control)}
+      <Slider bind:value={coarse} id={control.id} aria-labelledby={control.labelId} aria-describedby={control.describedBy} invalid={control.invalid} min={0} max={10000} step={100} />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -53,19 +59,27 @@
   usage={`<Slider bind:value={v} variant="track" />
 <Slider bind:value={v} variant="track" gradient={gradientCss} />`}
 >
-  <ControlGroup label="Brightness — {track}">
-    <Slider bind:value={track} min={0} max={100} step={1} variant="track" />
-  </ControlGroup>
-  <ControlGroup label="Hue — {Math.round(track * 3.6)}°">
-    <Slider
-      bind:value={track}
-      min={0}
-      max={100}
-      step={1}
-      variant="track"
-      gradient={gradientHueStrip()}
-    />
-  </ControlGroup>
+  <Field label="Brightness" description="Current value: {track}" labelAs="span">
+    {#snippet children(control)}
+      <Slider bind:value={track} id={control.id} aria-labelledby={control.labelId} aria-describedby={control.describedBy} invalid={control.invalid} min={0} max={100} step={1} variant="track" />
+    {/snippet}
+  </Field>
+  <Field label="Hue" description="Current value: {Math.round(track * 3.6)}°" labelAs="span">
+    {#snippet children(control)}
+      <Slider
+        bind:value={track}
+        id={control.id}
+        aria-labelledby={control.labelId}
+        aria-describedby={control.describedBy}
+        invalid={control.invalid}
+        min={0}
+        max={100}
+        step={1}
+        variant="track"
+        gradient={gradientHueStrip()}
+      />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -78,16 +92,22 @@
   min={0} max={100} step={1}
 />`}
 >
-  <ControlGroup label="Width — {rangeLow} to {rangeHigh}">
-    <Slider
-      range
-      bind:valueLow={rangeLow}
-      bind:valueHigh={rangeHigh}
-      min={0}
-      max={100}
-      step={1}
-    />
-  </ControlGroup>
+  <Field label="Width" description="Current range: {rangeLow} to {rangeHigh}" labelAs="span">
+    {#snippet children(control)}
+      <Slider
+        range
+        bind:valueLow={rangeLow}
+        bind:valueHigh={rangeHigh}
+        id={control.id}
+        aria-labelledby={control.labelId}
+        aria-describedby={control.describedBy}
+        invalid={control.invalid}
+        min={0}
+        max={100}
+        step={1}
+      />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -102,21 +122,27 @@
   ]}
 />`}
 >
-  <ControlGroup label="Quality — {marked}">
-    <Slider
-      bind:value={marked}
-      min={0}
-      max={100}
-      step={1}
-      marks={[
-        { value: 0, label: '0' },
-        { value: 25 },
-        { value: 50, label: '50' },
-        { value: 75 },
-        { value: 100, label: '100' },
-      ]}
-    />
-  </ControlGroup>
+  <Field label="Quality" description="Current value: {marked}" labelAs="span">
+    {#snippet children(control)}
+      <Slider
+        bind:value={marked}
+        id={control.id}
+        aria-labelledby={control.labelId}
+        aria-describedby={control.describedBy}
+        invalid={control.invalid}
+        min={0}
+        max={100}
+        step={1}
+        marks={[
+          { value: 0, label: '0' },
+          { value: 25 },
+          { value: 50, label: '50' },
+          { value: 75 },
+          { value: 100, label: '100' },
+        ]}
+      />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -124,9 +150,11 @@
   description="Fill extends outward from the midpoint (50% of the range). Ideal for offset or deviation values where 0 is the neutral point, such as weight, balance, or pan."
   usage={'<Slider bind:value={v} min={-100} max={100} step={1} origin="center" />'}
 >
-  <ControlGroup label="Weight — {offsetVal}">
-    <Slider bind:value={offsetVal} min={-100} max={100} step={1} origin="center" />
-  </ControlGroup>
+  <Field label="Weight" description="Current value: {offsetVal}" labelAs="span">
+    {#snippet children(control)}
+      <Slider bind:value={offsetVal} id={control.id} aria-labelledby={control.labelId} aria-describedby={control.describedBy} invalid={control.invalid} min={-100} max={100} step={1} origin="center" />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -134,9 +162,11 @@
   description="Fill extends from the thumb toward the end of the track. Useful for representing remaining capacity or an inverse quantity."
   usage={'<Slider bind:value={v} min={0} max={100} step={1} origin="end" />'}
 >
-  <ControlGroup label="Remaining — {remainingVal}%">
-    <Slider bind:value={remainingVal} min={0} max={100} step={1} origin="end" />
-  </ControlGroup>
+  <Field label="Remaining" description="Current value: {remainingVal}%" labelAs="span">
+    {#snippet children(control)}
+      <Slider bind:value={remainingVal} id={control.id} aria-labelledby={control.labelId} aria-describedby={control.describedBy} invalid={control.invalid} min={0} max={100} step={1} origin="end" />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -144,21 +174,25 @@
   description="precision=true enables Shift+drag fine-grain mode — pointer sensitivity drops to 1/10th while Shift is held. Shift+Arrow always steps 10× regardless of this prop."
   usage={'<Slider bind:value={v} min={0} max={1} step={0.001} precision />'}
 >
-  <ControlGroup label="Fine value — {precisionVal.toFixed(3)}">
-    <Slider bind:value={precisionVal} min={0} max={1} step={0.001} precision />
-  </ControlGroup>
+  <Field label="Fine value" description="Current value: {precisionVal.toFixed(3)}" labelAs="span">
+    {#snippet children(control)}
+      <Slider bind:value={precisionVal} id={control.id} aria-labelledby={control.labelId} aria-describedby={control.describedBy} invalid={control.invalid} min={0} max={1} step={0.001} precision />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
   title="Vertical"
-  description={'orientation="vertical" rotates the track (top = max, bottom = min). The parent must provide an explicit height.'}
+  description='orientation="vertical" rotates the track (top = max, bottom = min). The parent must provide an explicit height.'
   usage={'<Slider bind:value={v} orientation="vertical" />'}
 >
-  <ControlGroup label="Volume — {verticalVal}">
-    <div class="vertical-demo">
-      <Slider bind:value={verticalVal} min={0} max={100} step={1} orientation="vertical" />
-    </div>
-  </ControlGroup>
+  <Field label="Volume" description="Current value: {verticalVal}" labelAs="span">
+    {#snippet children(control)}
+      <div class="vertical-demo">
+        <Slider bind:value={verticalVal} id={control.id} aria-labelledby={control.labelId} aria-describedby={control.describedBy} invalid={control.invalid} min={0} max={100} step={1} orientation="vertical" />
+      </div>
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -166,9 +200,11 @@
   description="Prevents all pointer and keyboard interaction."
   usage={'<Slider value={42} disabled />'}
 >
-  <ControlGroup label="Step length">
-    <Slider value={42} min={0} max={100} step={1} disabled />
-  </ControlGroup>
+  <Field label="Step length" labelAs="span">
+    {#snippet children(control)}
+      <Slider value={42} id={control.id} aria-labelledby={control.labelId} aria-describedby={control.describedBy} invalid={control.invalid} min={0} max={100} step={1} disabled />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <style>

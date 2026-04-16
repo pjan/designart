@@ -34,6 +34,7 @@
     orientation = 'horizontal' as 'horizontal' | 'vertical',
     size = 'md' as 'sm' | 'md' | 'lg',
     fullWidth = false,
+    ...rest
   }: {
     value?: string;
     options: SegmentOption[];
@@ -42,6 +43,7 @@
     orientation?: 'horizontal' | 'vertical';
     size?: 'sm' | 'md' | 'lg';
     fullWidth?: boolean;
+    [key: string]: unknown;
   } = $props();
 
   // ── Derived ────────────────────────────────────────────────────────────────
@@ -103,7 +105,12 @@
   function handleKeyDown(e: KeyboardEvent, currentIdx: number) {
     if (disabled) return;
 
-    const enabledIdxs = options.map((_, i) => i).filter((i) => !options[i]!.disabled);
+    const enabledIdxs = options
+      .map((_, i) => i)
+      .filter((i) => {
+        const opt = options[i];
+        return !opt?.disabled;
+      });
     if (enabledIdxs.length === 0) return;
 
     const posInEnabled = enabledIdxs.indexOf(currentIdx);
@@ -132,7 +139,8 @@
     (buttons?.[nextIdx] as HTMLElement | undefined)?.focus();
 
     // Select it.
-    const nextOpt = options[nextIdx]!;
+    const nextOpt = options[nextIdx];
+    if (!nextOpt) return;
     value = nextOpt.value;
     onchange?.(value);
   }
@@ -148,6 +156,7 @@
   class:size-lg={size === 'lg'}
   bind:this={containerEl}
   role="radiogroup"
+  {...rest}
 >
   <!-- Sliding indicator — purely decorative, positioned via JS offset reads -->
   <div

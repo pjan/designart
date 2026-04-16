@@ -4,7 +4,7 @@ import ColorInput from '../../src/lib/components/primitives/ColorInput.svelte';
 
 describe('ColorInput', () => {
   it('does not render the popover by default (closed state)', () => {
-    const { container } = render(ColorInput, { props: { hex: '#3b82f6' } });
+    render(ColorInput, { props: { hex: '#3b82f6' } });
     // Portal moves elements to document.body, but since isOpen=false nothing is rendered
     expect(document.body.querySelector('.color-picker')).toBeFalsy();
     expect(document.body.querySelector('.picker-backdrop')).toBeFalsy();

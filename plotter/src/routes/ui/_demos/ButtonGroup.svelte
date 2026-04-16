@@ -48,7 +48,6 @@
     { value: 'webp', label: 'WebP' },
   ];
 
-  const CARET = `<svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor"><path d="M1.2 3.3a1 1 0 011.4-.1L6 6.3l3.3-3.1a1 1 0 111.3 1.5L6.7 8.4a1 1 0 01-1.3 0L1.3 4.8a1 1 0 01-.1-1.4z"/></svg>`;
 </script>
 
 <DemoSection
@@ -132,12 +131,15 @@
     <span bind:this={groupWrapperEl} style="display: inline-flex;">
       <ButtonGroup>
         <Button onclick={() => { splitMenuOpen = false; }}>Export {splitChoice}</Button>
-        <!-- eslint-disable-next-line svelte/no-at-html-tags -->
         <Button
           onclick={toggleSplitMenu}
           aria-label="More export options"
           aria-expanded={splitMenuOpen}
-        >{@html CARET}</Button>
+        >
+          <svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+            <path d="M1.2 3.3a1 1 0 011.4-.1L6 6.3l3.3-3.1a1 1 0 111.3 1.5L6.7 8.4a1 1 0 01-1.3 0L1.3 4.8a1 1 0 01-.1-1.4z"/>
+          </svg>
+        </Button>
       </ButtonGroup>
     </span>
 

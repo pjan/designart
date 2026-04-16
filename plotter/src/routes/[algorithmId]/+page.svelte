@@ -1,6 +1,7 @@
 <script lang="ts">
   import { page } from '$app/state';
   import { onMount, tick } from 'svelte';
+  import { SvelteSet } from 'svelte/reactivity';
   import { getAlgorithm } from '$lib/algorithms/index.ts';
   import { appState } from '$lib/app-state.svelte.ts';
   import type { ExploreTraitsState } from '$lib/algorithms/types.ts';
@@ -38,7 +39,7 @@
   let currentMode: 'explore' | 'expert' = $state('explore');
   let currentExploreSeed: number = $state(0);
   let currentTraits: ExploreTraitsState = $state({ entropy: 0, version: 0 } as ExploreTraitsState);
-  let exploreLockedTraits: Set<string> = $state(new Set());
+  let exploreLockedTraits = new SvelteSet<string>();
 
   const modeToggleValue = $derived(currentMode);
   const modeOptions = [
@@ -66,7 +67,11 @@
 
     if (hasExplore && isExploreHash(hash)) {
       // Explore mode from URL
-      const seed = decodeExploreHash(hash)!;
+      const seed = decodeExploreHash(hash);
+      if (seed == null) {
+        initialized = true;
+        return;
+      }
       startInExploreMode(seed);
     } else if (hash && hash !== '#') {
       // Expert mode from URL
@@ -91,7 +96,7 @@
   // ── URL hash sync (expert mode only) ──────────────────────────────────────
 
   $effect(() => {
-    currentStoreSnapshot;
+    void currentStoreSnapshot;
     if (!initialized || !algo || Object.keys(store).length === 0) return;
     if (currentMode !== 'expert') return;
     window.location.hash = algo.serializeParams(store);
@@ -191,13 +196,11 @@
   }
 
   function handleLockToggle(key: string): void {
-    const next = new Set(exploreLockedTraits);
-    if (next.has(key)) {
-      next.delete(key);
+    if (exploreLockedTraits.has(key)) {
+      exploreLockedTraits.delete(key);
     } else {
-      next.add(key);
+      exploreLockedTraits.add(key);
     }
-    exploreLockedTraits = next;
   }
 
   function handleSeedChange(seed: number): void {
@@ -313,15 +316,22 @@
 <style>
   .algorithm-page {
     display: flex;
+    flex: 1;
     height: 100%;
     width: 100%;
     overflow: hidden;
+    min-height: 0;
+    min-width: 0;
   }
 
   .canvas-area {
     flex: 1;
     overflow: hidden;
     display: flex;
+    background: var(--bg-neutral);
+    box-sizing: border-box;
+    min-height: 0;
+    min-width: 0;
   }
 
   .not-found {

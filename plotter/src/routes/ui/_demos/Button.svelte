@@ -16,7 +16,7 @@
 
 <DemoSection
   title="Full width"
-  description={'variant="full" stretches the button to fill its container. Use for primary actions in a sidebar panel.'}
+  description='variant="full" stretches the button to fill its container. Use for primary actions in a sidebar panel.'
   usage={'<Button variant="full" onclick={handler}>Label</Button>'}
 >
   <ControlGroup label="Generate">
@@ -27,7 +27,7 @@
 <DemoSection
   title="Disabled"
   description="The disabled prop prevents interaction and reduces opacity."
-  usage={'<Button disabled>Label</Button>'}
+  usage="<Button disabled>Label</Button>"
 >
   <ControlGroup label="Primary action">
     <Button disabled>Disabled</Button>

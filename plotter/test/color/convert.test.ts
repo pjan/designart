@@ -261,7 +261,7 @@ describe('hsbToHex', () => {
     expect(hex).toMatch(/^#[0-9a-f]{6}$/);
     // Should be a dark blue — verify components are in right ballpark
     const r = parseInt(hex.slice(1, 3), 16);
-    const g = parseInt(hex.slice(3, 5), 16);
+    const _g = parseInt(hex.slice(3, 5), 16);
     const b = parseInt(hex.slice(5, 7), 16);
     expect(r).toBeLessThan(80);
     expect(b).toBeGreaterThan(100);

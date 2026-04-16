@@ -36,9 +36,8 @@ export interface ExplorePanelProps<Traits extends object = Record<string, string
   onExportSvg?(): void;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export interface ExploreSpec<
-  P extends object = any,
+  P extends object = Record<string, unknown>,
   Traits extends object = Record<string, string>,
 > {
   encodeSeed(traits: Traits, entropy: number): number;

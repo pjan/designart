@@ -3,6 +3,7 @@ import LZString from 'lz-string';
 import {
   createFidenzaParams,
   createDefaultLayer,
+  createDefaultFidenzaLayer,
   serializeFidenzaParams,
   deserializeFidenzaParams,
   setAllFidenzaSeeds,
@@ -72,6 +73,12 @@ function getSchemaValue(p: ReturnType<typeof createFidenzaParams>, key: keyof ty
       return p.segmentation.centerBodyBias;
     case 'segmentSymmetry':
       return p.segmentation.segmentSymmetry;
+    case 'chunkMinScale':
+      return p.segmentation.chunkMinScale;
+    case 'chunkMaxScale':
+      return p.segmentation.chunkMaxScale;
+    case 'chunkSkew':
+      return p.segmentation.chunkSkew;
     case 'brushSpanJitter':
       return p.rendering.brushSpanJitter;
     case 'brushBoil':
@@ -119,9 +126,25 @@ describe('createFidenzaParams', () => {
     expect(p.shape.canvasHeight).toBeGreaterThan(0);
   });
 
+  it('matches the original Fidenza canvas aspect and baseline appearance defaults', () => {
+    const p = createFidenzaParams();
+    expect(p.shape.canvasWidth).toBe(1500);
+    expect(p.shape.canvasHeight).toBe(1800);
+    expect(p.appearance.texture).toBe('none');
+  });
+
   it('default minWidth < maxWidth', () => {
     const p = createFidenzaParams();
     expect(p.shape.minWidth).toBeLessThan(p.shape.maxWidth);
+  });
+
+  it('uses the medium scale baseline widths from the original mapping', () => {
+    const p = createFidenzaParams();
+    expect(p.shape.scalePreset).toBe('medium');
+    expect(p.shape.minWidth).toBe(5);
+    expect(p.shape.maxWidth).toBe(55);
+    expect(p.shape.widthSkew).toBe(-0.2);
+    expect(p.shape.widthBucketValue).toBe(30);
   });
 
   it('has new explore-mode fields with correct defaults', () => {
@@ -129,6 +152,9 @@ describe('createFidenzaParams', () => {
     expect(p.shape.uniformWidth).toBe(false);
     expect(p.shape.uniformWidthValue).toBe(30);
     expect(p.segmentation.segmentMode).toBe('standard');
+    expect(p.segmentation.chunkMinScale).toBe(1);
+    expect(p.segmentation.chunkMaxScale).toBe(5);
+    expect(p.segmentation.chunkSkew).toBe(0);
     expect(p.shape.collisionMode).toBe('noOverlap');
     expect(p.exploreSeed).toBeNull();
   });
@@ -202,6 +228,12 @@ describe('FIDENZA_PARAM_SCHEMA', () => {
   it('has uniformWidthValue schema entry', () => {
     expect(FIDENZA_PARAM_SCHEMA).toHaveProperty('uniformWidthValue');
     expect(FIDENZA_PARAM_SCHEMA.uniformWidthValue.min).toBeLessThan(FIDENZA_PARAM_SCHEMA.uniformWidthValue.max);
+  });
+
+  it('has chunked block schema entries', () => {
+    expect(FIDENZA_PARAM_SCHEMA).toHaveProperty('chunkMinScale');
+    expect(FIDENZA_PARAM_SCHEMA).toHaveProperty('chunkMaxScale');
+    expect(FIDENZA_PARAM_SCHEMA).toHaveProperty('chunkSkew');
   });
 
   it('maxGenerationTime is not in schema (safety valve, not user-facing)', () => {
@@ -321,6 +353,13 @@ describe('createDefaultLayer', () => {
       expect(layer.phaseOffset).toBeGreaterThanOrEqual(schema.phaseOffset.min);
       expect(layer.phaseOffset).toBeLessThanOrEqual(schema.phaseOffset.max);
     }
+  });
+
+  it('creates Fidenza-specific perlin defaults matching the original medium turbulence baseline', () => {
+    const layer = createDefaultFidenzaLayer('perlin');
+    expect(layer.type).toBe('perlin');
+    expect(layer.noiseScale).toBe(0.0006);
+    expect(layer.angleMultiplier).toBe(2);
   });
 });
 

@@ -114,6 +114,9 @@ interface EngineRuntimeParams {
   segmentSpanVariance: number;
   centerBodyBias: number;
   segmentSymmetry: number;
+  chunkMinScale: number;
+  chunkMaxScale: number;
+  chunkSkew: number;
   renderMode: FidenzaRenderMode;
   brushDensity: number;
   brushNoise: number;
@@ -137,12 +140,15 @@ export function createSegmentRanges(params: {
   pointCount: number;
   width: number;
   stepLength: number;
-  segmentMode: 'standard' | 'superBlocks' | 'square' | 'singleBody';
+  segmentMode: 'standard' | 'superBlocks' | 'chunkedBlocks' | 'square' | 'singleBody';
   segmentCountPerSide: number;
   segmentSpan: number;
   segmentSpanVariance: number;
   centerBodyBias: number;
   segmentSymmetry: number;
+  chunkMinScale: number;
+  chunkMaxScale: number;
+  chunkSkew: number;
   rnd: () => number;
 }): SegmentRange[] {
   const {
@@ -156,10 +162,24 @@ export function createSegmentRanges(params: {
     segmentSpanVariance,
     centerBodyBias,
     segmentSymmetry,
+    chunkMinScale,
+    chunkMaxScale,
+    chunkSkew,
     rnd,
   } = params;
   if (segmentMode === 'singleBody') {
     return createSingleBodySegmentRanges(pointCount);
+  }
+  if (segmentMode === 'chunkedBlocks') {
+    return createChunkedBlockRanges({
+      pointCount,
+      width,
+      stepLength,
+      chunkMinScale,
+      chunkMaxScale,
+      chunkSkew,
+      rnd,
+    });
   }
   if (segmentMode === 'square') {
     return createSquareSegmentRanges({ points, width });
@@ -177,6 +197,47 @@ export function createSegmentRanges(params: {
     segmentSymmetry,
     rnd,
   });
+}
+
+export function createChunkedBlockRanges(params: {
+  pointCount: number;
+  width: number;
+  stepLength: number;
+  chunkMinScale: number;
+  chunkMaxScale: number;
+  chunkSkew: number;
+  rnd: () => number;
+}): SegmentRange[] {
+  const { pointCount, width, stepLength, chunkMinScale, chunkMaxScale, chunkSkew, rnd } = params;
+  const lastIdx = pointCount - 1;
+
+  if (lastIdx <= 0) {
+    return [{ startIdx: 0, endIdx: Math.max(0, lastIdx), role: 'overlay' }];
+  }
+
+  const widthUnit = Math.max(width / Math.max(stepLength, 1), 1);
+  const minScale = Math.max(0.1, Math.min(chunkMinScale, chunkMaxScale));
+  const maxScale = Math.max(minScale, chunkMaxScale);
+  const minChunkPoints = Math.max(1, Math.round(minScale * widthUnit));
+  const maxChunkPoints = Math.max(minChunkPoints, Math.round(maxScale * widthUnit));
+
+  const segments: SegmentRange[] = [];
+  let startIdx = 0;
+
+  while (startIdx < lastIdx) {
+    const t = skewedRandomWith(rnd, chunkSkew);
+    const chunkLen = Math.max(
+      1,
+      Math.floor(minChunkPoints + t * (maxChunkPoints - minChunkPoints)),
+    );
+    const endIdx = Math.min(startIdx + chunkLen, lastIdx);
+    segments.push({ startIdx, endIdx, role: 'overlay' });
+    startIdx = endIdx;
+  }
+
+  return segments.length > 0
+    ? segments
+    : [{ startIdx: 0, endIdx: lastIdx, role: 'overlay' }];
 }
 
 export function createSingleBodySegmentRanges(pointCount: number): SegmentRange[] {
@@ -517,6 +578,9 @@ function normalizeEngineParams(params: Readonly<FidenzaParams>): EngineRuntimePa
     segmentSpanVariance: params.segmentation.segmentSpanVariance,
     centerBodyBias: params.segmentation.centerBodyBias,
     segmentSymmetry: params.segmentation.segmentSymmetry,
+    chunkMinScale: params.segmentation.chunkMinScale,
+    chunkMaxScale: params.segmentation.chunkMaxScale,
+    chunkSkew: params.segmentation.chunkSkew,
     renderMode: params.rendering.renderMode,
     brushDensity: params.rendering.brushDensity,
     brushNoise: params.rendering.brushNoise,
@@ -793,6 +857,9 @@ export function createSketch(
         segmentSpanVariance: ps.segmentSpanVariance,
         centerBodyBias: ps.centerBodyBias,
         segmentSymmetry: ps.segmentSymmetry,
+        chunkMinScale: ps.chunkMinScale,
+        chunkMaxScale: ps.chunkMaxScale,
+        chunkSkew: ps.chunkSkew,
         rnd: () => p.random(),
       });
     }

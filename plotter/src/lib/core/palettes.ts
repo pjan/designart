@@ -129,7 +129,7 @@ const PALETTES: Record<string, Palette> = {
         pick -= entry.w;
         if (pick < 0) return entry.hex;
       }
-      return pool[0]!.hex;
+      return pool[0]?.hex ?? '#DB4F54';
     },
   },
 

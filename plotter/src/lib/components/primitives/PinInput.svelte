@@ -36,6 +36,7 @@
     onchange = null as ((v: string) => void) | null,
     onComplete = null as ((v: string) => void) | null,
     oninvalid = null as ((char: string, idx: number) => void) | null,
+    ...rest
   }: {
     value?: string;
     length?: number;
@@ -53,6 +54,7 @@
     onchange?: ((v: string) => void) | null;
     onComplete?: ((v: string) => void) | null;
     oninvalid?: ((char: string, idx: number) => void) | null;
+    [key: string]: unknown;
   } = $props();
 
   // ── Per-slot state ─────────────────────────────────────────────────────────
@@ -75,17 +77,19 @@
 
   const items = $derived(
     (() => {
+      const resolvedGroups = groups ?? [];
       const groupsValid =
-        groups && groups.length > 0 && groups.reduce((a, b) => a + b, 0) === length;
+        resolvedGroups.length > 0 && resolvedGroups.reduce((a, b) => a + b, 0) === length;
       if (!groupsValid) {
         return Array.from({ length }, (_, i): PinItem => ({ kind: 'slot', idx: i }));
       }
       const result: PinItem[] = [];
       let slotIdx = 0;
       let sepId = 0;
-      for (let g = 0; g < groups!.length; g++) {
+      for (let g = 0; g < resolvedGroups.length; g++) {
+        const groupSize = resolvedGroups[g] ?? 0;
         if (g > 0) result.push({ kind: 'sep', id: sepId++ });
-        for (let j = 0; j < groups![g]!; j++) {
+        for (let j = 0; j < groupSize; j++) {
           result.push({ kind: 'slot', idx: slotIdx++ });
         }
       }
@@ -216,6 +220,7 @@
   class:is-readonly={readonly}
   role="group"
   aria-label={otp ? 'One-time code' : 'PIN'}
+  {...rest}
 >
   {#each items as item, i (i)}
     {#if item.kind === 'sep'}

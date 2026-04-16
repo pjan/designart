@@ -36,9 +36,11 @@
 <style>
   .ui-shell {
     display: flex;
-    height: 100vh;
+    position: fixed;
+    inset: 0;
     overflow: hidden;
     background: var(--bg-neutral);
+    width: 100%;
   }
 
   .sidebar {
@@ -115,5 +117,11 @@
   .content {
     flex: 1;
     overflow-y: auto;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .content > :global(*) {
+    min-width: 0;
   }
 </style>

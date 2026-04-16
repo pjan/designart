@@ -1,6 +1,6 @@
 <script lang="ts">
   import ChipGroup from '$lib/components/primitives/ChipGroup.svelte';
-  import ControlGroup from '$lib/components/primitives/ControlGroup.svelte';
+  import Field from '$lib/components/primitives/Field.svelte';
   import DemoSection from '../_DemoSection.svelte';
 
   let textVal = $state('perlin');
@@ -73,6 +73,14 @@
     { value: 'e', label: 'Beltrami', badge: '★' },
     { value: 'f', label: 'Ridged', badge: '★' },
   ];
+
+  function labelFor(
+    options: Array<{ value: string; label?: string }>,
+    value: string,
+    fallback = 'None',
+  ) {
+    return options.find((option) => option.value === value)?.label ?? fallback;
+  }
 </script>
 
 <DemoSection
@@ -80,9 +88,11 @@
   description="Text-only options rendered as compact chips in a wrapping grid. Chip width is content-driven; columns auto-fill based on chipSize."
   usage={`<ChipGroup bind:value={v} {options} />`}
 >
-  <ControlGroup label="Field type — {textVal}">
-    <ChipGroup bind:value={textVal} options={fieldTypes} chipSize={80} />
-  </ControlGroup>
+  <Field label="Field type" description="Selected: {labelFor(fieldTypes, textVal)}" labelAs="legend">
+    {#snippet children(control)}
+      <ChipGroup bind:value={textVal} aria-labelledby={control.labelId} aria-describedby={control.describedBy} options={fieldTypes} chipSize={80} />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -98,9 +108,11 @@
   chipSize={64}
 />`}
 >
-  <ControlGroup label="Direction — {iconVal}">
-    <ChipGroup bind:value={iconVal} options={directionOptions} columns={4} chipSize={64} />
-  </ControlGroup>
+  <Field label="Direction" description="Selected: {iconVal}" labelAs="legend">
+    {#snippet children(control)}
+      <ChipGroup bind:value={iconVal} aria-labelledby={control.labelId} aria-describedby={control.describedBy} options={directionOptions} columns={4} chipSize={64} />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -112,9 +124,11 @@
   chipSize={64}
 />`}
 >
-  <ControlGroup label="Direction — {iconVal}">
-    <ChipGroup bind:value={iconVal} options={directionOptions} chipSize={64} />
-  </ControlGroup>
+  <Field label="Direction" description="Selected: {iconVal}" labelAs="legend">
+    {#snippet children(control)}
+      <ChipGroup bind:value={iconVal} aria-labelledby={control.labelId} aria-describedby={control.describedBy} options={directionOptions} chipSize={64} />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -126,9 +140,11 @@
   columns={4}
 />`}
 >
-  <ControlGroup label="Direction — {mixedVal}">
-    <ChipGroup bind:value={mixedVal} options={mixedOptions} columns={4} />
-  </ControlGroup>
+  <Field label="Direction" description="Selected: {labelFor(mixedOptions, mixedVal)}" labelAs="legend">
+    {#snippet children(control)}
+      <ChipGroup bind:value={mixedVal} aria-labelledby={control.labelId} aria-describedby={control.describedBy} options={mixedOptions} columns={4} />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -142,9 +158,11 @@
   ]}
 />`}
 >
-  <ControlGroup label="Turbulence — {badgeVal}">
-    <ChipGroup bind:value={badgeVal} options={badgeOptions} chipSize={80} />
-  </ControlGroup>
+  <Field label="Turbulence" description="Selected: {labelFor(badgeOptions, badgeVal)}" labelAs="legend">
+    {#snippet children(control)}
+      <ChipGroup bind:value={badgeVal} aria-labelledby={control.labelId} aria-describedby={control.describedBy} options={badgeOptions} chipSize={80} />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -152,9 +170,11 @@
   description="readonly=true shows the selection but prevents changes."
   usage={'<ChipGroup value="b" {options} readonly />'}
 >
-  <ControlGroup label="Direction (managed externally)">
-    <ChipGroup bind:value={roVal} options={directionOptions} columns={4} chipSize={64} readonly />
-  </ControlGroup>
+  <Field label="Direction" description="Managed externally." labelAs="legend">
+    {#snippet children(control)}
+      <ChipGroup bind:value={roVal} aria-labelledby={control.labelId} aria-describedby={control.describedBy} options={directionOptions} columns={4} chipSize={64} readonly />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -162,7 +182,9 @@
   description="disabled=true prevents interaction on the entire group."
   usage={'<ChipGroup value="a" {options} disabled />'}
 >
-  <ControlGroup label="Field type">
-    <ChipGroup value="perlin" options={fieldTypes} chipSize={80} disabled />
-  </ControlGroup>
+  <Field label="Field type" labelAs="legend">
+    {#snippet children(control)}
+      <ChipGroup value="perlin" aria-labelledby={control.labelId} aria-describedby={control.describedBy} options={fieldTypes} chipSize={80} disabled />
+    {/snippet}
+  </Field>
 </DemoSection>

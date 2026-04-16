@@ -5,6 +5,10 @@
   // Demo components — one import per primitive
   import ButtonGroupDemo from '../_demos/ButtonGroup.svelte';
   import ButtonDemo from '../_demos/Button.svelte';
+  import FieldDemo from '../_demos/Field.svelte';
+  import FieldGroupDemo from '../_demos/FieldGroup.svelte';
+  import ShuffleFieldDemo from '../_demos/ShuffleField.svelte';
+  import InputDemo from '../_demos/Input.svelte';
   import SliderDemo from '../_demos/Slider.svelte';
   import SelectDemo from '../_demos/Select.svelte';
   import ToggleSwitchDemo from '../_demos/ToggleSwitch.svelte';
@@ -22,6 +26,10 @@
   const demoMap: Record<string, any> = {
     'button-group': ButtonGroupDemo,
     button: ButtonDemo,
+    field: FieldDemo,
+    'field-group': FieldGroupDemo,
+    'shuffle-field': ShuffleFieldDemo,
+    input: InputDemo,
     slider: SliderDemo,
     select: SelectDemo,
     'toggle-switch': ToggleSwitchDemo,

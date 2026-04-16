@@ -56,7 +56,9 @@
     <p class="empty">No algorithm selected.</p>
   {/if}
 
-  <div bind:this={container} class="canvas-container"></div>
+  <div class="canvas-stage">
+    <div bind:this={container} class="canvas-container"></div>
+  </div>
 </div>
 
 <style>
@@ -68,6 +70,19 @@
     align-items: center;
     justify-content: center;
     overflow: hidden;
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 0;
+  }
+
+  .canvas-stage {
+    position: absolute;
+    inset-inline: 0;
+    inset-block: 4.8rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
   }
 
   .canvas-container {

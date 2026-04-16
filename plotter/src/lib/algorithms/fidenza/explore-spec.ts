@@ -161,19 +161,37 @@ export function encodeSeed(traits: FidenzaTraits, entropy: number): number {
 export function decodeSeed(seed: number): ExploreTraitsState<FidenzaTraits> {
   seed = seed >>> 0;
   const version = (seed >>> 30) & 0x3;
+  const scale = SCALE_NAMES[(seed >>> 0) & 0x7] ?? SCALE_NAMES[0] ?? 'medium';
+  const turbulence = TURBULENCE_NAMES[(seed >>> 3) & 0x3] ?? TURBULENCE_NAMES[0] ?? 'med';
+  const angles = ANGLES_NAMES[(seed >>> 5) & 0x1] ?? ANGLES_NAMES[0] ?? 'sharp';
+  const rendering = RENDERING_NAMES[(seed >>> 6) & 0x3] ?? RENDERING_NAMES[0] ?? 'standard';
+  const spiral = SPIRAL_NAMES[(seed >>> 8) & 0x1] ?? SPIRAL_NAMES[0] ?? 'spiralOut';
+  const density = DENSITY_NAMES[(seed >>> 9) & 0x3] ?? DENSITY_NAMES[0] ?? 'medium';
+  const margin = MARGIN_NAMES[(seed >>> 11) & 0x1] ?? MARGIN_NAMES[0] ?? 'framed';
+  const collision = COLLISION_NAMES[(seed >>> 12) & 0x3] ?? COLLISION_NAMES[0] ?? 'soft';
+  const palette = PALETTE_BY_SLOT[(seed >>> 14) & 0x1f] ?? PALETTE_BY_SLOT[0] ?? 'luxe';
   return {
-    scale: SCALE_NAMES[(seed >>> 0) & 0x7]!,
-    turbulence: TURBULENCE_NAMES[(seed >>> 3) & 0x3]!,
-    angles: ANGLES_NAMES[(seed >>> 5) & 0x1]!,
-    rendering: RENDERING_NAMES[(seed >>> 6) & 0x3]!,
-    spiral: SPIRAL_NAMES[(seed >>> 8) & 0x1]!,
-    density: DENSITY_NAMES[(seed >>> 9) & 0x3]!,
-    margin: MARGIN_NAMES[(seed >>> 11) & 0x1]!,
-    collision: COLLISION_NAMES[(seed >>> 12) & 0x3]!,
-    palette: PALETTE_BY_SLOT[(seed >>> 14) & 0x1f]!,
+    scale,
+    turbulence,
+    angles,
+    rendering,
+    spiral,
+    density,
+    margin,
+    collision,
+    palette,
     entropy: (seed >>> 19) & 0x7ff,
     version,
   };
+}
+
+export function extractEntropy(seed: number): number {
+  return (seed >>> 19) & 0x7ff;
+}
+
+export function replaceEntropy(seed: number, entropy: number): number {
+  const cleared = seed & ~(0x7ff << 19);
+  return (cleared | ((entropy & 0x7ff) << 19)) >>> 0;
 }
 
 export function normalizeTraits(
@@ -254,7 +272,7 @@ export function traitsToParams(
       {
         ...defaultLayer,
         type: 'constant',
-        angle: DIRECTION_ANGLES[dirIdx]!,
+        angle: DIRECTION_ANGLES[dirIdx] ?? DIRECTION_ANGLES[0] ?? 0,
       },
     ];
   } else {
@@ -392,9 +410,28 @@ export function traitsToParams(
     highAF: { maxSpawnAttempts: 20000, maxGenerationTime: 180000 },
   };
 
-  const scale = scaleMap[traits.scale] ?? scaleMap.medium!;
-  const density = densityMap[traits.density] ?? densityMap.medium!;
-  const rendering = renderingTraitMap[traits.rendering] ?? renderingTraitMap.standard!;
+  const defaultScale = {
+    uniformWidth: false,
+    minWidth: 5,
+    maxWidth: 55,
+    widthSkew: -0.2,
+    uniformWidthValue: 30,
+  };
+  const defaultDensity = { maxSpawnAttempts: 4000, maxGenerationTime: 60000 };
+  const defaultRendering = {
+    renderMode: 'solid' as FidenzaRenderMode,
+    segmentMode: 'standard' as const,
+    segmentCountPerSide: 3,
+    segmentSpan: 0.18,
+    segmentSpanVariance: 0.05,
+    centerBodyBias: 0.72,
+    segmentSymmetry: 0.55,
+  };
+
+  const scale = scaleMap[traits.scale] ?? scaleMap.medium ?? defaultScale;
+  const density = densityMap[traits.density] ?? densityMap.medium ?? defaultDensity;
+  const rendering =
+    renderingTraitMap[traits.rendering] ?? renderingTraitMap.standard ?? defaultRendering;
   const forcedSharp = traits.rendering === 'superBlocks';
   const shapeAngles = forcedSharp || traits.angles === 'sharp' ? 'sharp' : 'curved';
 
@@ -555,7 +592,10 @@ export function randomTraits(
       for (let i = 0; i < weight; i++) pool.push(value);
     }
     if (pool.length === 0) continue;
-    (result as Record<string, string>)[traitKey] = pool[Math.floor(Math.random() * pool.length)]!;
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    if (picked !== undefined) {
+      (result as Record<string, string>)[traitKey] = picked;
+    }
   }
   return result;
 }

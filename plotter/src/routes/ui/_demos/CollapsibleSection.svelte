@@ -7,7 +7,9 @@
 <DemoSection
   title="Open by default"
   description="Sections start expanded. The collapsed prop controls initial state — it is not reactive after mount."
-  usage={'<CollapsibleSection title="Parameters">\n  <!-- controls -->\n</CollapsibleSection>'}
+  usage={`<CollapsibleSection title="Parameters">
+  <!-- controls -->
+</CollapsibleSection>`}
 >
   <CollapsibleSection title="Parameters">
     <SidebarCard>
@@ -21,7 +23,7 @@
   description="Pass collapsed={true} to start the section closed. Users can expand it by clicking the header."
   usage={'<CollapsibleSection title="Advanced" collapsed={true}>\n  <!-- controls -->\n</CollapsibleSection>'}
 >
-  <CollapsibleSection title="Advanced" collapsed={true}>
+  <CollapsibleSection title="Advanced" collapsed>
     <SidebarCard>
       <p class="note">Content hidden until expanded.</p>
     </SidebarCard>

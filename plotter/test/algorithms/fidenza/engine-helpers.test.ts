@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getPalette } from '../../../src/lib/core/palettes.ts';
 import {
   captureColorSamples,
+  createChunkedBlockRanges,
   createSingleBodySegmentRanges,
   createSoftShapeLineSpecs,
   createSquareSegmentRanges,
@@ -28,6 +29,9 @@ describe('engine helpers', () => {
       segmentSpanVariance: 0,
       centerBodyBias: 0.7,
       segmentSymmetry: 1,
+      chunkMinScale: 1,
+      chunkMaxScale: 5,
+      chunkSkew: 0,
       rnd: () => 0.5,
     });
 
@@ -52,6 +56,9 @@ describe('engine helpers', () => {
       segmentSpanVariance: 0,
       centerBodyBias: 0.7,
       segmentSymmetry: 1,
+      chunkMinScale: 1,
+      chunkMaxScale: 5,
+      chunkSkew: 0,
       rnd: () => 0.5,
     });
 
@@ -70,6 +77,9 @@ describe('engine helpers', () => {
       segmentSpanVariance: 0,
       centerBodyBias: 0.1,
       segmentSymmetry: 1,
+      chunkMinScale: 1,
+      chunkMaxScale: 5,
+      chunkSkew: 0,
       rnd: () => 0.5,
     });
     const highBias = createSegmentRanges({
@@ -83,6 +93,9 @@ describe('engine helpers', () => {
       segmentSpanVariance: 0,
       centerBodyBias: 1,
       segmentSymmetry: 1,
+      chunkMinScale: 1,
+      chunkMaxScale: 5,
+      chunkSkew: 0,
       rnd: () => 0.5,
     });
     const deepestLeft = (ranges: SegmentRange[]) =>
@@ -103,6 +116,9 @@ describe('engine helpers', () => {
       segmentSpanVariance: 0,
       centerBodyBias: 0.2,
       segmentSymmetry: 1,
+      chunkMinScale: 1,
+      chunkMaxScale: 5,
+      chunkSkew: 0,
       rnd: () => 0.5,
     });
     const many = createSegmentRanges({
@@ -116,6 +132,9 @@ describe('engine helpers', () => {
       segmentSpanVariance: 0,
       centerBodyBias: 0.2,
       segmentSymmetry: 1,
+      chunkMinScale: 1,
+      chunkMaxScale: 5,
+      chunkSkew: 0,
       rnd: () => 0.5,
     });
 
@@ -134,6 +153,9 @@ describe('engine helpers', () => {
       segmentSpanVariance: 0.05,
       centerBodyBias: 0.6,
       segmentSymmetry: 0.7,
+      chunkMinScale: 1,
+      chunkMaxScale: 5,
+      chunkSkew: 0,
       rnd: () => 0.5,
     });
     const left = ranges.filter((range) => range.side === 'left').reverse();
@@ -159,6 +181,9 @@ describe('engine helpers', () => {
       segmentSpanVariance: 0.2,
       centerBodyBias: 0.2,
       segmentSymmetry: 1,
+      chunkMinScale: 1,
+      chunkMaxScale: 5,
+      chunkSkew: 0,
       rnd: () => 0.5,
     });
 
@@ -177,6 +202,9 @@ describe('engine helpers', () => {
       segmentSpanVariance: 0.08,
       centerBodyBias: 0.7,
       segmentSymmetry: 0.1,
+      chunkMinScale: 1,
+      chunkMaxScale: 5,
+      chunkSkew: 0,
       rnd: () => 0.5,
     });
     const superBlocks = createSegmentRanges({
@@ -190,6 +218,9 @@ describe('engine helpers', () => {
       segmentSpanVariance: 0.08,
       centerBodyBias: 0.7,
       segmentSymmetry: 0.1,
+      chunkMinScale: 1,
+      chunkMaxScale: 5,
+      chunkSkew: 0,
       rnd: () => 0.5,
     });
 
@@ -337,6 +368,9 @@ describe('engine helpers', () => {
       segmentSpanVariance: 0.05,
       centerBodyBias: 0.7,
       segmentSymmetry: 0.8,
+      chunkMinScale: 1,
+      chunkMaxScale: 5,
+      chunkSkew: 0,
       rnd: () => 0.5,
     });
 
@@ -358,5 +392,68 @@ describe('engine helpers', () => {
       { startIdx: 0, endIdx: 4, role: 'overlay' },
       { startIdx: 4, endIdx: 9, role: 'overlay' },
     ]);
+  });
+
+  it('chunkedBlocks partitions the full curve into contiguous full-width chunks', () => {
+    const ranges = createSegmentRanges({
+      points: linePoints(40),
+      pointCount: 40,
+      width: 20,
+      stepLength: 5,
+      segmentMode: 'chunkedBlocks',
+      segmentCountPerSide: 3,
+      segmentSpan: 0.18,
+      segmentSpanVariance: 0.05,
+      centerBodyBias: 0.72,
+      segmentSymmetry: 0.55,
+      chunkMinScale: 1,
+      chunkMaxScale: 2,
+      chunkSkew: 0,
+      rnd: () => 0.5,
+    });
+
+    expect(ranges.every((range) => range.role === 'overlay')).toBe(true);
+    expect(ranges[0]?.startIdx).toBe(0);
+    expect(ranges.at(-1)?.endIdx).toBe(39);
+    for (let i = 1; i < ranges.length; i++) {
+      expect(ranges[i]!.startIdx).toBe(ranges[i - 1]!.endIdx);
+    }
+  });
+
+  it('chunkedBlocks length scale maps from curve width and step length', () => {
+    const ranges = createChunkedBlockRanges({
+      pointCount: 30,
+      width: 20,
+      stepLength: 5,
+      chunkMinScale: 1,
+      chunkMaxScale: 1,
+      chunkSkew: 0,
+      rnd: () => 0.5,
+    });
+
+    expect(ranges[0]).toEqual({ startIdx: 0, endIdx: 4, role: 'overlay' });
+  });
+
+  it('chunkedBlocks skew biases toward shorter chunks when negative', () => {
+    const shortBiased = createChunkedBlockRanges({
+      pointCount: 50,
+      width: 20,
+      stepLength: 5,
+      chunkMinScale: 1,
+      chunkMaxScale: 5,
+      chunkSkew: -1,
+      rnd: () => 0.5,
+    });
+    const longBiased = createChunkedBlockRanges({
+      pointCount: 50,
+      width: 20,
+      stepLength: 5,
+      chunkMinScale: 1,
+      chunkMaxScale: 5,
+      chunkSkew: 1,
+      rnd: () => 0.5,
+    });
+
+    expect(shortBiased[0]!.endIdx).toBeLessThan(longBiased[0]!.endIdx);
   });
 });

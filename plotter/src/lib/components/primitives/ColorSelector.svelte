@@ -51,6 +51,7 @@
     coordinator = undefined as PickerCoordinator | undefined,
     leading = null as Snippet | null,
     trailing = null as Snippet | null,
+    ...rest
   }: {
     hex: string | null;
     parse?: ((s: string) => string | null) | null;
@@ -65,6 +66,7 @@
     coordinator?: PickerCoordinator;
     leading?: Snippet | null;
     trailing?: Snippet | null;
+    [key: string]: unknown;
   } = $props();
 
   // ── Text / validation state ──────────────────────────────────────────────
@@ -122,7 +124,8 @@
 
   function openPicker() {
     pickerHandle?.open();
-    colorInputEl?.open(pickerBtnEl!);
+    if (!pickerBtnEl) return;
+    colorInputEl?.open(pickerBtnEl);
   }
 
   // ── Eyedropper ───────────────────────────────────────────────────────────
@@ -160,6 +163,8 @@
   class="color-selector"
   class:is-invalid={invalidProp || localInvalid}
   class:is-inline={inline}
+  role="group"
+  {...rest}
 >
   {#if leading}
     {@render leading()}

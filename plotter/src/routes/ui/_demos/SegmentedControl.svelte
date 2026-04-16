@@ -1,6 +1,6 @@
 <script lang="ts">
+  import Field from '$lib/components/primitives/Field.svelte';
   import SegmentedControl from '$lib/components/primitives/SegmentedControl.svelte';
-  import ControlGroup from '$lib/components/primitives/ControlGroup.svelte';
   import DemoSection from '../_DemoSection.svelte';
 
   let renderMode = $state('blocks');
@@ -62,6 +62,14 @@
     { value: 'b', label: 'Mid' },
     { value: 'c', label: 'Bot' },
   ];
+
+  function labelFor(
+    options: Array<{ value: string; label?: string }>,
+    value: string,
+    fallback = 'None',
+  ) {
+    return options.find((option) => option.value === value)?.label ?? fallback;
+  }
 </script>
 
 <DemoSection
@@ -76,9 +84,15 @@
   ]}
 />`}
 >
-  <ControlGroup label="Render mode — {renderMode}">
-    <SegmentedControl bind:value={renderMode} options={renderModes} />
-  </ControlGroup>
+  <Field
+    label="Render mode"
+    description="Selected: {labelFor(renderModes, renderMode)}"
+    labelAs="legend"
+  >
+    {#snippet children(control)}
+      <SegmentedControl bind:value={renderMode} aria-labelledby={control.labelId} aria-describedby={control.describedBy} options={renderModes} />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -92,9 +106,11 @@
   ]}
 />`}
 >
-  <ControlGroup label="View — {iconMode}">
-    <SegmentedControl bind:value={iconMode} options={iconOptions} />
-  </ControlGroup>
+  <Field label="View" description="Selected: {labelFor(iconOptions, iconMode)}" labelAs="legend">
+    {#snippet children(control)}
+      <SegmentedControl bind:value={iconMode} aria-labelledby={control.labelId} aria-describedby={control.describedBy} options={iconOptions} />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -104,15 +120,21 @@
 <SegmentedControl bind:value={v} {options} size="md" />
 <SegmentedControl bind:value={v} {options} size="lg" />`}
 >
-  <ControlGroup label="Small">
-    <SegmentedControl bind:value={size} options={sizeOptions} size="sm" />
-  </ControlGroup>
-  <ControlGroup label="Medium (default)">
-    <SegmentedControl bind:value={size} options={sizeOptions} size="md" />
-  </ControlGroup>
-  <ControlGroup label="Large">
-    <SegmentedControl bind:value={size} options={sizeOptions} size="lg" />
-  </ControlGroup>
+  <Field label="Small" labelAs="legend">
+    {#snippet children(control)}
+      <SegmentedControl bind:value={size} aria-labelledby={control.labelId} aria-describedby={control.describedBy} options={sizeOptions} size="sm" />
+    {/snippet}
+  </Field>
+  <Field label="Medium" description="Default size." labelAs="legend">
+    {#snippet children(control)}
+      <SegmentedControl bind:value={size} aria-labelledby={control.labelId} aria-describedby={control.describedBy} options={sizeOptions} size="md" />
+    {/snippet}
+  </Field>
+  <Field label="Large" labelAs="legend">
+    {#snippet children(control)}
+      <SegmentedControl bind:value={size} aria-labelledby={control.labelId} aria-describedby={control.describedBy} options={sizeOptions} size="lg" />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -120,9 +142,11 @@
   description="fullWidth=true makes each segment take equal width, filling the container. Useful for layout-sensitive sidebars."
   usage={'<SegmentedControl bind:value={v} {options} fullWidth />'}
 >
-  <ControlGroup label="Field type — {fieldType}">
-    <SegmentedControl bind:value={fieldType} options={fieldTypes} fullWidth />
-  </ControlGroup>
+  <Field label="Field type" description="Selected: {labelFor(fieldTypes, fieldType)}" labelAs="legend">
+    {#snippet children(control)}
+      <SegmentedControl bind:value={fieldType} aria-labelledby={control.labelId} aria-describedby={control.describedBy} options={fieldTypes} fullWidth />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -136,9 +160,11 @@
   ]}
 />`}
 >
-  <ControlGroup label="Working day — {full}">
-    <SegmentedControl bind:value={full} options={weekOptions} />
-  </ControlGroup>
+  <Field label="Working day" description="Selected: {labelFor(weekOptions, full)}" labelAs="legend">
+    {#snippet children(control)}
+      <SegmentedControl bind:value={full} aria-labelledby={control.labelId} aria-describedby={control.describedBy} options={weekOptions} />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -146,9 +172,11 @@
   description='orientation="vertical" stacks the segments and slides the indicator vertically.'
   usage={'<SegmentedControl bind:value={v} {options} orientation="vertical" />'}
 >
-  <ControlGroup label="Position — {vert}">
-    <SegmentedControl bind:value={vert} options={vertOpts} orientation="vertical" />
-  </ControlGroup>
+  <Field label="Position" description="Selected: {labelFor(vertOpts, vert)}" labelAs="legend">
+    {#snippet children(control)}
+      <SegmentedControl bind:value={vert} aria-labelledby={control.labelId} aria-describedby={control.describedBy} options={vertOpts} orientation="vertical" />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -156,7 +184,9 @@
   description="disabled=true prevents all interaction on the entire control."
   usage={'<SegmentedControl bind:value={v} {options} disabled />'}
 >
-  <ControlGroup label="Render mode">
-    <SegmentedControl value="outline" options={renderModes} disabled />
-  </ControlGroup>
+  <Field label="Render mode" labelAs="legend">
+    {#snippet children(control)}
+      <SegmentedControl value="outline" aria-labelledby={control.labelId} aria-describedby={control.describedBy} options={renderModes} disabled />
+    {/snippet}
+  </Field>
 </DemoSection>

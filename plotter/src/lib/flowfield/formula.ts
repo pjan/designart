@@ -192,7 +192,6 @@ const formulaCache = new Map<string, CompiledFn | null>();
 export function compileFormula(formula: string): CompiledFn | null {
   if (formulaCache.has(formula)) return formulaCache.get(formula) ?? null;
   try {
-    // eslint-disable-next-line no-new-func
     const fn = new Function(
       'x', 'y',
       'sin', 'cos', 'tan', 'atan2', 'sqrt', 'abs',

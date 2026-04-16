@@ -53,6 +53,7 @@
     searchable = false,
     variant = 'default' as 'default' | 'compact',
     menuWidth = undefined as number | string | undefined,
+    ...rest
   }: {
     value?: T;
     options: SelectItem<T>[];
@@ -65,6 +66,7 @@
     searchable?: boolean;
     variant?: 'default' | 'compact';
     menuWidth?: number | string;
+    [key: string]: unknown;
   } = $props();
 
   // ── State ─────────────────────────────────────────────────────────────────
@@ -287,12 +289,12 @@
         break;
       case 'Home':
         e.preventDefault();
-        if (flatFiltered.length > 0) highlightedValue = flatFiltered[0]!.value;
+        if (flatFiltered.length > 0) highlightedValue = flatFiltered[0]?.value ?? null;
         break;
       case 'End':
         e.preventDefault();
         if (flatFiltered.length > 0)
-          highlightedValue = flatFiltered[flatFiltered.length - 1]!.value;
+          highlightedValue = flatFiltered[flatFiltered.length - 1]?.value ?? null;
         break;
       case 'Enter':
         e.preventDefault();
@@ -337,6 +339,7 @@
   aria-expanded={isOpen}
   onclick={() => { if (isOpen) { close(); } else { open(); } }}
   onkeydown={handleKeyDown}
+  {...rest}
 >
   {#if selectedOption?.leadingVisual}
     <!-- eslint-disable-next-line svelte/no-at-html-tags -->
@@ -559,7 +562,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    line-height: 1;
+    line-height: 1.3;
   }
 
   .select-value.is-placeholder {

@@ -152,7 +152,7 @@ export function hsvToSrgb({ h, s, v }: HsvObj): [number, number, number] {
       break;
   }
 
-  return [r!, g!, b!];
+  return [r, g, b];
 }
 
 /**
@@ -287,7 +287,9 @@ function getParseCtx(): CanvasRenderingContext2D {
     const canvas = document.createElement('canvas');
     canvas.width = 1;
     canvas.height = 1;
-    _parseCtx = canvas.getContext('2d', { willReadFrequently: true })!;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) throw new Error('2D canvas context unavailable');
+    _parseCtx = context;
   }
   return _parseCtx;
 }
@@ -347,9 +349,7 @@ export function parseColorToHex(input: string): string | null {
   ctx.fillStyle = str;
   ctx.fillRect(0, 0, 1, 1);
   const { data } = ctx.getImageData(0, 0, 1, 1);
-  const r = data[0]!,
-    g = data[1]!,
-    b = data[2]!;
+  const [r = 0, g = 0, b = 0] = data;
 
   return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
 }

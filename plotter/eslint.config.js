@@ -48,6 +48,12 @@ export default ts.config(
     },
   },
   {
+    files: ['test/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-non-null-assertion': 'off',
+    },
+  },
+  {
     ignores: ['dist/**', 'build/**', 'node_modules/**', '.svelte-kit/**', 'coverage/**'],
   },
 );

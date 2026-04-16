@@ -39,14 +39,24 @@
 <style>
   .app {
     display: flex;
-    height: 100vh;
+    position: fixed;
+    inset: 0;
     overflow: hidden;
+    width: 100%;
   }
 
   .content {
     flex: 1;
     overflow: hidden;
     display: flex;
+    min-height: 0;
+  }
+
+  .content > :global(*) {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
   }
 
   .error-boundary {

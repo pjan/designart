@@ -22,6 +22,7 @@
     disabled = false,
     oninput = null as ((v: number) => void) | null,
     onchange = null as ((v: number) => void) | null,
+    ...rest
   }: {
     value?: number;
     min?: number;
@@ -31,6 +32,7 @@
     disabled?: boolean;
     oninput?: ((v: number) => void) | null;
     onchange?: ((v: number) => void) | null;
+    [key: string]: unknown;
   } = $props();
 
   const resolvedDecimals = $derived(decimals ?? autoDecimals(step));
@@ -142,6 +144,7 @@
     onwheel={handleWheel}
     onfocus={() => (isFocused = true)}
     onblur={() => (isFocused = false)}
+    {...rest}
   />
 
   <button

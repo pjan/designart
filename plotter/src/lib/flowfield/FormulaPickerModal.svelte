@@ -22,10 +22,16 @@
 </script>
 
 {#if open}
-  <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
   <div
     class="overlay"
     onclick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    onkeydown={(e) => {
+      if (e.target !== e.currentTarget) return;
+      if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        onClose();
+      }
+    }}
     role="dialog"
     aria-modal="true"
     aria-label="Formula presets"

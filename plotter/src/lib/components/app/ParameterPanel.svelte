@@ -21,6 +21,7 @@
     width: 300px;
     flex-shrink: 0;
     height: 100%;
+    min-height: 0;
     background: var(--bg);
     border-right: 1px solid var(--border-light);
     display: flex;

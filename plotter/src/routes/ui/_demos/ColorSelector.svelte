@@ -1,6 +1,6 @@
 <script lang="ts">
   import ColorSelector from '$lib/components/primitives/ColorSelector.svelte';
-  import ControlGroup from '$lib/components/primitives/ControlGroup.svelte';
+  import Field from '$lib/components/primitives/Field.svelte';
   import DemoSection from '../_DemoSection.svelte';
   import { parseColorToHex } from '$color/convert.js';
 
@@ -15,9 +15,11 @@
   description="Displays the hex value as text. Clicking the swatch or text copies it to the clipboard."
   usage={'<ColorSelector hex={color} readonly />'}
 >
-  <ControlGroup label="Background">
-    <ColorSelector hex="#e94560" readonly />
-  </ControlGroup>
+  <Field label="Background" labelAs="span">
+    {#snippet children(control)}
+      <ColorSelector hex="#e94560" id={control.id} aria-labelledby={control.labelId} aria-describedby={control.describedBy} readonly />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -29,13 +31,18 @@
   onchange={(h) => (color = h)}
 />`}
 >
-  <ControlGroup label="Background — {editableHex}">
-    <ColorSelector
-      hex={editableHex}
-      parse={parseColorToHex}
-      onchange={(h) => (editableHex = h)}
-    />
-  </ControlGroup>
+  <Field label="Background" description="Current color: {editableHex}" labelAs="span">
+    {#snippet children(control)}
+      <ColorSelector
+        hex={editableHex}
+        id={control.id}
+        aria-labelledby={control.labelId}
+        aria-describedby={control.describedBy}
+        parse={parseColorToHex}
+        onchange={(h) => (editableHex = h)}
+      />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -49,15 +56,20 @@
   format="oklch"
 />`}
 >
-  <ControlGroup label="Stroke — {pickerHex}">
-    <ColorSelector
-      hex={pickerHex}
-      parse={parseColorToHex}
-      onchange={(h) => (pickerHex = h)}
-      picker
-      format="oklch"
-    />
-  </ControlGroup>
+  <Field label="Stroke" description="Current color: {pickerHex}" labelAs="span">
+    {#snippet children(control)}
+      <ColorSelector
+        hex={pickerHex}
+        id={control.id}
+        aria-labelledby={control.labelId}
+        aria-describedby={control.describedBy}
+        parse={parseColorToHex}
+        onchange={(h) => (pickerHex = h)}
+        picker
+        format="oklch"
+      />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -70,14 +82,19 @@
   eyedropper
 />`}
 >
-  <ControlGroup label="Stroke — {eyeHex}">
-    <ColorSelector
-      hex={eyeHex}
-      parse={parseColorToHex}
-      onchange={(h) => (eyeHex = h)}
-      eyedropper
-    />
-  </ControlGroup>
+  <Field label="Stroke" description="Current color: {eyeHex}" labelAs="span">
+    {#snippet children(control)}
+      <ColorSelector
+        hex={eyeHex}
+        id={control.id}
+        aria-labelledby={control.labelId}
+        aria-describedby={control.describedBy}
+        parse={parseColorToHex}
+        onchange={(h) => (eyeHex = h)}
+        eyedropper
+      />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -92,14 +109,19 @@
   format="oklch"
 />`}
 >
-  <ControlGroup label="Stroke — {bothHex}">
-    <ColorSelector
-      hex={bothHex}
-      parse={parseColorToHex}
-      onchange={(h) => (bothHex = h)}
-      picker
-      eyedropper
-      format="oklch"
-    />
-  </ControlGroup>
+  <Field label="Stroke" description="Current color: {bothHex}" labelAs="span">
+    {#snippet children(control)}
+      <ColorSelector
+        hex={bothHex}
+        id={control.id}
+        aria-labelledby={control.labelId}
+        aria-describedby={control.describedBy}
+        parse={parseColorToHex}
+        onchange={(h) => (bothHex = h)}
+        picker
+        eyedropper
+        format="oklch"
+      />
+    {/snippet}
+  </Field>
 </DemoSection>

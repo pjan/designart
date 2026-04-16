@@ -26,6 +26,11 @@
     { minLength: 12, label: 'Good', color: 'var(--green-300)' },
     { minLength: 16, label: 'Strong', color: 'var(--green-500)' },
   ];
+  const FALLBACK_LEVEL: StrengthLevel = DEFAULT_LEVELS[0] ?? {
+    minLength: 0,
+    label: 'Weak',
+    color: 'var(--red-500)',
+  };
 
   // Unique ID per instance for aria-describedby wiring.
   const meterId = `pw-strength-${Math.random().toString(36).slice(2, 8)}`;
@@ -43,6 +48,8 @@
     autocomplete = 'current-password' as 'current-password' | 'new-password' | 'off',
     oninput = null as ((v: string) => void) | null,
     onchange = null as ((v: string) => void) | null,
+    'aria-describedby': describedBy = undefined as string | undefined,
+    ...rest
   }: {
     value?: string;
     placeholder?: string;
@@ -56,6 +63,8 @@
     autocomplete?: 'current-password' | 'new-password' | 'off';
     oninput?: ((v: string) => void) | null;
     onchange?: ((v: string) => void) | null;
+    'aria-describedby'?: string;
+    [key: string]: unknown;
   } = $props();
 
   // ── State ─────────────────────────────────────────────────────────────────
@@ -74,13 +83,19 @@
     (() => {
       let idx = 0;
       for (let i = 0; i < resolvedLevels.length; i++) {
-        if (value.length >= resolvedLevels[i]!.minLength) idx = i;
+        const level = resolvedLevels[i];
+        if (level && value.length >= level.minLength) idx = i;
       }
       return idx;
     })(),
   );
 
-  const currentLevel = $derived(resolvedLevels[currentStrengthIdx]!);
+  const currentLevel = $derived(resolvedLevels[currentStrengthIdx] ?? resolvedLevels[0] ?? FALLBACK_LEVEL);
+  const mergedDescribedBy = $derived(
+    [describedBy, strength ? meterId : undefined]
+      .filter((value): value is string => Boolean(value))
+      .join(' ') || undefined,
+  );
 
   // ── Handlers ──────────────────────────────────────────────────────────────
 
@@ -130,8 +145,9 @@
       {autocomplete}
       aria-invalid={invalid || undefined}
       aria-required={required || undefined}
-      aria-describedby={strength ? meterId : undefined}
+      aria-describedby={mergedDescribedBy}
       {...pmAttrs}
+      {...rest}
       oninput={handleInput}
       onchange={handleChange}
       onfocus={() => (isFocused = true)}

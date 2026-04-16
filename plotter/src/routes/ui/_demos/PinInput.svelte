@@ -1,6 +1,6 @@
 <script lang="ts">
+  import Field from '$lib/components/primitives/Field.svelte';
   import PinInput from '$lib/components/primitives/PinInput.svelte';
-  import ControlGroup from '$lib/components/primitives/ControlGroup.svelte';
   import DemoSection from '../_DemoSection.svelte';
 
   let basic = $state('');
@@ -9,7 +9,6 @@
   let grouped = $state('');
   let alpha = $state('');
   let partial = $state('123');
-  let completed = $state('');
   let completedMsg = $state('');
 
   function handleComplete(v: string) {
@@ -23,9 +22,11 @@
   description="Auto-advance on each digit, Backspace moves to the previous slot and clears it, arrow keys navigate, paste distributes digits across slots."
   usage={'<PinInput bind:value={code} />'}
 >
-  <ControlGroup label="Code — {basic || 'empty'}">
-    <PinInput bind:value={basic} />
-  </ControlGroup>
+  <Field label="Code" description="Current value: {basic || 'empty'}" labelAs="span">
+    {#snippet children(control)}
+      <PinInput bind:value={basic} id={control.id} aria-labelledby={control.labelId} aria-describedby={control.describedBy} />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -33,9 +34,11 @@
   description="length={4} reduces the slot count. mask=true renders each entered character as a dot, preventing shoulder-surfing."
   usage={'<PinInput bind:value={pin} length={4} mask />'}
 >
-  <ControlGroup label="PIN">
-    <PinInput bind:value={pin} length={4} mask />
-  </ControlGroup>
+  <Field label="PIN" labelAs="span">
+    {#snippet children(control)}
+      <PinInput bind:value={pin} id={control.id} aria-labelledby={control.labelId} aria-describedby={control.describedBy} length={4} mask />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -47,13 +50,22 @@
   onComplete={(v) => verify(v)}
 />`}
 >
-  <ControlGroup label="Verification code — {completedMsg || otp || 'empty'}">
-    <PinInput
-      bind:value={otp}
-      otp
-      onComplete={handleComplete}
-    />
-  </ControlGroup>
+  <Field
+    label="Verification code"
+    description={completedMsg || `Current value: ${otp || 'empty'}`}
+    labelAs="span"
+  >
+    {#snippet children(control)}
+      <PinInput
+        bind:value={otp}
+        id={control.id}
+        aria-labelledby={control.labelId}
+        aria-describedby={control.describedBy}
+        otp
+        onComplete={handleComplete}
+      />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -66,9 +78,11 @@
   separator="—"
 />`}
 >
-  <ControlGroup label="Code — {grouped || 'empty'}">
-    <PinInput bind:value={grouped} length={6} groups={[3, 3]} separator="—" />
-  </ControlGroup>
+  <Field label="Code" description="Current value: {grouped || 'empty'}" labelAs="span">
+    {#snippet children(control)}
+      <PinInput bind:value={grouped} id={control.id} aria-labelledby={control.labelId} aria-describedby={control.describedBy} length={6} groups={[3, 3]} separator="—" />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -76,9 +90,11 @@
   description="type=alphanumeric accepts letters and digits. Numeric keys and letter keys both fill slots. Use a pattern prop for finer-grained control."
   usage={'<PinInput bind:value={code} type="alphanumeric" length={8} />'}
 >
-  <ControlGroup label="Code — {alpha || 'empty'}">
-    <PinInput bind:value={alpha} type="alphanumeric" length={8} />
-  </ControlGroup>
+  <Field label="Code" description="Current value: {alpha || 'empty'}" labelAs="span">
+    {#snippet children(control)}
+      <PinInput bind:value={alpha} id={control.id} aria-labelledby={control.labelId} aria-describedby={control.describedBy} type="alphanumeric" length={8} />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -86,9 +102,11 @@
   description="Pass an initial value to pre-fill slots. The component distributes characters left-to-right."
   usage={'<PinInput bind:value={code} />'}
 >
-  <ControlGroup label="Partial — {partial}">
-    <PinInput bind:value={partial} />
-  </ControlGroup>
+  <Field label="Code" description="Pre-filled value: {partial}" labelAs="span">
+    {#snippet children(control)}
+      <PinInput bind:value={partial} id={control.id} aria-labelledby={control.labelId} aria-describedby={control.describedBy} />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -96,17 +114,21 @@
   description="invalid=true shows a red border on all slots and sets aria-invalid. Use alongside an error message above or below the component."
   usage={'<PinInput bind:value={code} invalid />'}
 >
-  <ControlGroup label="Incorrect code">
-    <PinInput value="999999" invalid />
-  </ControlGroup>
+  <Field label="Incorrect code" labelAs="span" invalid>
+    {#snippet children(control)}
+      <PinInput value="999999" id={control.id} aria-labelledby={control.labelId} aria-describedby={control.describedBy} invalid={control.invalid} />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
   title="Disabled"
   description="disabled=true prevents all interaction on every slot."
-  usage={'<PinInput value="123456" disabled />'}
+  usage='<PinInput value="123456" disabled />'
 >
-  <ControlGroup label="Locked">
-    <PinInput value="123456" disabled />
-  </ControlGroup>
+  <Field label="Locked" labelAs="span">
+    {#snippet children(control)}
+      <PinInput value="123456" id={control.id} aria-labelledby={control.labelId} aria-describedby={control.describedBy} disabled />
+    {/snippet}
+  </Field>
 </DemoSection>

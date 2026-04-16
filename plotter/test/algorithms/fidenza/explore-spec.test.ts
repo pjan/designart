@@ -7,7 +7,9 @@ import {
 import {
   encodeSeed,
   decodeSeed,
+  extractEntropy,
   normalizeTraits,
+  replaceEntropy,
   traitsToParams,
   randomTraits,
   EXPLORE_WEIGHTS,
@@ -118,6 +120,33 @@ describe('encodeSeed / decodeSeed', () => {
     const seed = encodeSeed(baseTraits, 2047);
     expect(seed).toBeGreaterThanOrEqual(0);
     expect(seed).toBeLessThanOrEqual(0xffffffff);
+  });
+});
+
+describe('entropy helpers', () => {
+  it('extractEntropy reads bits 19-29 from the explore seed', () => {
+    const seed = encodeSeed(baseTraits, 1365);
+    expect(extractEntropy(seed)).toBe(1365);
+  });
+
+  it('replaceEntropy preserves trait bits and version bits', () => {
+    const original = encodeSeed(baseTraits, 123);
+    const replaced = replaceEntropy(original, 2047);
+
+    expect(decodeSeed(replaced)).toMatchObject({
+      ...decodeSeed(original),
+      entropy: 2047,
+    });
+    expect((replaced >>> 30) & 0x3).toBe((original >>> 30) & 0x3);
+  });
+
+  it('replaceEntropy changes only entropy bits', () => {
+    const original = encodeSeed(baseTraits, 0);
+    const replaced = replaceEntropy(original, 1);
+    const traitMask = ((1 << 19) - 1) | (0x3 << 30);
+
+    expect(replaced & traitMask).toBe(original & traitMask);
+    expect(extractEntropy(replaced)).toBe(1);
   });
 });
 

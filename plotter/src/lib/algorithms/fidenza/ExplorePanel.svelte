@@ -1,19 +1,20 @@
 <script lang="ts">
   import type { ExplorePanelProps } from '$algorithms/types.ts';
-  import ChipGroup from '$lib/components/primitives/ChipGroup.svelte';
   import type { ChipOption } from '$lib/components/primitives/ChipGroup.svelte';
-  import ToggleSwitch from '$lib/components/primitives/ToggleSwitch.svelte';
-  import NumberInput from '$lib/components/primitives/NumberInput.svelte';
+  import ChipGroup from '$lib/components/primitives/ChipGroup.svelte';
+  import FieldGroup from '$lib/components/primitives/FieldGroup.svelte';
+  import ShuffleField from '$lib/components/primitives/ShuffleField.svelte';
+  import Select from '$lib/components/primitives/Select.svelte';
   import Button from '$lib/components/primitives/Button.svelte';
+  import ButtonGroup from '$lib/components/primitives/ButtonGroup.svelte';
   import { EXPLORE_TRAIT_META, type FidenzaTraits } from './explore-spec.ts';
+  import { getAllPalettes } from '$lib/core/palettes.ts';
 
   let {
     currentTraits,
     lockedTraits,
     onTraitChange,
     onLockToggle,
-    currentExploreSeed,
-    onSeedChange,
     onNewSeed,
     onExportPng = undefined,
     onExportSvg = undefined,
@@ -56,7 +57,7 @@
     yes: 'Yes',
     noOverlap: 'No Overlap',
     relaxed: 'Relaxed',
-    anywhereGoes: 'Anything Goes',
+    anywhereGoes: 'Wild',
     luxe: 'Luxe',
     rad: 'Rad',
     golfSocks: 'Golf Socks',
@@ -100,131 +101,277 @@
     palette: 3,
   };
 
+  const traitOrder: (keyof FidenzaTraits)[] = [
+    'palette',
+    'rendering',
+    'scale',
+    'density',
+    'collision',
+    'spiral',
+    'turbulence',
+    'angles',
+    'margin',
+  ];
+  const groupedTopTraits: (keyof FidenzaTraits)[] = ['palette', 'rendering'];
+  const groupedMiddleTraits: (keyof FidenzaTraits)[] = ['scale', 'density', 'collision'];
+  const groupedFlowTraits: (keyof FidenzaTraits)[] = ['spiral', 'turbulence', 'angles'];
+  const groupedBottomTraits = traitOrder.filter(
+    (traitKey) =>
+      !groupedTopTraits.includes(traitKey) &&
+      !groupedMiddleTraits.includes(traitKey) &&
+      !groupedFlowTraits.includes(traitKey),
+  );
+
   // ── Angles disabled state ─────────────────────────────────────────────────
 
   const anglesDisabled = $derived(currentTraits.rendering === 'superBlocks');
   const traitValues = $derived(currentTraits as unknown as Record<string, string>);
+  const palettes = getAllPalettes();
+
+  function paletteTrailingVisual(background: string, colors: readonly { hex: string }[]): string {
+    const swatches = [background, ...colors.slice(0, 5).map((color) => color.hex)];
+    return `
+      <span style="display:flex;gap:0.2rem;align-items:center;">
+        ${swatches
+          .map(
+            (hex, index) => `
+              <span
+                style="
+                  width:1.4rem;
+                  height:1.4rem;
+                  border-radius:0.2rem;
+                  flex-shrink:0;
+                  background:${hex};
+                  border:${index === 0 ? '1px solid var(--border-control-strong, var(--text))' : '1px solid transparent'};
+                  box-sizing:border-box;
+                "
+              ></span>`,
+          )
+          .join('')}
+      </span>
+    `;
+  }
+
+  const paletteOptions = $derived(
+    palettes
+      .filter((palette) => EXPLORE_TRAIT_META.palette.values.includes(palette.key))
+      .map((palette) => ({
+        value: palette.key,
+        label: palette.name,
+        trailingVisual: paletteTrailingVisual(palette.background, palette.colors),
+      })),
+  );
+
+  function setTraitShuffle(traitKey: string, enabled: boolean) {
+    const isCurrentlyEnabled = !lockedTraits.has(traitKey);
+    if (isCurrentlyEnabled !== enabled) onLockToggle(traitKey);
+  }
 
 </script>
 
-<!-- ─── Seed ──────────────────────────────────────────────────────────────── -->
-<div class="seed-section">
-  <div class="seed-label">Seed</div>
-  <div class="seed-row">
-    <div class="seed-input">
-      <NumberInput
-        value={currentExploreSeed}
-        min={0}
-        max={1073741823}
-        step={1}
-        onchange={onSeedChange}
-      />
-    </div>
-    <Button onclick={onNewSeed}>New</Button>
-  </div>
-</div>
+{#snippet shuffleIcon()}
+  <svg
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    stroke="currentColor"
+    stroke-width="0"
+    aria-hidden="true"
+  >
+    <path d="M17 17h-1.559l-9.7-10.673A1 1 0 0 0 5.001 6H2v2h2.559l4.09 4.5-4.09 4.501H2v2h3.001a1 1 0 0 0 .74-.327L10 13.987l4.259 4.686a1 1 0 0 0 .74.327H17v3l5-4-5-4v3z"></path>
+    <path d="M15.441 8H17v3l5-3.938L17 3v3h-2.001a1 1 0 0 0-.74.327l-3.368 3.707 1.48 1.346L15.441 8z"></path>
+  </svg>
+{/snippet}
 
-<!-- ─── Traits ────────────────────────────────────────────────────────────── -->
-{#each Object.entries(EXPLORE_TRAIT_META) as [traitKey, _meta] (traitKey)}
-  {@const isAngles = traitKey === 'angles'}
-  {@const isDisabled = isAngles && anglesDisabled}
-  <div class="trait-row" class:is-disabled={isDisabled}>
-    <div class="trait-header">
-      <span class="trait-label">{traitLabels[traitKey] ?? traitKey}</span>
-      {#if isDisabled}
-        <span class="trait-forced">forced</span>
+<div class="explore-stack">
+  <Button onclick={onNewSeed}>Generate</Button>
+
+  <!-- ─── Traits ──────────────────────────────────────────────────────────── -->
+  <FieldGroup variant="section">
+    {#each groupedTopTraits as traitKey (traitKey)}
+      {@const isAngles = traitKey === 'angles'}
+      {@const isDisabled = isAngles && anglesDisabled}
+      {#if traitKey === 'palette'}
+        <ShuffleField
+          label={traitLabels[traitKey] ?? traitKey}
+          value={traitValues[traitKey] ?? ''}
+          shuffle={!lockedTraits.has(traitKey)}
+          onValueChange={(v) => onTraitChange(traitKey, String(v))}
+          onShuffleChange={(enabled) => setTraitShuffle(traitKey, enabled)}
+          toggleAriaLabel={`Shuffle ${traitLabels[traitKey] ?? traitKey}`}
+          toggleIcon={shuffleIcon}
+          disabled={isDisabled}
+          labelAs="span"
+          selectionBehavior="conceal"
+        >
+          {#snippet children(control)}
+            <Select
+              id={control.id}
+              aria-labelledby={control.labelId}
+              aria-describedby={control.describedBy}
+              invalid={control.invalid}
+              value={String(control.displayValue)}
+              options={paletteOptions}
+              placeholder={control.placeholder ?? 'Select a palette…'}
+              onchange={(v) => control.commitManual(v)}
+              disabled={control.disabled}
+            />
+          {/snippet}
+        </ShuffleField>
       {:else}
-        <ToggleSwitch
-          size="xs"
-          checked={!lockedTraits.has(traitKey)}
-          onchange={() => onLockToggle(traitKey)}
-          labelOn=""
-          labelOff=""
-        />
+        <ShuffleField
+          label={traitLabels[traitKey] ?? traitKey}
+          value={traitValues[traitKey] ?? ''}
+          shuffle={!lockedTraits.has(traitKey)}
+          onValueChange={(v) => onTraitChange(traitKey, String(v))}
+          onShuffleChange={(enabled) => setTraitShuffle(traitKey, enabled)}
+          toggleAriaLabel={`Shuffle ${traitLabels[traitKey] ?? traitKey}`}
+          toggleIcon={shuffleIcon}
+          disabled={isDisabled}
+          labelAs="legend"
+        >
+          {#snippet children(control)}
+            <ChipGroup
+              aria-labelledby={control.labelId}
+              aria-describedby={control.describedBy}
+              value={String(control.displayValue)}
+              options={chipOptions(traitKey)}
+              columns={traitColumns[traitKey] ?? 4}
+              chipSize={0}
+              gap={4}
+              disabled={control.disabled}
+              onchange={(v) => control.commitManual(v)}
+            />
+          {/snippet}
+        </ShuffleField>
       {/if}
-    </div>
-    <ChipGroup
-      value={traitValues[traitKey] ?? ''}
-      options={chipOptions(traitKey)}
-      columns={traitColumns[traitKey] ?? 4}
-      chipSize={0}
-      gap={4}
-      disabled={isDisabled}
-      onchange={(v) => onTraitChange(traitKey, v)}
-    />
-  </div>
-{/each}
+    {/each}
+  </FieldGroup>
+
+  <FieldGroup variant="section">
+    {#each groupedMiddleTraits as traitKey (traitKey)}
+      {@const isAngles = traitKey === 'angles'}
+      {@const isDisabled = isAngles && anglesDisabled}
+      <ShuffleField
+        label={traitLabels[traitKey] ?? traitKey}
+        value={traitValues[traitKey] ?? ''}
+        shuffle={!lockedTraits.has(traitKey)}
+        onValueChange={(v) => onTraitChange(traitKey, String(v))}
+        onShuffleChange={(enabled) => setTraitShuffle(traitKey, enabled)}
+        toggleAriaLabel={`Shuffle ${traitLabels[traitKey] ?? traitKey}`}
+        toggleIcon={shuffleIcon}
+        disabled={isDisabled}
+        labelAs="legend"
+      >
+        {#snippet children(control)}
+          <ChipGroup
+            aria-labelledby={control.labelId}
+            aria-describedby={control.describedBy}
+            value={String(control.displayValue)}
+            options={chipOptions(traitKey)}
+            columns={traitColumns[traitKey] ?? 4}
+            chipSize={0}
+            gap={4}
+            disabled={control.disabled}
+            onchange={(v) => control.commitManual(v)}
+          />
+        {/snippet}
+      </ShuffleField>
+    {/each}
+  </FieldGroup>
+
+  <FieldGroup variant="section">
+    {#each groupedFlowTraits as traitKey (traitKey)}
+      {@const isAngles = traitKey === 'angles'}
+      {@const isDisabled = isAngles && anglesDisabled}
+      <ShuffleField
+        label={traitLabels[traitKey] ?? traitKey}
+        value={traitValues[traitKey] ?? ''}
+        shuffle={!lockedTraits.has(traitKey)}
+        onValueChange={(v) => onTraitChange(traitKey, String(v))}
+        onShuffleChange={(enabled) => setTraitShuffle(traitKey, enabled)}
+        toggleAriaLabel={`Shuffle ${traitLabels[traitKey] ?? traitKey}`}
+        toggleIcon={shuffleIcon}
+        disabled={isDisabled}
+        labelAs="legend"
+      >
+        {#snippet children(control)}
+          <ChipGroup
+            aria-labelledby={control.labelId}
+            aria-describedby={control.describedBy}
+            value={String(control.displayValue)}
+            options={chipOptions(traitKey)}
+            columns={traitColumns[traitKey] ?? 4}
+            chipSize={0}
+            gap={4}
+            disabled={control.disabled}
+            onchange={(v) => control.commitManual(v)}
+          />
+        {/snippet}
+      </ShuffleField>
+    {/each}
+  </FieldGroup>
+
+  {#each groupedBottomTraits as traitKey (traitKey)}
+    {@const isAngles = traitKey === 'angles'}
+    {@const isDisabled = isAngles && anglesDisabled}
+    <FieldGroup variant="section">
+      <ShuffleField
+        label={traitLabels[traitKey] ?? traitKey}
+        value={traitValues[traitKey] ?? ''}
+        shuffle={!lockedTraits.has(traitKey)}
+        onValueChange={(v) => onTraitChange(traitKey, String(v))}
+        onShuffleChange={(enabled) => setTraitShuffle(traitKey, enabled)}
+        toggleAriaLabel={`Shuffle ${traitLabels[traitKey] ?? traitKey}`}
+        toggleIcon={shuffleIcon}
+        disabled={isDisabled}
+        labelAs="legend"
+      >
+        {#snippet children(control)}
+          <ChipGroup
+            aria-labelledby={control.labelId}
+            aria-describedby={control.describedBy}
+            value={String(control.displayValue)}
+            options={chipOptions(traitKey)}
+            columns={traitColumns[traitKey] ?? 4}
+            chipSize={0}
+            gap={4}
+            disabled={control.disabled}
+            onchange={(v) => control.commitManual(v)}
+          />
+        {/snippet}
+      </ShuffleField>
+    </FieldGroup>
+  {/each}
+</div>
 
 <!-- ─── Actions ───────────────────────────────────────────────────────────── -->
-<div class="actions">
-  {#if onExportPng}
-    <Button variant="full" onclick={onExportPng}>Export PNG</Button>
-  {/if}
-  {#if onExportSvg}
-    <Button variant="full" onclick={onExportSvg}>Export SVG</Button>
-  {/if}
-</div>
+{#if onExportPng || onExportSvg}
+  <div class="actions">
+    <ButtonGroup fullWidth>
+      {#if onExportPng}
+        <Button onclick={onExportPng}>Export PNG</Button>
+      {/if}
+      {#if onExportSvg}
+        <Button onclick={onExportSvg}>Export SVG</Button>
+      {/if}
+    </ButtonGroup>
+  </div>
+{/if}
 
 <style>
-  .seed-section {
-    margin-bottom: 1.6rem;
-  }
-
-  .seed-label {
-    font-size: 1.1rem;
-    font-weight: 500;
-    color: var(--text-muted);
-    margin-bottom: 0.6rem;
-  }
-
-  .seed-row {
+  .explore-stack {
     display: flex;
-    gap: 0.6rem;
-    align-items: center;
-  }
-
-  .seed-input {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .trait-row {
-    margin-bottom: 1.4rem;
-  }
-
-  .trait-row.is-disabled {
-    opacity: 0.45;
-    pointer-events: none;
-  }
-
-  .trait-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 0.6rem;
-  }
-
-  .trait-label {
-    font-size: 1.1rem;
-    font-weight: 500;
-    color: var(--text-muted);
-  }
-
-  .trait-forced {
-    font-size: 1rem;
-    color: var(--text-subtle);
-    font-style: italic;
+    flex-direction: column;
+    gap: 1.4rem;
+    padding-bottom: 1.4rem;
   }
 
   /* Weight-zero chips: muted styling via badge presence */
-  .trait-row :global(.chip:has(.chip-badge):not(.is-selected)) {
+  :global(.field-group-root .chip:has(.chip-badge):not(.is-selected)) {
     opacity: 0.55;
   }
 
   .actions {
-    display: flex;
-    flex-direction: column;
-    gap: 0.6rem;
     padding-top: 0.8rem;
   }
 </style>

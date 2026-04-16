@@ -39,6 +39,7 @@
     chipSize = 64,
     columns = undefined as number | undefined,
     gap = 6,
+    ...rest
   }: {
     value?: string;
     options: ChipOption[];
@@ -48,6 +49,7 @@
     chipSize?: number;
     columns?: number;
     gap?: number;
+    [key: string]: unknown;
   } = $props();
 
   // ── Derived ────────────────────────────────────────────────────────────────
@@ -79,7 +81,12 @@
   function handleKeyDown(e: KeyboardEvent, idx: number) {
     if (disabled || readonly) return;
 
-    const enabledIdxs = options.map((_, i) => i).filter((i) => !options[i]!.disabled);
+    const enabledIdxs = options
+      .map((_, i) => i)
+      .filter((i) => {
+        const opt = options[i];
+        return !opt?.disabled;
+      });
     const posInEnabled = enabledIdxs.indexOf(idx);
     if (posInEnabled === -1) return;
 
@@ -117,7 +124,8 @@
     const buttons = containerEl?.querySelectorAll('.chip');
     (buttons?.[nextIdx] as HTMLElement | undefined)?.focus();
 
-    const nextOpt = options[nextIdx]!;
+    const nextOpt = options[nextIdx];
+    if (!nextOpt) return;
     if (nextOpt.value !== value) {
       value = nextOpt.value;
       onchange?.(value);
@@ -133,6 +141,9 @@
   style:--cg-gap="{gap / 10}rem"
   bind:this={containerEl}
   role="radiogroup"
+  aria-readonly={readonly || undefined}
+  aria-disabled={disabled || undefined}
+  {...rest}
 >
   {#each options as opt, idx (opt.value)}
     <button

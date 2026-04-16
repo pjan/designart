@@ -29,6 +29,7 @@
     onadd = null as ((tag: string) => void) | null,
     onremove = null as ((tag: string, idx: number) => void) | null,
     oninvalid = null as ((tag: string) => void) | null,
+    ...rest
   }: {
     value?: string[];
     placeholder?: string;
@@ -46,6 +47,7 @@
     onadd?: ((tag: string) => void) | null;
     onremove?: ((tag: string, idx: number) => void) | null;
     oninvalid?: ((tag: string) => void) | null;
+    [key: string]: unknown;
   } = $props();
 
   // ── State ─────────────────────────────────────────────────────────────────
@@ -154,7 +156,6 @@
   }
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
   class="tags-input"
   class:is-focused={isFocused}
@@ -164,6 +165,7 @@
   role="group"
   onclick={handleContainerClick}
   onkeydown={(e) => { if (e.key === 'Enter') handleContainerClick(); }}
+  {...rest}
 >
   {#each value as tag, i (i)}
     <span class="tag">

@@ -71,13 +71,16 @@ export interface FidenzaShapeState {
 export interface FidenzaSegmentationState {
   seed: number;
 
-  segmentMode: 'standard' | 'superBlocks' | 'square' | 'singleBody';
+  segmentMode: 'standard' | 'superBlocks' | 'chunkedBlocks' | 'square' | 'singleBody';
 
   segmentCountPerSide: number;
   segmentSpan: number;
   segmentSpanVariance: number;
   centerBodyBias: number;
   segmentSymmetry: number;
+  chunkMinScale: number;
+  chunkMaxScale: number;
+  chunkSkew: number;
   sortByWidth: boolean;
 }
 
@@ -153,6 +156,9 @@ type SemanticNumericFidenzaKeys =
   | 'segmentSpanVariance'
   | 'centerBodyBias'
   | 'segmentSymmetry'
+  | 'chunkMinScale'
+  | 'chunkMaxScale'
+  | 'chunkSkew'
   | 'brushSpanJitter'
   | 'brushBoil';
 
@@ -189,11 +195,36 @@ export const FIDENZA_PARAM_SCHEMA = {
   segmentSpanVariance: { min: 0, max: 0.25, step: 0.01, label: 'Segment variance' },
   centerBodyBias: { min: 0, max: 1, step: 0.05, label: 'Center body bias' },
   segmentSymmetry: { min: 0, max: 1, step: 0.05, label: 'Symmetry' },
+  chunkMinScale: { min: 0.5, max: 8, step: 0.25, label: 'Chunk min length' },
+  chunkMaxScale: { min: 0.5, max: 12, step: 0.25, label: 'Chunk max length' },
+  chunkSkew: { min: -1, max: 1, step: 0.1, label: 'Chunk skew' },
   brushSpanJitter: { min: 0, max: 0.5, step: 0.01, label: 'Brush span jitter' },
   brushBoil: { min: 0, max: 1, step: 0.05, label: 'Brush boil' },
 } satisfies FidenzaParamMeta;
 
 // ─── Defaults ─────────────────────────────────────────────────────────────────
+
+export function createDefaultFidenzaLayer(type: FieldType = 'perlin'): FieldLayer {
+  const layer = createDefaultLayer(type);
+
+  switch (type) {
+    case 'perlin':
+      return {
+        ...layer,
+        noiseScale: 0.0006,
+        angleMultiplier: 2,
+      };
+    case 'spiral':
+      return {
+        ...layer,
+        spiralRamp: Math.PI / (1.5 * 1500),
+        centerX: 0.5,
+        centerY: 0.4,
+      };
+    default:
+      return layer;
+  }
+}
 
 export function createDefaultFidenzaDomains(
   seed = Math.floor(Math.random() * 999999),
@@ -201,25 +232,25 @@ export function createDefaultFidenzaDomains(
   return {
     shape: {
       seed,
-      fieldLayers: [createDefaultLayer('perlin')],
+      fieldLayers: [createDefaultFidenzaLayer('perlin')],
       scalePreset: 'medium',
-      widthBucketValue: 40,
+      widthBucketValue: 30,
       turbulence: 'med',
       shapeAngles: 'curved',
       spiral: false,
       margin: false,
       collisionMode: 'noOverlap',
       canvasWidth: 1500,
-      canvasHeight: 1500,
+      canvasHeight: 1800,
       borderWidth: 0,
       stepLength: 5,
       maxSteps: 500,
       minCurveLength: 10,
-      maxSpawnAttempts: 5000,
+      maxSpawnAttempts: 4000,
       maxGenerationTime: 60000,
       minWidth: 5,
-      maxWidth: 100,
-      widthSkew: -0.5,
+      maxWidth: 55,
+      widthSkew: -0.2,
       collisionMargin: 2,
       marginInset: 0,
       uniformWidth: false,
@@ -229,10 +260,13 @@ export function createDefaultFidenzaDomains(
       seed,
       segmentMode: 'standard',
       segmentCountPerSide: 3,
-      segmentSpan: 0.12,
-      segmentSpanVariance: 0.04,
-      centerBodyBias: 0.7,
-      segmentSymmetry: 0.85,
+      segmentSpan: 0.18,
+      segmentSpanVariance: 0.05,
+      centerBodyBias: 0.72,
+      segmentSymmetry: 0.55,
+      chunkMinScale: 1,
+      chunkMaxScale: 5,
+      chunkSkew: 0,
       sortByWidth: true,
     },
     rendering: {
@@ -251,7 +285,7 @@ export function createDefaultFidenzaDomains(
     appearance: {
       seed,
       paletteKey: 'luxe',
-      texture: 'paper',
+      texture: 'none',
     },
     exploreSeed: null,
   };

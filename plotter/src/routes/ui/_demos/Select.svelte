@@ -1,6 +1,6 @@
 <script lang="ts">
+  import Field from '$lib/components/primitives/Field.svelte';
   import Select from '$lib/components/primitives/Select.svelte';
-  import ControlGroup from '$lib/components/primitives/ControlGroup.svelte';
   import DemoSection from '../_DemoSection.svelte';
   import { getAllPalettes } from '$lib/core/palettes.ts';
 
@@ -101,6 +101,26 @@
     { value: 'b', label: 'Option B' },
     { value: 'c', label: 'Option C' },
   ];
+
+  function labelFor(
+    options: Array<{ value: string; label?: string }>,
+    value: string,
+    fallback = 'None',
+  ) {
+    return options.find((option) => option.value === value)?.label ?? fallback;
+  }
+
+  function labelForGrouped(
+    options: Array<{ label: string; options: Array<{ value: string; label?: string }> }>,
+    value: string,
+    fallback = 'None',
+  ) {
+    for (const group of options) {
+      const match = group.options.find((option) => option.value === value);
+      if (match?.label) return match.label;
+    }
+    return fallback;
+  }
 </script>
 
 <DemoSection
@@ -108,9 +128,11 @@
   description="Full-width custom select. Keyboard-navigable, with type-ahead (press a letter to jump to the first matching option)."
   usage={'<Select bind:value={v} {options} />'}
 >
-  <ControlGroup label="Field type — {basic}">
-    <Select bind:value={basic} options={fieldTypes} placeholder="Select a field type…" />
-  </ControlGroup>
+  <Field label="Field type" description="Selected: {labelFor(fieldTypes, basic)}" labelAs="span">
+    {#snippet children(control)}
+      <Select bind:value={basic} id={control.id} aria-labelledby={control.labelId} aria-describedby={control.describedBy} invalid={control.invalid} options={fieldTypes} placeholder="Select a field type…" />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -124,13 +146,23 @@
   ]}
 />`}
 >
-  <ControlGroup label="Field type — {leading}">
-    <Select
-      bind:value={leading}
-      options={fieldTypesWithIcons}
-      placeholder="Select a field type…"
-    />
-  </ControlGroup>
+  <Field
+    label="Field type"
+    description="Selected: {labelFor(fieldTypesWithIcons, leading)}"
+    labelAs="span"
+  >
+    {#snippet children(control)}
+      <Select
+        bind:value={leading}
+        id={control.id}
+        aria-labelledby={control.labelId}
+        aria-describedby={control.describedBy}
+        invalid={control.invalid}
+        options={fieldTypesWithIcons}
+        placeholder="Select a field type…"
+      />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -145,9 +177,11 @@
   }))}
 />`}
 >
-  <ControlGroup label="Palette — {palette}">
-    <Select bind:value={palette} options={paletteOptions} />
-  </ControlGroup>
+  <Field label="Palette" description="Selected: {labelFor(paletteOptions, palette)}" labelAs="span">
+    {#snippet children(control)}
+      <Select bind:value={palette} id={control.id} aria-labelledby={control.labelId} aria-describedby={control.describedBy} invalid={control.invalid} options={paletteOptions} />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -161,9 +195,15 @@
   ]}
 />`}
 >
-  <ControlGroup label="Field type — {grouped || 'none'}">
-    <Select bind:value={grouped} options={groupedOptions} placeholder="Select…" />
-  </ControlGroup>
+  <Field
+    label="Field type"
+    description="Selected: {labelForGrouped(groupedOptions, grouped)}"
+    labelAs="span"
+  >
+    {#snippet children(control)}
+      <Select bind:value={grouped} id={control.id} aria-labelledby={control.labelId} aria-describedby={control.describedBy} invalid={control.invalid} options={groupedOptions} placeholder="Select…" />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -176,9 +216,15 @@
   ]}
 />`}
 >
-  <ControlGroup label="Field type — {described || 'none'}">
-    <Select bind:value={described} options={withDescriptions} placeholder="Select…" />
-  </ControlGroup>
+  <Field
+    label="Field type"
+    description="Selected: {labelFor(withDescriptions, described)}"
+    labelAs="span"
+  >
+    {#snippet children(control)}
+      <Select bind:value={described} id={control.id} aria-labelledby={control.labelId} aria-describedby={control.describedBy} invalid={control.invalid} options={withDescriptions} placeholder="Select…" />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -186,14 +232,24 @@
   description="searchable=true adds a filter input at the top of the menu. Groups are hidden when all their options are filtered out."
   usage={'<Select bind:value={v} {options} searchable />'}
 >
-  <ControlGroup label="Field type — {searchable || 'none'}">
-    <Select
-      bind:value={searchable}
-      options={groupedOptions}
-      placeholder="Select…"
-      searchable
-    />
-  </ControlGroup>
+  <Field
+    label="Field type"
+    description="Selected: {labelForGrouped(groupedOptions, searchable)}"
+    labelAs="span"
+  >
+    {#snippet children(control)}
+      <Select
+        bind:value={searchable}
+        id={control.id}
+        aria-labelledby={control.labelId}
+        aria-describedby={control.describedBy}
+        invalid={control.invalid}
+        options={groupedOptions}
+        placeholder="Select…"
+        searchable
+      />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -201,12 +257,14 @@
   description='variant="compact" makes the trigger borderless on the left and right sides with no border-radius. Use it when embedding Select inside ToggleButton or other compound controls.'
   usage={'<Select bind:value={v} {options} variant="compact" />'}
 >
-  <ControlGroup label="Inline use">
-    <div class="inline-row">
-      <span class="inline-label">Field</span>
-      <Select bind:value={basic} options={fieldTypes} variant="compact" />
-    </div>
-  </ControlGroup>
+  <Field label="Inline use" labelAs="span">
+    {#snippet children(control)}
+      <div class="inline-row">
+        <span class="inline-label" id={control.labelId}>Field</span>
+        <Select bind:value={basic} id={control.id} aria-labelledby={control.labelId} aria-describedby={control.describedBy} invalid={control.invalid} options={fieldTypes} variant="compact" />
+      </div>
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <DemoSection
@@ -217,18 +275,26 @@
 <Select value="b" {options} readonly />
 <Select {options} loading />`}
 >
-  <ControlGroup label="Disabled">
-    <Select bind:value={disabledCtrl} options={simpleOptions} disabled />
-  </ControlGroup>
-  <ControlGroup label="Invalid">
-    <Select bind:value={invalidCtrl} options={simpleOptions} placeholder="Select…" invalid />
-  </ControlGroup>
-  <ControlGroup label="Readonly">
-    <Select bind:value={readonlyCtrl} options={simpleOptions} readonly />
-  </ControlGroup>
-  <ControlGroup label="Loading">
-    <Select value="a" options={simpleOptions} loading />
-  </ControlGroup>
+  <Field label="Disabled" labelAs="span">
+    {#snippet children(control)}
+      <Select bind:value={disabledCtrl} id={control.id} aria-labelledby={control.labelId} aria-describedby={control.describedBy} invalid={control.invalid} options={simpleOptions} disabled />
+    {/snippet}
+  </Field>
+  <Field label="Invalid" labelAs="span" invalid>
+    {#snippet children(control)}
+      <Select bind:value={invalidCtrl} id={control.id} aria-labelledby={control.labelId} aria-describedby={control.describedBy} invalid={control.invalid} options={simpleOptions} placeholder="Select…" />
+    {/snippet}
+  </Field>
+  <Field label="Readonly" labelAs="span">
+    {#snippet children(control)}
+      <Select bind:value={readonlyCtrl} id={control.id} aria-labelledby={control.labelId} aria-describedby={control.describedBy} invalid={control.invalid} options={simpleOptions} readonly />
+    {/snippet}
+  </Field>
+  <Field label="Loading" labelAs="span">
+    {#snippet children(control)}
+      <Select value="a" id={control.id} aria-labelledby={control.labelId} aria-describedby={control.describedBy} invalid={control.invalid} options={simpleOptions} loading />
+    {/snippet}
+  </Field>
 </DemoSection>
 
 <style>

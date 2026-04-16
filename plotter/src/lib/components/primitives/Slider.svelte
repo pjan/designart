@@ -21,7 +21,6 @@
   import {
     clamp,
     autoDecimals,
-    thumbPosition,
     pointerToValue,
     fillPercent,
     trackFillStyle,
@@ -55,11 +54,13 @@
     disabled = false,
     precision = false,
     origin = 'start' as 'start' | 'center' | 'end',
+    invalid = false,
     // ── Marks ───────────────────────────────────────────────────────────────
     marks = undefined as Mark[] | undefined,
     // ── Size ────────────────────────────────────────────────────────────────
     thumbSize = 18,
     trackSize = undefined as number | undefined,
+    ...rest
   }: {
     value?: number;
     min?: number;
@@ -78,9 +79,11 @@
     disabled?: boolean;
     precision?: boolean;
     origin?: 'start' | 'center' | 'end';
+    invalid?: boolean;
     marks?: Mark[];
     thumbSize?: number;
     trackSize?: number;
+    [key: string]: unknown;
   } = $props();
 
   // ── Computed ───────────────────────────────────────────────────────────────
@@ -183,7 +186,8 @@
       const c = coord(e);
       const delta = c - prevCoord;
       prevCoord = c;
-      const rect = trackEl!.getBoundingClientRect();
+      if (!trackEl) return;
+      const rect = trackEl.getBoundingClientRect();
       const size = isVertical ? rect.height : rect.width;
       const raw = (delta / size) * (max - min);
       const scaled = (isVertical ? -raw : raw) / 10;
@@ -253,6 +257,7 @@
   class:is-range={range}
   class:is-vertical={isVertical}
   class:is-disabled={disabled}
+  class:is-invalid={invalid}
   style:--thumb-size="{thumbSize / 10}rem"
   style:--track-size="{resolvedTrackSize / 10}rem"
 >
@@ -273,7 +278,9 @@
     aria-valuenow={range ? valueLow : value}
     aria-orientation={orientation}
     aria-disabled={disabled || undefined}
+    aria-invalid={invalid || undefined}
     tabindex={disabled || range ? -1 : 0}
+    {...rest}
   >
     {#if range}
       <!-- Low thumb -->
@@ -421,6 +428,10 @@
   .slider.is-disabled .slider-track {
     cursor: not-allowed;
     opacity: 0.5;
+  }
+
+  .slider.is-invalid .slider-track {
+    box-shadow: 0 0 0 1px var(--color-error);
   }
 
   /* ── Thumb ──────────────────────────────────────────────────────────────── */

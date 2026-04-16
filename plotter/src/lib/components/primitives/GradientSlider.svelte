@@ -51,7 +51,8 @@
 
   function handlePointerDown(e: PointerEvent) {
     e.preventDefault();
-    trackEl!.setPointerCapture(e.pointerId);
+    if (!trackEl) return;
+    trackEl.setPointerCapture(e.pointerId);
     dragging = true;
     updateFromPointer(e);
   }
@@ -75,7 +76,8 @@
   }
 
   function updateFromPointer(e: PointerEvent) {
-    const rect = trackEl!.getBoundingClientRect();
+    if (!trackEl) return;
+    const rect = trackEl.getBoundingClientRect();
     const newVal = pointerToValue(e.clientX, rect.left, rect.width, min, max, step);
     if (newVal !== value) {
       value = newVal;

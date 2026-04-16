@@ -26,6 +26,7 @@
     required = false,
     labelOn = '',
     labelOff = '',
+    ...rest
   }: {
     checked?: boolean;
     onchange?: ((v: boolean) => void) | null;
@@ -38,6 +39,7 @@
     required?: boolean;
     labelOn?: string;
     labelOff?: string;
+    [key: string]: unknown;
   } = $props();
 
   function handleClick() {
@@ -69,14 +71,15 @@
     />
   {/if}
 
-  <!-- svelte-ignore a11y_consider_explicit_label — label is provided by the surrounding ControlGroup -->
   <button
     class="switch-track"
     role="switch"
     aria-checked={checked}
+    aria-label={checked ? labelOn || 'On' : labelOff || 'Off'}
     aria-disabled={loading || undefined}
     disabled={disabled || undefined}
     onclick={handleClick}
+    {...rest}
   >
     <span class="switch-thumb"></span>
   </button>
