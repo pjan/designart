@@ -14,6 +14,14 @@ describe('NumberInput', () => {
     expect(container.querySelector('.stepper-btn.increment')).toBeTruthy();
   });
 
+  it('does not render stepper buttons when showSteppers=false', () => {
+    const { container } = render(NumberInput, {
+      props: { value: 5, showSteppers: false },
+    });
+    expect(container.querySelector('.stepper-btn.decrement')).toBeFalsy();
+    expect(container.querySelector('.stepper-btn.increment')).toBeFalsy();
+  });
+
   it('renders a .number-value input', () => {
     const { container } = render(NumberInput, { props: { value: 5 } });
     expect(container.querySelector('input.number-value')).toBeTruthy();

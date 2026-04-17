@@ -6,6 +6,7 @@
   let count = $state(50);
   let angle = $state(45);
   let opacity = $state(0.8);
+  let seed = $state(568478473);
 </script>
 
 <DemoSection
@@ -52,6 +53,23 @@
   <Field label="Count">
     {#snippet children(control)}
       <NumberInput value={42} id={control.id} aria-describedby={control.describedBy} disabled />
+    {/snippet}
+  </Field>
+</DemoSection>
+
+<DemoSection
+  title="Without steppers"
+  description="Set showSteppers=false when the field should behave like a plain numeric text input without the inline increment and decrement buttons."
+  usage={'<NumberInput bind:value={v} showSteppers={false} />'}
+>
+  <Field label="Seed" description="Useful when stepping is not part of the intended interaction.">
+    {#snippet children(control)}
+      <NumberInput
+        bind:value={seed}
+        id={control.id}
+        aria-describedby={control.describedBy}
+        showSteppers={false}
+      />
     {/snippet}
   </Field>
 </DemoSection>

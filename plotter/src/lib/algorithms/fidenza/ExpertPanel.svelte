@@ -1,16 +1,14 @@
 <script lang="ts">
-  import CollapsibleSection from '$lib/components/primitives/CollapsibleSection.svelte';
-  import SidebarCard from '$lib/components/primitives/SidebarCard.svelte';
   import CardDivider from '$lib/components/primitives/CardDivider.svelte';
   import Field from '$lib/components/primitives/Field.svelte';
   import FieldGroup from '$lib/components/primitives/FieldGroup.svelte';
   import Slider from '$lib/components/primitives/Slider.svelte';
   import Select from '$lib/components/primitives/Select.svelte';
+  import SegmentedControl from '$lib/components/primitives/SegmentedControl.svelte';
   import type { SelectOption } from '$lib/components/primitives/Select.svelte';
   import Button from '$lib/components/primitives/Button.svelte';
   import ButtonGroup from '$lib/components/primitives/ButtonGroup.svelte';
   import NumberInput from '$lib/components/primitives/NumberInput.svelte';
-  import ToggleSwitch from '$lib/components/primitives/ToggleSwitch.svelte';
   import {
     type FidenzaParams,
     type FidenzaRenderMode,
@@ -175,6 +173,11 @@
       { value: 'microUniform', label: 'Micro Uniform' },
     ];
 
+  const sortByWidthOptions = [
+    { value: 'spawned', label: 'As spawned' },
+    { value: 'sorted', label: 'Sorted by width' },
+  ];
+
   const scalePresetDefaults: Record<
     FidenzaParams['shape']['scalePreset'],
     {
@@ -269,6 +272,20 @@
       : Math.round((defaults.minWidth + defaults.maxWidth) / 2);
   }
 
+  function syncWidthRange(low: number, high: number) {
+    store.shape.uniformWidth = low === high;
+    store.shape.uniformWidthValue = low === high ? low : store.shape.uniformWidthValue;
+    store.shape.widthBucketValue = Math.round((low + high) / 2);
+  }
+
+  function syncUniformWidthValue(value: number) {
+    store.shape.uniformWidth = true;
+    store.shape.uniformWidthValue = value;
+    store.shape.minWidth = value;
+    store.shape.maxWidth = value;
+    store.shape.widthBucketValue = value;
+  }
+
   function rerollExploreVariation() {
     if (store.exploreSeed == null) return;
 
@@ -315,31 +332,22 @@
   }
 </script>
 
-<!-- ─── Shape ────────────────────────────────────────────────────────────── -->
-<CollapsibleSection title="Shape">
-  <SidebarCard>
-    {#if store.exploreSeed != null}
-      <FieldGroup
-        label="Seed"
-        description="Linked to Explore. Reroll keeps the same trait recipe and changes only the variation."
-      >
-        <div class="seed-readout"><code>{store.exploreSeed}</code></div>
+<div class="expert-stack">
+  <Button variant="full" onclick={onRegenerate}>Update canvas</Button>
+  <!-- ─── Shape ──────────────────────────────────────────────────────────── -->
+  <div class="shape-stack">
+    <FieldGroup label="Variation" variant="section">
+      {#if store.exploreSeed != null}
+        <div class="variation-status">Linked to Explore</div>
         <ButtonGroup fullWidth>
           <Button onclick={rerollExploreVariation}>Reroll</Button>
-          <Button onclick={unlinkFromExplore}>Unlink from Explore</Button>
+          {#if onSwitchToExplore}
+            <Button onclick={onSwitchToExplore}>Back to Explore</Button>
+          {/if}
+          <Button variant="full" onclick={unlinkFromExplore}>Unlink</Button>
         </ButtonGroup>
-        {#if onSwitchToExplore}
-          <div class="seed-secondary-action">
-            <Button variant="full" onclick={onSwitchToExplore}>Back to Explore</Button>
-          </div>
-        {/if}
-      </FieldGroup>
-    {:else}
-      <FieldGroup
-        label="Seed"
-        description="Standalone expert state. Seed and all parameters are stored directly."
-      >
-        <Field label="Expert seed">
+      {:else}
+        <Field label="Seed">
           {#snippet children(control)}
             <ButtonGroup fullWidth>
               <NumberInput
@@ -350,55 +358,291 @@
                 max={FIDENZA_PARAM_SCHEMA.seed.max}
                 step={1}
                 onchange={handleSeedChange}
+                showSteppers={false}
               />
               <Button onclick={randomiseSeed}>Randomise</Button>
             </ButtonGroup>
           {/snippet}
         </Field>
-      </FieldGroup>
-    {/if}
-  </SidebarCard>
+      {/if}
+    </FieldGroup>
 
-  <FieldGroup label="Flow Fields" variant="section">
-    {#each store.shape.fieldLayers as layer, i (i)}
-      <FieldGroup variant="section">
-        <Field label="Field type" labelAs="span">
-          {#snippet children(control)}
-            <Select
-              id={control.id}
-              aria-labelledby={control.labelId}
-              aria-describedby={control.describedBy}
-              invalid={control.invalid}
-              value={layer.type}
-              options={fieldTypeOptions}
-              onchange={(v) => changeLayerType(i, layer, v)}
-            />
-          {/snippet}
-        </Field>
+    <FieldGroup label="Flow Fields" variant="section">
+      {#each store.shape.fieldLayers as layer, i (i)}
+        <FieldGroup variant="section">
+          <Field label="Field type" labelAs="span">
+            {#snippet children(control)}
+              <Select
+                id={control.id}
+                aria-labelledby={control.labelId}
+                aria-describedby={control.describedBy}
+                invalid={control.invalid}
+                value={layer.type}
+                options={fieldTypeOptions}
+                onchange={(v) => changeLayerType(i, layer, v)}
+              />
+            {/snippet}
+          </Field>
 
-        <Field label="Weight" labelAs="span" headerValue={fixedHeaderValue(layer.weight, 2)}>
+          <Field label="Weight" labelAs="span" headerValue={fixedHeaderValue(layer.weight, 2)}>
+            {#snippet children(control)}
+              <Slider
+                id={control.id}
+                aria-labelledby={control.labelId}
+                aria-describedby={control.describedBy}
+                invalid={control.invalid}
+                bind:value={layer.weight}
+                min={-3}
+                max={3}
+                step={0.05}
+              />
+            {/snippet}
+          </Field>
+
+          {#each Object.entries(FIELD_TYPE_SCHEMA[layer.type]) as [param, meta] (param)}
+            <Field
+              label={meta.label}
+              labelAs="span"
+              headerValue={fixedHeaderValue(
+                (layer as unknown as Record<string, number>)[param] ?? 0,
+                4,
+              )}
+            >
+              {#snippet children(control)}
+                <Slider
+                  id={control.id}
+                  aria-labelledby={control.labelId}
+                  aria-describedby={control.describedBy}
+                  invalid={control.invalid}
+                  bind:value={(layer as unknown as Record<string, number>)[param]}
+                  min={meta.min}
+                  max={meta.max}
+                  step={meta.step}
+                />
+              {/snippet}
+            </Field>
+          {/each}
+
+          {#if layer.type === 'custom'}
+            <Field
+              label="Formula"
+              description="Custom flow-field expression."
+              error={formulaError(layer.formula ?? '') ?? ''}
+            >
+              {#snippet children(control)}
+                <textarea
+                  id={control.id}
+                  class="formula-textarea"
+                  bind:value={layer.formula}
+                  placeholder="sin(x * 0.01) + cos(y * 0.008)"
+                  spellcheck="false"
+                  aria-describedby={control.describedBy}
+                  aria-invalid={control.invalid || undefined}
+                ></textarea>
+                <div class="formula-hint">
+                  x, y, sin, cos, tan, atan2, sqrt, abs, pow, log, exp, noise, dist, PI, TWO_PI,
+                  HALF_PI
+                </div>
+              {/snippet}
+            </Field>
+            <div class="remove-row">
+              <Button
+                onclick={() => {
+                  formulaPickerLayer = layer;
+                }}>Browse presets…</Button
+              >
+            </div>
+          {/if}
+
+          {#if store.shape.fieldLayers.length > 1}
+            <div class="remove-row">
+              <Button variant="full" onclick={() => removeLayer(i)}>Remove layer</Button>
+            </div>
+          {/if}
+        </FieldGroup>
+      {/each}
+
+      <div class="add-row">
+        <Button variant="full" onclick={addLayer}>Add layer</Button>
+      </div>
+
+      <FieldGroup label="Quantization" variant="section">
+        <Field
+          label="Angle divisor"
+          labelAs="span"
+          headerValue={formattedHeaderValue(store.rendering.angleDivisor, (value) =>
+            value === 0 ? 'off' : String(value),
+          )}
+        >
           {#snippet children(control)}
             <Slider
               id={control.id}
               aria-labelledby={control.labelId}
               aria-describedby={control.describedBy}
               invalid={control.invalid}
-              bind:value={layer.weight}
-              min={-3}
-              max={3}
-              step={0.05}
+              bind:value={store.rendering.angleDivisor}
+              min={FIDENZA_PARAM_SCHEMA.angleDivisor.min}
+              max={FIDENZA_PARAM_SCHEMA.angleDivisor.max}
+              step={FIDENZA_PARAM_SCHEMA.angleDivisor.step}
             />
           {/snippet}
         </Field>
+      </FieldGroup>
+    </FieldGroup>
 
-        {#each Object.entries(FIELD_TYPE_SCHEMA[layer.type]) as [param, meta] (param)}
+    <FieldGroup label="Shape settings">
+      <FieldGroup variant="section">
+        <FieldGroup label="Width" variant="section">
+          <Field label="Preset" labelAs="span">
+            {#snippet children(control)}
+              <Select
+                id={control.id}
+                aria-labelledby={control.labelId}
+                aria-describedby={control.describedBy}
+                invalid={control.invalid}
+                value={store.shape.scalePreset}
+                options={scalePresetOptions}
+                onchange={applyScalePreset}
+              />
+            {/snippet}
+          </Field>
+          {#if store.shape.uniformWidth}
+            <Field
+              label="Size"
+              labelAs="span"
+              headerValue={headerValue(store.shape.uniformWidthValue)}
+            >
+              {#snippet children(control)}
+                <Slider
+                  id={control.id}
+                  aria-labelledby={control.labelId}
+                  aria-describedby={control.describedBy}
+                  invalid={control.invalid}
+                  bind:value={store.shape.uniformWidthValue}
+                  min={FIDENZA_PARAM_SCHEMA.uniformWidthValue.min}
+                  max={FIDENZA_PARAM_SCHEMA.uniformWidthValue.max}
+                  step={FIDENZA_PARAM_SCHEMA.uniformWidthValue.step}
+                  oninput={syncUniformWidthValue}
+                  onchange={syncUniformWidthValue}
+                />
+              {/snippet}
+            </Field>
+          {:else}
+            <Field
+              label="Range"
+              labelAs="span"
+              headerValue={{
+                value: store.shape.minWidth,
+                format: () => `${store.shape.minWidth} - ${store.shape.maxWidth}`,
+              }}
+            >
+              {#snippet children(control)}
+                <Slider
+                  id={control.id}
+                  aria-labelledby={control.labelId}
+                  aria-describedby={control.describedBy}
+                  invalid={control.invalid}
+                  range
+                  bind:valueLow={store.shape.minWidth}
+                  bind:valueHigh={store.shape.maxWidth}
+                  min={FIDENZA_PARAM_SCHEMA.minWidth.min}
+                  max={FIDENZA_PARAM_SCHEMA.maxWidth.max}
+                  step={FIDENZA_PARAM_SCHEMA.minWidth.step}
+                  oninputRange={syncWidthRange}
+                  onchangeRange={syncWidthRange}
+                />
+              {/snippet}
+            </Field>
+            <Field
+              label="Skew"
+              labelAs="span"
+              headerValue={fixedHeaderValue(store.shape.widthSkew, 1)}
+            >
+              {#snippet children(control)}
+                <Slider
+                  id={control.id}
+                  aria-labelledby={control.labelId}
+                  aria-describedby={control.describedBy}
+                  invalid={control.invalid}
+                  bind:value={store.shape.widthSkew}
+                  min={FIDENZA_PARAM_SCHEMA.widthSkew.min}
+                  max={FIDENZA_PARAM_SCHEMA.widthSkew.max}
+                  step={FIDENZA_PARAM_SCHEMA.widthSkew.step}
+                  origin="center"
+                />
+              {/snippet}
+            </Field>
+          {/if}
+        </FieldGroup>
+        <FieldGroup variant="section" label="Steps">
+          <Field label="Length" labelAs="span" headerValue={headerValue(store.shape.stepLength)}>
+            {#snippet children(control)}
+              <Slider
+                id={control.id}
+                aria-labelledby={control.labelId}
+                aria-describedby={control.describedBy}
+                invalid={control.invalid}
+                bind:value={store.shape.stepLength}
+                min={FIDENZA_PARAM_SCHEMA.stepLength.min}
+                max={FIDENZA_PARAM_SCHEMA.stepLength.max}
+                step={FIDENZA_PARAM_SCHEMA.stepLength.step}
+              />
+            {/snippet}
+          </Field>
+          <Field label="Max count" labelAs="span" headerValue={headerValue(store.shape.maxSteps)}>
+            {#snippet children(control)}
+              <Slider
+                id={control.id}
+                aria-labelledby={control.labelId}
+                aria-describedby={control.describedBy}
+                invalid={control.invalid}
+                bind:value={store.shape.maxSteps}
+                min={FIDENZA_PARAM_SCHEMA.maxSteps.min}
+                max={FIDENZA_PARAM_SCHEMA.maxSteps.max}
+                step={FIDENZA_PARAM_SCHEMA.maxSteps.step}
+              />
+            {/snippet}
+          </Field>
+        </FieldGroup>
+        <FieldGroup label="Collisions">
+          <Field label="Mode" labelAs="span">
+            {#snippet children(control)}
+              <Select
+                id={control.id}
+                aria-labelledby={control.labelId}
+                aria-describedby={control.describedBy}
+                invalid={control.invalid}
+                bind:value={store.shape.collisionMode}
+                options={collisionModeOptions}
+              />
+            {/snippet}
+          </Field>
+          {#if store.shape.collisionMode === 'noOverlap'}
+            <Field
+              label="Margin"
+              labelAs="span"
+              headerValue={headerValue(store.shape.collisionMargin)}
+            >
+              {#snippet children(control)}
+                <Slider
+                  id={control.id}
+                  aria-labelledby={control.labelId}
+                  aria-describedby={control.describedBy}
+                  invalid={control.invalid}
+                  bind:value={store.shape.collisionMargin}
+                  min={FIDENZA_PARAM_SCHEMA.collisionMargin.min}
+                  max={FIDENZA_PARAM_SCHEMA.collisionMargin.max}
+                  step={FIDENZA_PARAM_SCHEMA.collisionMargin.step}
+                />
+              {/snippet}
+            </Field>
+          {/if}
+        </FieldGroup>
+        <FieldGroup label="Generation" variant="section">
           <Field
-            label={meta.label}
+            label="Spawn attempts"
             labelAs="span"
-            headerValue={fixedHeaderValue(
-              (layer as unknown as Record<string, number>)[param] ?? 0,
-              4,
-            )}
+            headerValue={headerValue(store.shape.maxSpawnAttempts)}
           >
             {#snippet children(control)}
               <Slider
@@ -406,102 +650,246 @@
                 aria-labelledby={control.labelId}
                 aria-describedby={control.describedBy}
                 invalid={control.invalid}
-                bind:value={(layer as unknown as Record<string, number>)[param]}
-                min={meta.min}
-                max={meta.max}
-                step={meta.step}
+                bind:value={store.shape.maxSpawnAttempts}
+                min={FIDENZA_PARAM_SCHEMA.maxSpawnAttempts.min}
+                max={FIDENZA_PARAM_SCHEMA.maxSpawnAttempts.max}
+                step={FIDENZA_PARAM_SCHEMA.maxSpawnAttempts.step}
               />
             {/snippet}
           </Field>
-        {/each}
-
-        {#if layer.type === 'custom'}
           <Field
-            label="Formula"
-            description="Custom flow-field expression."
-            error={formulaError(layer.formula ?? '') ?? ''}
+            label="Min curve length"
+            labelAs="span"
+            headerValue={headerValue(store.shape.minCurveLength)}
           >
             {#snippet children(control)}
-              <textarea
+              <Slider
                 id={control.id}
-                class="formula-textarea"
-                bind:value={layer.formula}
-                placeholder="sin(x * 0.01) + cos(y * 0.008)"
-                spellcheck="false"
+                aria-labelledby={control.labelId}
                 aria-describedby={control.describedBy}
-                aria-invalid={control.invalid || undefined}
-              ></textarea>
-              <div class="formula-hint">
-                x, y, sin, cos, tan, atan2, sqrt, abs, pow, log, exp, noise, dist, PI, TWO_PI,
-                HALF_PI
-              </div>
+                invalid={control.invalid}
+                bind:value={store.shape.minCurveLength}
+                min={FIDENZA_PARAM_SCHEMA.minCurveLength.min}
+                max={FIDENZA_PARAM_SCHEMA.minCurveLength.max}
+                step={FIDENZA_PARAM_SCHEMA.minCurveLength.step}
+              />
             {/snippet}
           </Field>
-          <div class="remove-row">
-            <Button
-              onclick={() => {
-                formulaPickerLayer = layer;
-              }}>Browse presets…</Button
-            >
-          </div>
-        {/if}
-
-        {#if store.shape.fieldLayers.length > 1}
-          <div class="remove-row">
-            <Button onclick={() => removeLayer(i)}>Remove layer</Button>
-          </div>
-        {/if}
+        </FieldGroup>
       </FieldGroup>
-    {/each}
-
-    <div class="add-row">
-      <Button variant="full" onclick={addLayer}>Add field</Button>
-    </div>
+    </FieldGroup>
+  </div>
+  <!-- ─── Segmentation ────────────────────────────────────────────────────── -->
+  <FieldGroup label="Segmentation" variant="section">
+    <Field label="Mode" labelAs="span">
+      {#snippet children(control)}
+        <Select
+          id={control.id}
+          aria-labelledby={control.labelId}
+          aria-describedby={control.describedBy}
+          invalid={control.invalid}
+          bind:value={store.segmentation.segmentMode}
+          options={segmentModeOptions}
+        />
+      {/snippet}
+    </Field>
+    {#if store.segmentation.segmentMode === 'square'}
+      <div class="formula-hint">
+        Segments are tiled along the curve with a target length close to the rendered curve width.
+      </div>
+    {:else if store.segmentation.segmentMode === 'singleBody'}
+      <div class="formula-hint">The whole curve is treated as one continuous painted body.</div>
+    {:else if store.segmentation.segmentMode === 'chunkedBlocks'}
+      <Field
+        label="Chunk length"
+        labelAs="span"
+        headerValue={{
+          value: store.segmentation.chunkMinScale,
+          format: () =>
+            `${store.segmentation.chunkMinScale.toFixed(2)}x - ${store.segmentation.chunkMaxScale.toFixed(2)}x`,
+        }}
+      >
+        {#snippet children(control)}
+          <Slider
+            id={control.id}
+            aria-labelledby={control.labelId}
+            aria-describedby={control.describedBy}
+            invalid={control.invalid}
+            range
+            bind:valueLow={store.segmentation.chunkMinScale}
+            bind:valueHigh={store.segmentation.chunkMaxScale}
+            min={FIDENZA_PARAM_SCHEMA.chunkMinScale.min}
+            max={FIDENZA_PARAM_SCHEMA.chunkMaxScale.max}
+            step={FIDENZA_PARAM_SCHEMA.chunkMaxScale.step}
+          />
+        {/snippet}
+      </Field>
+      <Field
+        label="Chunk skew"
+        labelAs="span"
+        headerValue={fixedHeaderValue(store.segmentation.chunkSkew, 1)}
+      >
+        {#snippet children(control)}
+          <Slider
+            id={control.id}
+            aria-labelledby={control.labelId}
+            aria-describedby={control.describedBy}
+            invalid={control.invalid}
+            bind:value={store.segmentation.chunkSkew}
+            min={FIDENZA_PARAM_SCHEMA.chunkSkew.min}
+            max={FIDENZA_PARAM_SCHEMA.chunkSkew.max}
+            step={FIDENZA_PARAM_SCHEMA.chunkSkew.step}
+            origin="center"
+          />
+        {/snippet}
+      </Field>
+    {:else}
+      <Field
+        label="Segments per side"
+        labelAs="span"
+        headerValue={headerValue(store.segmentation.segmentCountPerSide)}
+      >
+        {#snippet children(control)}
+          <Slider
+            id={control.id}
+            aria-labelledby={control.labelId}
+            aria-describedby={control.describedBy}
+            invalid={control.invalid}
+            bind:value={store.segmentation.segmentCountPerSide}
+            min={FIDENZA_PARAM_SCHEMA.segmentCountPerSide.min}
+            max={FIDENZA_PARAM_SCHEMA.segmentCountPerSide.max}
+            step={FIDENZA_PARAM_SCHEMA.segmentCountPerSide.step}
+          />
+        {/snippet}
+      </Field>
+      <Field
+        label="Segment span"
+        labelAs="span"
+        headerValue={fixedHeaderValue(store.segmentation.segmentSpan, 2)}
+      >
+        {#snippet children(control)}
+          <Slider
+            id={control.id}
+            aria-labelledby={control.labelId}
+            aria-describedby={control.describedBy}
+            invalid={control.invalid}
+            bind:value={store.segmentation.segmentSpan}
+            min={FIDENZA_PARAM_SCHEMA.segmentSpan.min}
+            max={FIDENZA_PARAM_SCHEMA.segmentSpan.max}
+            step={FIDENZA_PARAM_SCHEMA.segmentSpan.step}
+          />
+        {/snippet}
+      </Field>
+      <Field
+        label="Segment variance"
+        labelAs="span"
+        headerValue={fixedHeaderValue(store.segmentation.segmentSpanVariance, 2)}
+      >
+        {#snippet children(control)}
+          <Slider
+            id={control.id}
+            aria-labelledby={control.labelId}
+            aria-describedby={control.describedBy}
+            invalid={control.invalid}
+            bind:value={store.segmentation.segmentSpanVariance}
+            min={FIDENZA_PARAM_SCHEMA.segmentSpanVariance.min}
+            max={FIDENZA_PARAM_SCHEMA.segmentSpanVariance.max}
+            step={FIDENZA_PARAM_SCHEMA.segmentSpanVariance.step}
+          />
+        {/snippet}
+      </Field>
+      <Field
+        label="Center body bias"
+        labelAs="span"
+        headerValue={fixedHeaderValue(store.segmentation.centerBodyBias, 2)}
+      >
+        {#snippet children(control)}
+          <Slider
+            id={control.id}
+            aria-labelledby={control.labelId}
+            aria-describedby={control.describedBy}
+            invalid={control.invalid}
+            bind:value={store.segmentation.centerBodyBias}
+            min={FIDENZA_PARAM_SCHEMA.centerBodyBias.min}
+            max={FIDENZA_PARAM_SCHEMA.centerBodyBias.max}
+            step={FIDENZA_PARAM_SCHEMA.centerBodyBias.step}
+          />
+        {/snippet}
+      </Field>
+      <Field
+        label="Symmetry"
+        labelAs="span"
+        headerValue={fixedHeaderValue(store.segmentation.segmentSymmetry, 2)}
+      >
+        {#snippet children(control)}
+          <Slider
+            id={control.id}
+            aria-labelledby={control.labelId}
+            aria-describedby={control.describedBy}
+            invalid={control.invalid}
+            bind:value={store.segmentation.segmentSymmetry}
+            min={FIDENZA_PARAM_SCHEMA.segmentSymmetry.min}
+            max={FIDENZA_PARAM_SCHEMA.segmentSymmetry.max}
+            step={FIDENZA_PARAM_SCHEMA.segmentSymmetry.step}
+          />
+        {/snippet}
+      </Field>
+    {/if}
+    <Field label="Curve order" labelAs="span">
+      {#snippet children(control)}
+        <SegmentedControl
+          aria-labelledby={control.labelId}
+          aria-describedby={control.describedBy}
+          value={store.segmentation.sortByWidth ? 'sorted' : 'spawned'}
+          options={sortByWidthOptions}
+          fullWidth
+          onchange={(value) => {
+            store.segmentation.sortByWidth = value === 'sorted';
+          }}
+        />
+      {/snippet}
+    </Field>
   </FieldGroup>
 
-  <SidebarCard>
-    <Field
-      label="Angle divisor"
-      labelAs="span"
-      headerValue={formattedHeaderValue(store.rendering.angleDivisor, (value) =>
-        value === 0 ? 'off' : String(value),
-      )}
-    >
+  <!-- ─── Rendering ──────────────────────────────────────────────────────── -->
+  <FieldGroup label="Rendering" variant="section">
+    <Field label="Render mode" labelAs="span">
       {#snippet children(control)}
-        <Slider
+        <Select
           id={control.id}
           aria-labelledby={control.labelId}
           aria-describedby={control.describedBy}
           invalid={control.invalid}
-          bind:value={store.rendering.angleDivisor}
-          min={FIDENZA_PARAM_SCHEMA.angleDivisor.min}
-          max={FIDENZA_PARAM_SCHEMA.angleDivisor.max}
-          step={FIDENZA_PARAM_SCHEMA.angleDivisor.step}
+          bind:value={store.rendering.renderMode}
+          options={renderModeOptions}
         />
       {/snippet}
     </Field>
-  </SidebarCard>
 
-  <SidebarCard>
-    <FieldGroup label="Shape settings">
-      <Field label="Scale preset" labelAs="span">
+    {#if store.rendering.renderMode === 'solid'}
+      <Field
+        label="Edge stroke weight"
+        labelAs="span"
+        headerValue={headerValue(store.rendering.edgeStrokeWeight)}
+      >
         {#snippet children(control)}
-          <Select
+          <Slider
             id={control.id}
             aria-labelledby={control.labelId}
             aria-describedby={control.describedBy}
             invalid={control.invalid}
-            value={store.shape.scalePreset}
-            options={scalePresetOptions}
-            onchange={applyScalePreset}
+            bind:value={store.rendering.edgeStrokeWeight}
+            min={FIDENZA_PARAM_SCHEMA.edgeStrokeWeight.min}
+            max={FIDENZA_PARAM_SCHEMA.edgeStrokeWeight.max}
+            step={FIDENZA_PARAM_SCHEMA.edgeStrokeWeight.step}
           />
         {/snippet}
       </Field>
-      {#if store.shape.uniformWidth}
+      {#if store.rendering.edgeStrokeWeight > 0}
         <Field
-          label="Uniform width value"
+          label="Edge stroke opacity"
           labelAs="span"
-          headerValue={headerValue(store.shape.uniformWidthValue)}
+          headerValue={headerValue(store.rendering.edgeStrokeOpacity, '%')}
         >
           {#snippet children(control)}
             <Slider
@@ -509,119 +897,94 @@
               aria-labelledby={control.labelId}
               aria-describedby={control.describedBy}
               invalid={control.invalid}
-              bind:value={store.shape.uniformWidthValue}
-              min={FIDENZA_PARAM_SCHEMA.uniformWidthValue.min}
-              max={FIDENZA_PARAM_SCHEMA.uniformWidthValue.max}
-              step={FIDENZA_PARAM_SCHEMA.uniformWidthValue.step}
-            />
-          {/snippet}
-        </Field>
-      {:else}
-        <Field label="Min width" labelAs="span" headerValue={headerValue(store.shape.minWidth)}>
-          {#snippet children(control)}
-            <Slider
-              id={control.id}
-              aria-labelledby={control.labelId}
-              aria-describedby={control.describedBy}
-              invalid={control.invalid}
-              bind:value={store.shape.minWidth}
-              min={FIDENZA_PARAM_SCHEMA.minWidth.min}
-              max={FIDENZA_PARAM_SCHEMA.minWidth.max}
-              step={FIDENZA_PARAM_SCHEMA.minWidth.step}
-            />
-          {/snippet}
-        </Field>
-        <Field label="Max width" labelAs="span" headerValue={headerValue(store.shape.maxWidth)}>
-          {#snippet children(control)}
-            <Slider
-              id={control.id}
-              aria-labelledby={control.labelId}
-              aria-describedby={control.describedBy}
-              invalid={control.invalid}
-              bind:value={store.shape.maxWidth}
-              min={FIDENZA_PARAM_SCHEMA.maxWidth.min}
-              max={FIDENZA_PARAM_SCHEMA.maxWidth.max}
-              step={FIDENZA_PARAM_SCHEMA.maxWidth.step}
-            />
-          {/snippet}
-        </Field>
-        <Field
-          label="Width skew"
-          labelAs="span"
-          headerValue={fixedHeaderValue(store.shape.widthSkew, 1)}
-        >
-          {#snippet children(control)}
-            <Slider
-              id={control.id}
-              aria-labelledby={control.labelId}
-              aria-describedby={control.describedBy}
-              invalid={control.invalid}
-              bind:value={store.shape.widthSkew}
-              min={FIDENZA_PARAM_SCHEMA.widthSkew.min}
-              max={FIDENZA_PARAM_SCHEMA.widthSkew.max}
-              step={FIDENZA_PARAM_SCHEMA.widthSkew.step}
-              origin="center"
+              bind:value={store.rendering.edgeStrokeOpacity}
+              min={FIDENZA_PARAM_SCHEMA.edgeStrokeOpacity.min}
+              max={FIDENZA_PARAM_SCHEMA.edgeStrokeOpacity.max}
+              step={FIDENZA_PARAM_SCHEMA.edgeStrokeOpacity.step}
             />
           {/snippet}
         </Field>
       {/if}
-      <CardDivider />
-      <Field label="Step length" labelAs="span" headerValue={headerValue(store.shape.stepLength)}>
+      <Field
+        label="Boil amount"
+        labelAs="span"
+        headerValue={headerValue(store.rendering.boilAmount)}
+      >
         {#snippet children(control)}
           <Slider
             id={control.id}
             aria-labelledby={control.labelId}
             aria-describedby={control.describedBy}
             invalid={control.invalid}
-            bind:value={store.shape.stepLength}
-            min={FIDENZA_PARAM_SCHEMA.stepLength.min}
-            max={FIDENZA_PARAM_SCHEMA.stepLength.max}
-            step={FIDENZA_PARAM_SCHEMA.stepLength.step}
+            bind:value={store.rendering.boilAmount}
+            min={FIDENZA_PARAM_SCHEMA.boilAmount.min}
+            max={FIDENZA_PARAM_SCHEMA.boilAmount.max}
+            step={FIDENZA_PARAM_SCHEMA.boilAmount.step}
           />
         {/snippet}
       </Field>
-      <Field label="Max steps" labelAs="span" headerValue={headerValue(store.shape.maxSteps)}>
+    {/if}
+
+    {#if store.rendering.renderMode === 'brush' || store.rendering.renderMode === 'strands'}
+      <Field
+        label="Brush density"
+        labelAs="span"
+        headerValue={fixedHeaderValue(store.rendering.brushDensity, 1)}
+      >
         {#snippet children(control)}
           <Slider
             id={control.id}
             aria-labelledby={control.labelId}
             aria-describedby={control.describedBy}
             invalid={control.invalid}
-            bind:value={store.shape.maxSteps}
-            min={FIDENZA_PARAM_SCHEMA.maxSteps.min}
-            max={FIDENZA_PARAM_SCHEMA.maxSteps.max}
-            step={FIDENZA_PARAM_SCHEMA.maxSteps.step}
+            bind:value={store.rendering.brushDensity}
+            min={FIDENZA_PARAM_SCHEMA.brushDensity.min}
+            max={FIDENZA_PARAM_SCHEMA.brushDensity.max}
+            step={FIDENZA_PARAM_SCHEMA.brushDensity.step}
           />
         {/snippet}
       </Field>
-      <CardDivider />
-      <Field label="Collision mode" labelAs="span">
+      <Field
+        label="Brush noise"
+        labelAs="span"
+        headerValue={headerValue(store.rendering.brushNoise)}
+      >
         {#snippet children(control)}
-          <Select
+          <Slider
             id={control.id}
             aria-labelledby={control.labelId}
             aria-describedby={control.describedBy}
             invalid={control.invalid}
-            bind:value={store.shape.collisionMode}
-            options={collisionModeOptions}
+            bind:value={store.rendering.brushNoise}
+            min={FIDENZA_PARAM_SCHEMA.brushNoise.min}
+            max={FIDENZA_PARAM_SCHEMA.brushNoise.max}
+            step={FIDENZA_PARAM_SCHEMA.brushNoise.step}
           />
         {/snippet}
       </Field>
-      <Field label="Sort by width" labelAs="span">
+      <Field
+        label="Brush opacity"
+        labelAs="span"
+        headerValue={headerValue(store.rendering.brushOpacity, '%')}
+      >
         {#snippet children(control)}
-          <ToggleSwitch
+          <Slider
             id={control.id}
             aria-labelledby={control.labelId}
             aria-describedby={control.describedBy}
-            bind:checked={store.segmentation.sortByWidth}
+            invalid={control.invalid}
+            bind:value={store.rendering.brushOpacity}
+            min={FIDENZA_PARAM_SCHEMA.brushOpacity.min}
+            max={FIDENZA_PARAM_SCHEMA.brushOpacity.max}
+            step={FIDENZA_PARAM_SCHEMA.brushOpacity.step}
           />
         {/snippet}
       </Field>
-      {#if store.shape.collisionMode === 'noOverlap'}
+      {#if store.rendering.renderMode === 'brush'}
         <Field
-          label="Collision margin"
+          label="Brush span jitter"
           labelAs="span"
-          headerValue={headerValue(store.shape.collisionMargin)}
+          headerValue={fixedHeaderValue(store.rendering.brushSpanJitter, 2)}
         >
           {#snippet children(control)}
             <Slider
@@ -629,288 +992,68 @@
               aria-labelledby={control.labelId}
               aria-describedby={control.describedBy}
               invalid={control.invalid}
-              bind:value={store.shape.collisionMargin}
-              min={FIDENZA_PARAM_SCHEMA.collisionMargin.min}
-              max={FIDENZA_PARAM_SCHEMA.collisionMargin.max}
-              step={FIDENZA_PARAM_SCHEMA.collisionMargin.step}
+              bind:value={store.rendering.brushSpanJitter}
+              min={FIDENZA_PARAM_SCHEMA.brushSpanJitter.min}
+              max={FIDENZA_PARAM_SCHEMA.brushSpanJitter.max}
+              step={FIDENZA_PARAM_SCHEMA.brushSpanJitter.step}
+            />
+          {/snippet}
+        </Field>
+        <Field
+          label="Brush boil"
+          labelAs="span"
+          headerValue={fixedHeaderValue(store.rendering.brushBoil, 2)}
+        >
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              aria-describedby={control.describedBy}
+              invalid={control.invalid}
+              bind:value={store.rendering.brushBoil}
+              min={FIDENZA_PARAM_SCHEMA.brushBoil.min}
+              max={FIDENZA_PARAM_SCHEMA.brushBoil.max}
+              step={FIDENZA_PARAM_SCHEMA.brushBoil.step}
             />
           {/snippet}
         </Field>
       {/if}
-      <CardDivider />
-      <Field
-        label="Spawn attempts"
-        labelAs="span"
-        headerValue={headerValue(store.shape.maxSpawnAttempts)}
-      >
-        {#snippet children(control)}
-          <Slider
-            id={control.id}
-            aria-labelledby={control.labelId}
-            aria-describedby={control.describedBy}
-            invalid={control.invalid}
-            bind:value={store.shape.maxSpawnAttempts}
-            min={FIDENZA_PARAM_SCHEMA.maxSpawnAttempts.min}
-            max={FIDENZA_PARAM_SCHEMA.maxSpawnAttempts.max}
-            step={FIDENZA_PARAM_SCHEMA.maxSpawnAttempts.step}
-          />
-        {/snippet}
-      </Field>
-      <Field
-        label="Min curve length"
-        labelAs="span"
-        headerValue={headerValue(store.shape.minCurveLength)}
-      >
-        {#snippet children(control)}
-          <Slider
-            id={control.id}
-            aria-labelledby={control.labelId}
-            aria-describedby={control.describedBy}
-            invalid={control.invalid}
-            bind:value={store.shape.minCurveLength}
-            min={FIDENZA_PARAM_SCHEMA.minCurveLength.min}
-            max={FIDENZA_PARAM_SCHEMA.minCurveLength.max}
-            step={FIDENZA_PARAM_SCHEMA.minCurveLength.step}
-          />
-        {/snippet}
-      </Field>
-    </FieldGroup>
-  </SidebarCard>
-</CollapsibleSection>
-
-<!-- ─── Segmentation ──────────────────────────────────────────────────────── -->
-<FieldGroup label="Segmentation" variant="section">
-  <Field label="Mode" labelAs="span">
-    {#snippet children(control)}
-      <Select
-        id={control.id}
-        aria-labelledby={control.labelId}
-        aria-describedby={control.describedBy}
-        invalid={control.invalid}
-        bind:value={store.segmentation.segmentMode}
-        options={segmentModeOptions}
-      />
-    {/snippet}
-  </Field>
-  {#if store.segmentation.segmentMode === 'square'}
-    <div class="formula-hint">
-      Segments are tiled along the curve with a target length close to the rendered curve width.
-    </div>
-  {:else if store.segmentation.segmentMode === 'singleBody'}
-    <div class="formula-hint">The whole curve is treated as one continuous painted body.</div>
-  {:else if store.segmentation.segmentMode === 'chunkedBlocks'}
-    <Field
-      label="Chunk length"
-      labelAs="span"
-      headerValue={{
-        value: store.segmentation.chunkMinScale,
-        format: () =>
-          `${store.segmentation.chunkMinScale.toFixed(2)}x - ${store.segmentation.chunkMaxScale.toFixed(2)}x`,
-      }}
-    >
-      {#snippet children(control)}
-        <Slider
-          id={control.id}
-          aria-labelledby={control.labelId}
-          aria-describedby={control.describedBy}
-          invalid={control.invalid}
-          range
-          bind:valueLow={store.segmentation.chunkMinScale}
-          bind:valueHigh={store.segmentation.chunkMaxScale}
-          min={FIDENZA_PARAM_SCHEMA.chunkMinScale.min}
-          max={FIDENZA_PARAM_SCHEMA.chunkMaxScale.max}
-          step={FIDENZA_PARAM_SCHEMA.chunkMaxScale.step}
-        />
-      {/snippet}
-    </Field>
-    <Field
-      label="Chunk skew"
-      labelAs="span"
-      headerValue={fixedHeaderValue(store.segmentation.chunkSkew, 1)}
-    >
-      {#snippet children(control)}
-        <Slider
-          id={control.id}
-          aria-labelledby={control.labelId}
-          aria-describedby={control.describedBy}
-          invalid={control.invalid}
-          bind:value={store.segmentation.chunkSkew}
-          min={FIDENZA_PARAM_SCHEMA.chunkSkew.min}
-          max={FIDENZA_PARAM_SCHEMA.chunkSkew.max}
-          step={FIDENZA_PARAM_SCHEMA.chunkSkew.step}
-          origin="center"
-        />
-      {/snippet}
-    </Field>
-  {:else}
-    <Field
-      label="Segments per side"
-      labelAs="span"
-      headerValue={headerValue(store.segmentation.segmentCountPerSide)}
-    >
-      {#snippet children(control)}
-        <Slider
-          id={control.id}
-          aria-labelledby={control.labelId}
-          aria-describedby={control.describedBy}
-          invalid={control.invalid}
-          bind:value={store.segmentation.segmentCountPerSide}
-          min={FIDENZA_PARAM_SCHEMA.segmentCountPerSide.min}
-          max={FIDENZA_PARAM_SCHEMA.segmentCountPerSide.max}
-          step={FIDENZA_PARAM_SCHEMA.segmentCountPerSide.step}
-        />
-      {/snippet}
-    </Field>
-    <Field
-      label="Segment span"
-      labelAs="span"
-      headerValue={fixedHeaderValue(store.segmentation.segmentSpan, 2)}
-    >
-      {#snippet children(control)}
-        <Slider
-          id={control.id}
-          aria-labelledby={control.labelId}
-          aria-describedby={control.describedBy}
-          invalid={control.invalid}
-          bind:value={store.segmentation.segmentSpan}
-          min={FIDENZA_PARAM_SCHEMA.segmentSpan.min}
-          max={FIDENZA_PARAM_SCHEMA.segmentSpan.max}
-          step={FIDENZA_PARAM_SCHEMA.segmentSpan.step}
-        />
-      {/snippet}
-    </Field>
-    <Field
-      label="Segment variance"
-      labelAs="span"
-      headerValue={fixedHeaderValue(store.segmentation.segmentSpanVariance, 2)}
-    >
-      {#snippet children(control)}
-        <Slider
-          id={control.id}
-          aria-labelledby={control.labelId}
-          aria-describedby={control.describedBy}
-          invalid={control.invalid}
-          bind:value={store.segmentation.segmentSpanVariance}
-          min={FIDENZA_PARAM_SCHEMA.segmentSpanVariance.min}
-          max={FIDENZA_PARAM_SCHEMA.segmentSpanVariance.max}
-          step={FIDENZA_PARAM_SCHEMA.segmentSpanVariance.step}
-        />
-      {/snippet}
-    </Field>
-    <Field
-      label="Center body bias"
-      labelAs="span"
-      headerValue={fixedHeaderValue(store.segmentation.centerBodyBias, 2)}
-    >
-      {#snippet children(control)}
-        <Slider
-          id={control.id}
-          aria-labelledby={control.labelId}
-          aria-describedby={control.describedBy}
-          invalid={control.invalid}
-          bind:value={store.segmentation.centerBodyBias}
-          min={FIDENZA_PARAM_SCHEMA.centerBodyBias.min}
-          max={FIDENZA_PARAM_SCHEMA.centerBodyBias.max}
-          step={FIDENZA_PARAM_SCHEMA.centerBodyBias.step}
-        />
-      {/snippet}
-    </Field>
-    <Field
-      label="Symmetry"
-      labelAs="span"
-      headerValue={fixedHeaderValue(store.segmentation.segmentSymmetry, 2)}
-    >
-      {#snippet children(control)}
-        <Slider
-          id={control.id}
-          aria-labelledby={control.labelId}
-          aria-describedby={control.describedBy}
-          invalid={control.invalid}
-          bind:value={store.segmentation.segmentSymmetry}
-          min={FIDENZA_PARAM_SCHEMA.segmentSymmetry.min}
-          max={FIDENZA_PARAM_SCHEMA.segmentSymmetry.max}
-          step={FIDENZA_PARAM_SCHEMA.segmentSymmetry.step}
-        />
-      {/snippet}
-    </Field>
-  {/if}
-</FieldGroup>
-
-<!-- ─── Rendering ────────────────────────────────────────────────────────── -->
-<FieldGroup label="Rendering" variant="section">
-  <Field label="Render mode" labelAs="span">
-    {#snippet children(control)}
-      <Select
-        id={control.id}
-        aria-labelledby={control.labelId}
-        aria-describedby={control.describedBy}
-        invalid={control.invalid}
-        bind:value={store.rendering.renderMode}
-        options={renderModeOptions}
-      />
-    {/snippet}
-  </Field>
-
-  {#if store.rendering.renderMode === 'solid'}
-    <Field
-      label="Edge stroke weight"
-      labelAs="span"
-      headerValue={headerValue(store.rendering.edgeStrokeWeight)}
-    >
-      {#snippet children(control)}
-        <Slider
-          id={control.id}
-          aria-labelledby={control.labelId}
-          aria-describedby={control.describedBy}
-          invalid={control.invalid}
-          bind:value={store.rendering.edgeStrokeWeight}
-          min={FIDENZA_PARAM_SCHEMA.edgeStrokeWeight.min}
-          max={FIDENZA_PARAM_SCHEMA.edgeStrokeWeight.max}
-          step={FIDENZA_PARAM_SCHEMA.edgeStrokeWeight.step}
-        />
-      {/snippet}
-    </Field>
-    {#if store.rendering.edgeStrokeWeight > 0}
-      <Field
-        label="Edge stroke opacity"
-        labelAs="span"
-        headerValue={headerValue(store.rendering.edgeStrokeOpacity, '%')}
-      >
-        {#snippet children(control)}
-          <Slider
-            id={control.id}
-            aria-labelledby={control.labelId}
-            aria-describedby={control.describedBy}
-            invalid={control.invalid}
-            bind:value={store.rendering.edgeStrokeOpacity}
-            min={FIDENZA_PARAM_SCHEMA.edgeStrokeOpacity.min}
-            max={FIDENZA_PARAM_SCHEMA.edgeStrokeOpacity.max}
-            step={FIDENZA_PARAM_SCHEMA.edgeStrokeOpacity.step}
-          />
-        {/snippet}
-      </Field>
     {/if}
-    <Field label="Boil amount" labelAs="span" headerValue={headerValue(store.rendering.boilAmount)}>
+  </FieldGroup>
+
+  <!-- ─── Appearance ─────────────────────────────────────────────────────── -->
+  <FieldGroup label="Appearance" variant="section">
+    <Field label="Palette" labelAs="span">
       {#snippet children(control)}
-        <Slider
+        <Select
           id={control.id}
           aria-labelledby={control.labelId}
           aria-describedby={control.describedBy}
           invalid={control.invalid}
-          bind:value={store.rendering.boilAmount}
-          min={FIDENZA_PARAM_SCHEMA.boilAmount.min}
-          max={FIDENZA_PARAM_SCHEMA.boilAmount.max}
-          step={FIDENZA_PARAM_SCHEMA.boilAmount.step}
+          bind:value={store.appearance.paletteKey}
+          options={paletteOptions}
         />
       {/snippet}
     </Field>
-  {/if}
+    <Field label="Texture" labelAs="span">
+      {#snippet children(control)}
+        <Select
+          id={control.id}
+          aria-labelledby={control.labelId}
+          aria-describedby={control.describedBy}
+          invalid={control.invalid}
+          bind:value={store.appearance.texture}
+          options={textureOptions}
+        />
+      {/snippet}
+    </Field>
+  </FieldGroup>
 
-  {#if store.rendering.renderMode === 'brush' || store.rendering.renderMode === 'strands'}
+  <FieldGroup label="Canvas" variant="section">
     <Field
-      label="Brush density"
+      label="Canvas width"
       labelAs="span"
-      headerValue={fixedHeaderValue(store.rendering.brushDensity, 1)}
+      headerValue={headerValue(store.shape.canvasWidth, 'px')}
     >
       {#snippet children(control)}
         <Slider
@@ -918,31 +1061,17 @@
           aria-labelledby={control.labelId}
           aria-describedby={control.describedBy}
           invalid={control.invalid}
-          bind:value={store.rendering.brushDensity}
-          min={FIDENZA_PARAM_SCHEMA.brushDensity.min}
-          max={FIDENZA_PARAM_SCHEMA.brushDensity.max}
-          step={FIDENZA_PARAM_SCHEMA.brushDensity.step}
-        />
-      {/snippet}
-    </Field>
-    <Field label="Brush noise" labelAs="span" headerValue={headerValue(store.rendering.brushNoise)}>
-      {#snippet children(control)}
-        <Slider
-          id={control.id}
-          aria-labelledby={control.labelId}
-          aria-describedby={control.describedBy}
-          invalid={control.invalid}
-          bind:value={store.rendering.brushNoise}
-          min={FIDENZA_PARAM_SCHEMA.brushNoise.min}
-          max={FIDENZA_PARAM_SCHEMA.brushNoise.max}
-          step={FIDENZA_PARAM_SCHEMA.brushNoise.step}
+          bind:value={store.shape.canvasWidth}
+          min={FIDENZA_PARAM_SCHEMA.canvasWidth.min}
+          max={FIDENZA_PARAM_SCHEMA.canvasWidth.max}
+          step={FIDENZA_PARAM_SCHEMA.canvasWidth.step}
         />
       {/snippet}
     </Field>
     <Field
-      label="Brush opacity"
+      label="Canvas height"
       labelAs="span"
-      headerValue={headerValue(store.rendering.brushOpacity, '%')}
+      headerValue={headerValue(store.shape.canvasHeight, 'px')}
     >
       {#snippet children(control)}
         <Slider
@@ -950,149 +1079,70 @@
           aria-labelledby={control.labelId}
           aria-describedby={control.describedBy}
           invalid={control.invalid}
-          bind:value={store.rendering.brushOpacity}
-          min={FIDENZA_PARAM_SCHEMA.brushOpacity.min}
-          max={FIDENZA_PARAM_SCHEMA.brushOpacity.max}
-          step={FIDENZA_PARAM_SCHEMA.brushOpacity.step}
+          bind:value={store.shape.canvasHeight}
+          min={FIDENZA_PARAM_SCHEMA.canvasHeight.min}
+          max={FIDENZA_PARAM_SCHEMA.canvasHeight.max}
+          step={FIDENZA_PARAM_SCHEMA.canvasHeight.step}
         />
       {/snippet}
     </Field>
-    {#if store.rendering.renderMode === 'brush'}
-      <Field
-        label="Brush span jitter"
-        labelAs="span"
-        headerValue={fixedHeaderValue(store.rendering.brushSpanJitter, 2)}
-      >
-        {#snippet children(control)}
-          <Slider
-            id={control.id}
-            aria-labelledby={control.labelId}
-            aria-describedby={control.describedBy}
-            invalid={control.invalid}
-            bind:value={store.rendering.brushSpanJitter}
-            min={FIDENZA_PARAM_SCHEMA.brushSpanJitter.min}
-            max={FIDENZA_PARAM_SCHEMA.brushSpanJitter.max}
-            step={FIDENZA_PARAM_SCHEMA.brushSpanJitter.step}
-          />
-        {/snippet}
-      </Field>
-      <Field
-        label="Brush boil"
-        labelAs="span"
-        headerValue={fixedHeaderValue(store.rendering.brushBoil, 2)}
-      >
-        {#snippet children(control)}
-          <Slider
-            id={control.id}
-            aria-labelledby={control.labelId}
-            aria-describedby={control.describedBy}
-            invalid={control.invalid}
-            bind:value={store.rendering.brushBoil}
-            min={FIDENZA_PARAM_SCHEMA.brushBoil.min}
-            max={FIDENZA_PARAM_SCHEMA.brushBoil.max}
-            step={FIDENZA_PARAM_SCHEMA.brushBoil.step}
-          />
-        {/snippet}
-      </Field>
-    {/if}
-  {/if}
-</FieldGroup>
+    <CardDivider />
+    <Field label="Border width" labelAs="span" headerValue={headerValue(store.shape.borderWidth)}>
+      {#snippet children(control)}
+        <Slider
+          id={control.id}
+          aria-labelledby={control.labelId}
+          aria-describedby={control.describedBy}
+          invalid={control.invalid}
+          bind:value={store.shape.borderWidth}
+          min={FIDENZA_PARAM_SCHEMA.borderWidth.min}
+          max={FIDENZA_PARAM_SCHEMA.borderWidth.max}
+          step={FIDENZA_PARAM_SCHEMA.borderWidth.step}
+        />
+      {/snippet}
+    </Field>
+    <Field label="Margin inset" labelAs="span" headerValue={headerValue(store.shape.marginInset)}>
+      {#snippet children(control)}
+        <Slider
+          id={control.id}
+          aria-labelledby={control.labelId}
+          aria-describedby={control.describedBy}
+          invalid={control.invalid}
+          bind:value={store.shape.marginInset}
+          min={FIDENZA_PARAM_SCHEMA.marginInset.min}
+          max={FIDENZA_PARAM_SCHEMA.marginInset.max}
+          step={FIDENZA_PARAM_SCHEMA.marginInset.step}
+        />
+      {/snippet}
+    </Field>
+    <Field label="Edge bleed" labelAs="span" headerValue={headerValue(store.shape.edgeBleed)}>
+      {#snippet children(control)}
+        <Slider
+          id={control.id}
+          aria-labelledby={control.labelId}
+          aria-describedby={control.describedBy}
+          invalid={control.invalid}
+          bind:value={store.shape.edgeBleed}
+          min={FIDENZA_PARAM_SCHEMA.edgeBleed.min}
+          max={FIDENZA_PARAM_SCHEMA.edgeBleed.max}
+          step={FIDENZA_PARAM_SCHEMA.edgeBleed.step}
+        />
+      {/snippet}
+    </Field>
+  </FieldGroup>
 
-<!-- ─── Appearance ───────────────────────────────────────────────────────── -->
-<FieldGroup label="Appearance" variant="section">
-  <Field label="Palette" labelAs="span">
-    {#snippet children(control)}
-      <Select
-        id={control.id}
-        aria-labelledby={control.labelId}
-        aria-describedby={control.describedBy}
-        invalid={control.invalid}
-        bind:value={store.appearance.paletteKey}
-        options={paletteOptions}
-      />
-    {/snippet}
-  </Field>
-  <Field label="Texture" labelAs="span">
-    {#snippet children(control)}
-      <Select
-        id={control.id}
-        aria-labelledby={control.labelId}
-        aria-describedby={control.describedBy}
-        invalid={control.invalid}
-        bind:value={store.appearance.texture}
-        options={textureOptions}
-      />
-    {/snippet}
-  </Field>
-</FieldGroup>
-
-<FieldGroup label="Canvas" variant="section">
-  <Field
-    label="Canvas width"
-    labelAs="span"
-    headerValue={headerValue(store.shape.canvasWidth, 'px')}
-  >
-    {#snippet children(control)}
-      <Slider
-        id={control.id}
-        aria-labelledby={control.labelId}
-        aria-describedby={control.describedBy}
-        invalid={control.invalid}
-        bind:value={store.shape.canvasWidth}
-        min={FIDENZA_PARAM_SCHEMA.canvasWidth.min}
-        max={FIDENZA_PARAM_SCHEMA.canvasWidth.max}
-        step={FIDENZA_PARAM_SCHEMA.canvasWidth.step}
-      />
-    {/snippet}
-  </Field>
-  <Field
-    label="Canvas height"
-    labelAs="span"
-    headerValue={headerValue(store.shape.canvasHeight, 'px')}
-  >
-    {#snippet children(control)}
-      <Slider
-        id={control.id}
-        aria-labelledby={control.labelId}
-        aria-describedby={control.describedBy}
-        invalid={control.invalid}
-        bind:value={store.shape.canvasHeight}
-        min={FIDENZA_PARAM_SCHEMA.canvasHeight.min}
-        max={FIDENZA_PARAM_SCHEMA.canvasHeight.max}
-        step={FIDENZA_PARAM_SCHEMA.canvasHeight.step}
-      />
-    {/snippet}
-  </Field>
-  <CardDivider />
-  <Field label="Border width" labelAs="span" headerValue={headerValue(store.shape.borderWidth)}>
-    {#snippet children(control)}
-      <Slider
-        id={control.id}
-        aria-labelledby={control.labelId}
-        aria-describedby={control.describedBy}
-        invalid={control.invalid}
-        bind:value={store.shape.borderWidth}
-        min={FIDENZA_PARAM_SCHEMA.borderWidth.min}
-        max={FIDENZA_PARAM_SCHEMA.borderWidth.max}
-        step={FIDENZA_PARAM_SCHEMA.borderWidth.step}
-      />
-    {/snippet}
-  </Field>
-  <Field label="Margin inset" labelAs="span" headerValue={headerValue(store.shape.marginInset)}>
-    {#snippet children(control)}
-      <Slider
-        id={control.id}
-        aria-labelledby={control.labelId}
-        aria-describedby={control.describedBy}
-        invalid={control.invalid}
-        bind:value={store.shape.marginInset}
-        min={FIDENZA_PARAM_SCHEMA.marginInset.min}
-        max={FIDENZA_PARAM_SCHEMA.marginInset.max}
-        step={FIDENZA_PARAM_SCHEMA.marginInset.step}
-      />
-    {/snippet}
-  </Field>
-</FieldGroup>
+  <!-- ─── Actions ─────────────────────────────────────────────────────────── -->
+  <div class="actions">
+    <ButtonGroup fullWidth>
+      {#if onExportPng}
+        <Button onclick={onExportPng}>Export PNG</Button>
+      {/if}
+      {#if onExportSvg}
+        <Button onclick={onExportSvg}>Export SVG</Button>
+      {/if}
+    </ButtonGroup>
+  </div>
+</div>
 
 <FormulaPickerModal
   open={formulaPickerLayer !== null}
@@ -1107,43 +1157,23 @@
   }}
 />
 
-<!-- ─── Actions ───────────────────────────────────────────────────────────── -->
-<div class="actions">
-  <Button variant="full" onclick={onRegenerate}>Regenerate</Button>
-  <ButtonGroup fullWidth>
-    {#if onExportPng}
-      <Button onclick={onExportPng}>Export PNG</Button>
-    {/if}
-    {#if onExportSvg}
-      <Button onclick={onExportSvg}>Export SVG</Button>
-    {/if}
-  </ButtonGroup>
-</div>
-
 <style>
+  .expert-stack,
+  .shape-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 1.4rem;
+  }
+
   .add-row,
   .remove-row {
     padding: 0.4rem 0 0;
   }
 
-  .seed-readout {
-    display: flex;
-    align-items: center;
-    min-height: 4rem;
-    padding: 0.6rem 0.8rem;
-    border: 1px solid var(--border-control);
-    border-radius: var(--radius-sm);
-    background: var(--bg);
+  .variation-status {
     font-size: 1.1rem;
-    color: var(--text);
-  }
-
-  .seed-readout code {
-    font-family: var(--font-sans);
-  }
-
-  .seed-secondary-action {
-    padding-top: 0.6rem;
+    line-height: 1.5;
+    color: var(--text-muted);
   }
 
   .actions {

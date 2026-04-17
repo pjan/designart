@@ -53,6 +53,8 @@ function getSchemaValue(p: ReturnType<typeof createFidenzaParams>, key: keyof ty
       return p.rendering.boilAmount;
     case 'marginInset':
       return p.shape.marginInset;
+    case 'edgeBleed':
+      return p.shape.edgeBleed;
     case 'brushDensity':
       return p.rendering.brushDensity;
     case 'brushNoise':
@@ -151,6 +153,7 @@ describe('createFidenzaParams', () => {
     const p = createFidenzaParams();
     expect(p.shape.uniformWidth).toBe(false);
     expect(p.shape.uniformWidthValue).toBe(30);
+    expect(p.shape.edgeBleed).toBe(0);
     expect(p.segmentation.segmentMode).toBe('standard');
     expect(p.segmentation.chunkMinScale).toBe(1);
     expect(p.segmentation.chunkMaxScale).toBe(5);
@@ -234,6 +237,11 @@ describe('FIDENZA_PARAM_SCHEMA', () => {
     expect(FIDENZA_PARAM_SCHEMA).toHaveProperty('chunkMinScale');
     expect(FIDENZA_PARAM_SCHEMA).toHaveProperty('chunkMaxScale');
     expect(FIDENZA_PARAM_SCHEMA).toHaveProperty('chunkSkew');
+  });
+
+  it('has edgeBleed schema entry', () => {
+    expect(FIDENZA_PARAM_SCHEMA).toHaveProperty('edgeBleed');
+    expect(FIDENZA_PARAM_SCHEMA.edgeBleed.min).toBeLessThan(FIDENZA_PARAM_SCHEMA.edgeBleed.max);
   });
 
   it('maxGenerationTime is not in schema (safety valve, not user-facing)', () => {

@@ -124,6 +124,7 @@ interface EngineRuntimeParams {
   brushSpanJitter: number;
   brushBoil: number;
   marginInset: number;
+  edgeBleed: number;
   angleDivisor: number;
   uniformWidth: boolean;
   uniformWidthValue: number;
@@ -133,6 +134,44 @@ interface EngineRuntimeParams {
 export function skewedRandomWith(rnd: () => number, skew: number): number {
   const exponent = Math.pow(11, -skew);
   return Math.pow(rnd(), exponent);
+}
+
+export function curveSafeInset(
+  borderWidth: number,
+  marginInset: number,
+  edgeBleed: number,
+  stepLength: number,
+  curveWidth: number,
+): number {
+  return Math.max(
+    0,
+    borderWidth + marginInset + Math.max(stepLength, curveWidth / 2) - edgeBleed,
+  );
+}
+
+export function curveSafeBounds(params: {
+  canvasWidth: number;
+  canvasHeight: number;
+  borderWidth: number;
+  marginInset: number;
+  edgeBleed: number;
+  stepLength: number;
+  curveWidth: number;
+}): { minX: number; maxX: number; minY: number; maxY: number } {
+  const inset = curveSafeInset(
+    params.borderWidth,
+    params.marginInset,
+    params.edgeBleed,
+    params.stepLength,
+    params.curveWidth,
+  );
+
+  return {
+    minX: inset,
+    maxX: params.canvasWidth - inset,
+    minY: inset,
+    maxY: params.canvasHeight - inset,
+  };
 }
 
 export function createSegmentRanges(params: {
@@ -588,6 +627,7 @@ function normalizeEngineParams(params: Readonly<FidenzaParams>): EngineRuntimePa
     brushSpanJitter: params.rendering.brushSpanJitter,
     brushBoil: params.rendering.brushBoil,
     marginInset: params.shape.marginInset,
+    edgeBleed: params.shape.edgeBleed,
     angleDivisor: params.rendering.angleDivisor,
     uniformWidth: params.shape.uniformWidth,
     uniformWidthValue: params.shape.uniformWidthValue,
@@ -1589,6 +1629,42 @@ export function createSketch(
       return false;
     }
 
+    function isPointInsideSafeBounds(pt: Point, curveWidth: number): boolean {
+      const bounds = curveSafeBounds({
+        canvasWidth: ps.canvasWidth,
+        canvasHeight: ps.canvasHeight,
+        borderWidth: ps.borderWidth,
+        marginInset: ps.marginInset,
+        edgeBleed: ps.edgeBleed,
+        stepLength: ps.stepLength,
+        curveWidth,
+      });
+
+      return (
+        pt.x >= bounds.minX &&
+        pt.x <= bounds.maxX &&
+        pt.y >= bounds.minY &&
+        pt.y <= bounds.maxY
+      );
+    }
+
+    function isPointNearSafeBoundary(pt: Point, curveWidth: number): boolean {
+      const inset = curveSafeInset(
+        ps.borderWidth,
+        ps.marginInset,
+        ps.edgeBleed,
+        ps.stepLength,
+        curveWidth,
+      );
+
+      return (
+        pt.x <= inset ||
+        pt.x >= ps.canvasWidth - inset ||
+        pt.y <= inset ||
+        pt.y >= ps.canvasHeight - inset
+      );
+    }
+
     // --- Curve Class ---
 
     class Curve {
@@ -1618,12 +1694,7 @@ export function createSketch(
         const nx = last.x + p.cos(angle) * ps.stepLength;
         const ny = last.y + p.sin(angle) * ps.stepLength;
 
-        if (
-          nx < ps.borderWidth ||
-          nx > ps.canvasWidth - ps.borderWidth ||
-          ny < ps.borderWidth ||
-          ny > ps.canvasHeight - ps.borderWidth
-        ) {
+        if (!isPointInsideSafeBounds({ x: nx, y: ny }, this.width)) {
           this.alive = false;
           return false;
         }
@@ -1696,12 +1767,7 @@ export function createSketch(
         const nx = first.x - p.cos(angle) * ps.stepLength;
         const ny = first.y - p.sin(angle) * ps.stepLength;
 
-        if (
-          nx < ps.borderWidth ||
-          nx > ps.canvasWidth - ps.borderWidth ||
-          ny < ps.borderWidth ||
-          ny > ps.canvasHeight - ps.borderWidth
-        ) {
+        if (!isPointInsideSafeBounds({ x: nx, y: ny }, this.width)) {
           this.alive = false;
           return false;
         }
@@ -2205,12 +2271,7 @@ export function createSketch(
         const nx = last.x + p.cos(angle) * ps.stepLength;
         const ny = last.y + p.sin(angle) * ps.stepLength;
 
-        if (
-          nx < ps.borderWidth ||
-          nx > ps.canvasWidth - ps.borderWidth ||
-          ny < ps.borderWidth ||
-          ny > ps.canvasHeight - ps.borderWidth
-        ) {
+        if (!isPointInsideSafeBounds({ x: nx, y: ny }, curveWidth)) {
           return false;
         }
 
@@ -2250,19 +2311,28 @@ export function createSketch(
       let curveId = 0;
       let consecutiveFailures = 0;
       let totalAttempts = 0;
-      const bw = ps.borderWidth;
-      const spawnInset = Math.max(bw, ps.marginInset + bw);
-      const spawnW = ps.canvasWidth - spawnInset * 2;
-      const spawnH = ps.canvasHeight - spawnInset * 2;
-      const spawnOffset = spawnInset;
       const startTime = Date.now();
 
       while (consecutiveFailures < ps.maxSpawnAttempts) {
         if (Date.now() - startTime > ps.maxGenerationTime) break;
         if (++totalAttempts > ps.maxSpawnAttempts) break;
-        const x = p.random(spawnOffset, spawnOffset + spawnW);
-        const y = p.random(spawnOffset, spawnOffset + spawnH);
         const w = randomWidth();
+        const bounds = curveSafeBounds({
+          canvasWidth: ps.canvasWidth,
+          canvasHeight: ps.canvasHeight,
+          borderWidth: ps.borderWidth,
+          marginInset: ps.marginInset,
+          edgeBleed: ps.edgeBleed,
+          stepLength: ps.stepLength,
+          curveWidth: w,
+        });
+
+        if (bounds.minX >= bounds.maxX || bounds.minY >= bounds.maxY) {
+          break;
+        }
+
+        const x = p.random(bounds.minX, bounds.maxX);
+        const y = p.random(bounds.minY, bounds.maxY);
 
         if (!testGrow(x, y, w, curveId)) {
           consecutiveFailures++;
@@ -2280,18 +2350,11 @@ export function createSketch(
           if (!curve.growBackward()) break;
         }
 
-        const borderTol = Math.max(ps.stepLength, curve.width / 2);
-        const nearBorder = (pt: Point): boolean =>
-          pt.x <= bw + borderTol ||
-          pt.x >= ps.canvasWidth - bw - borderTol ||
-          pt.y <= bw + borderTol ||
-          pt.y >= ps.canvasHeight - bw - borderTol;
-
         const firstPt = curve.points[0];
         const lastPt = curve.points[curve.points.length - 1];
         const touchesBorder =
-          (firstPt !== undefined && nearBorder(firstPt)) ||
-          (lastPt !== undefined && nearBorder(lastPt));
+          (firstPt !== undefined && isPointNearSafeBoundary(firstPt, curve.width)) ||
+          (lastPt !== undefined && isPointNearSafeBoundary(lastPt, curve.width));
 
         if (
           curve.points.length >= ps.minCurveLength ||

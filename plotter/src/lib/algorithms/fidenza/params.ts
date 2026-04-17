@@ -64,6 +64,7 @@ export interface FidenzaShapeState {
   widthSkew: number;
   collisionMargin: number;
   marginInset: number;
+  edgeBleed: number;
   uniformWidth: boolean;
   uniformWidthValue: number;
 }
@@ -144,6 +145,7 @@ type NumericFidenzaKeys =
   | 'edgeStrokeOpacity'
   | 'boilAmount'
   | 'marginInset'
+  | 'edgeBleed'
   | 'brushDensity'
   | 'brushNoise'
   | 'brushOpacity'
@@ -185,6 +187,7 @@ export const FIDENZA_PARAM_SCHEMA = {
   edgeStrokeOpacity: { min: 0, max: 100, step: 5, label: 'Edge stroke opacity' },
   boilAmount: { min: 0, max: 30, step: 1, label: 'Boil amount' },
   marginInset: { min: 0, max: 150, step: 5, label: 'Margin inset' },
+  edgeBleed: { min: 0, max: 200, step: 5, label: 'Edge bleed' },
   brushDensity: { min: 0.1, max: 3, step: 0.1, label: 'Brush density' },
   brushNoise: { min: 0, max: 15, step: 0.5, label: 'Brush noise' },
   brushOpacity: { min: 10, max: 100, step: 5, label: 'Brush opacity' },
@@ -253,6 +256,7 @@ export function createDefaultFidenzaDomains(
       widthSkew: -0.2,
       collisionMargin: 2,
       marginInset: 0,
+      edgeBleed: 0,
       uniformWidth: false,
       uniformWidthValue: 30,
     },

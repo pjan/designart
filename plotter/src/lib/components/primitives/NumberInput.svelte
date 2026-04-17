@@ -19,6 +19,7 @@
     max = Infinity,
     step = 1,
     decimals = null as number | null,
+    showSteppers = true,
     disabled = false,
     oninput = null as ((v: number) => void) | null,
     onchange = null as ((v: number) => void) | null,
@@ -29,6 +30,7 @@
     max?: number;
     step?: number;
     decimals?: number | null;
+    showSteppers?: boolean;
     disabled?: boolean;
     oninput?: ((v: number) => void) | null;
     onchange?: ((v: number) => void) | null;
@@ -119,17 +121,19 @@
 </script>
 
 <div class="number-input" class:is-disabled={disabled}>
-  <button
-    class="stepper-btn decrement"
-    tabindex="-1"
-    {disabled}
-    onclick={step_down}
-    aria-label="Decrement"
-  >
-    <svg width="10" height="10" viewBox="0 0 10 2" fill="currentColor" aria-hidden="true">
-      <rect x="0" y="0.5" width="10" height="1" rx="0.5" />
-    </svg>
-  </button>
+  {#if showSteppers}
+    <button
+      class="stepper-btn decrement"
+      tabindex="-1"
+      {disabled}
+      onclick={step_down}
+      aria-label="Decrement"
+    >
+      <svg width="10" height="10" viewBox="0 0 10 2" fill="currentColor" aria-hidden="true">
+        <rect x="0" y="0.5" width="10" height="1" rx="0.5" />
+      </svg>
+    </button>
+  {/if}
 
   <input
     class="number-value"
@@ -147,18 +151,20 @@
     {...rest}
   />
 
-  <button
-    class="stepper-btn increment"
-    tabindex="-1"
-    {disabled}
-    onclick={step_up}
-    aria-label="Increment"
-  >
-    <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true">
-      <rect x="4.5" y="0" width="1" height="10" rx="0.5" />
-      <rect x="0" y="4.5" width="10" height="1" rx="0.5" />
-    </svg>
-  </button>
+  {#if showSteppers}
+    <button
+      class="stepper-btn increment"
+      tabindex="-1"
+      {disabled}
+      onclick={step_up}
+      aria-label="Increment"
+    >
+      <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true">
+        <rect x="4.5" y="0" width="1" height="10" rx="0.5" />
+        <rect x="0" y="4.5" width="10" height="1" rx="0.5" />
+      </svg>
+    </button>
+  {/if}
 </div>
 
 <style>

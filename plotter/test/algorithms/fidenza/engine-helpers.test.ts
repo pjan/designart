@@ -3,6 +3,8 @@ import { getPalette } from '../../../src/lib/core/palettes.ts';
 import {
   captureColorSamples,
   createChunkedBlockRanges,
+  curveSafeBounds,
+  curveSafeInset,
   createSingleBodySegmentRanges,
   createSoftShapeLineSpecs,
   createSquareSegmentRanges,
@@ -38,6 +40,35 @@ describe('engine helpers', () => {
     expect(ranges.length).toBeGreaterThan(0);
     expect(ranges[0]).toEqual({ startIdx: 0, endIdx: 39, role: 'base' });
     expect(ranges.slice(1).every((range) => range.role === 'overlay')).toBe(true);
+  });
+
+  it('curveSafeInset combines border, margin inset, and curve footprint allowance', () => {
+    expect(curveSafeInset(10, 20, 0, 5, 30)).toBe(45);
+    expect(curveSafeInset(10, 20, 0, 12, 8)).toBe(42);
+  });
+
+  it('curveSafeInset lets edge bleed relax the protected inset', () => {
+    expect(curveSafeInset(10, 20, 15, 5, 30)).toBe(30);
+    expect(curveSafeInset(10, 20, 80, 5, 30)).toBe(0);
+  });
+
+  it('curveSafeBounds shrinks the usable area by the full safe inset', () => {
+    expect(
+      curveSafeBounds({
+        canvasWidth: 200,
+        canvasHeight: 100,
+        borderWidth: 10,
+        marginInset: 20,
+        edgeBleed: 0,
+        stepLength: 5,
+        curveWidth: 30,
+      }),
+    ).toEqual({
+      minX: 45,
+      maxX: 155,
+      minY: 45,
+      maxY: 55,
+    });
   });
 
   it('singleBody mode returns one full-curve segment', () => {
