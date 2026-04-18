@@ -12,7 +12,7 @@ import { getNoiseStats, type ValueNoise3D } from './noise.ts';
 type Rgba = readonly [number, number, number, number];
 
 const MAX_RENDER_POLYGONS = 16;
-const MAX_RENDER_VERTICES = 96;
+const MAX_RENDER_VERTICES = 64;
 const QUAD_VERTEX_COUNT = 4;
 
 export interface TrichroRenderLayer {
@@ -20,9 +20,12 @@ export interface TrichroRenderLayer {
   polygonCount: number;
   polygonVertices: Float32Array;
   polygonIndexData: Int32Array;
-  polygonColors: Float32Array;
-  polygonAltColors: Float32Array;
+  polygonColors: Float32Array; // HSL vec3, stride 3
+  polygonAltColors: Float32Array; // HSL vec3, stride 3
   isBackground: boolean;
+  drawOutlines: boolean;
+  gridBleedThrough: boolean;
+  polygonDetailData: Int32Array;
 }
 
 export interface TrichroRenderData {
@@ -34,6 +37,8 @@ export interface TrichroRenderData {
   gridMarginX: number;
   gridMarginY: number;
   randomValues: Float32Array;
+  uvSpiralMap: Float32Array;
+  frameMargin: number;
   layers: TrichroRenderLayer[];
 }
 
@@ -41,11 +46,7 @@ function hexToRgb(hex: string): readonly [number, number, number] {
   const match = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
   if (!match) return [0, 0, 0];
   const [, redHex = '00', greenHex = '00', blueHex = '00'] = match;
-  return [
-    parseInt(redHex, 16),
-    parseInt(greenHex, 16),
-    parseInt(blueHex, 16),
-  ];
+  return [parseInt(redHex, 16), parseInt(greenHex, 16), parseInt(blueHex, 16)];
 }
 
 function rgbToHex([red, green, blue]: readonly [number, number, number]): string {
@@ -54,11 +55,13 @@ function rgbToHex([red, green, blue]: readonly [number, number, number]): string
     .join('')}`;
 }
 
-
-
 function hexToRgba(hex: string, alpha = 1): Rgba {
   const [red, green, blue] = hexToRgb(hex);
   return [red / 255, green / 255, blue / 255, alpha];
+}
+
+function hexToHsl3(hex: string): readonly [number, number, number] {
+  return hexToHsl(hex);
 }
 
 function hexToHsl(hex: string): [number, number, number] {
@@ -105,15 +108,29 @@ function hslToHex([h, s, l]: [number, number, number]): string {
 }
 
 const DEFAULT_LABEL_LIGHTNESS_OFFSETS: Readonly<Record<string, number>> = {
-  up: 0.1, down: -0.12, left: 0.05, right: -0.12,
-  upLeft: 0.06, upRight: 0.1, downLeft: -0.08, downRight: -0.11,
-  front: 0, bg: 0,
+  up: 0.1,
+  down: -0.12,
+  left: 0.05,
+  right: -0.12,
+  upLeft: 0.06,
+  upRight: 0.1,
+  downLeft: -0.08,
+  downRight: -0.11,
+  front: 0,
+  bg: 0,
 };
 
 const DIAGONAL_LABEL_LIGHTNESS_OFFSETS: Readonly<Record<string, number>> = {
-  up: 0.1, down: -0.12, left: -0.12, right: 0.05,
-  upLeft: 0.1, upRight: 0.3, downLeft: -0.11, downRight: -0.08,
-  front: 0, bg: 0,
+  up: 0.1,
+  down: -0.12,
+  left: -0.12,
+  right: 0.05,
+  upLeft: 0.1,
+  upRight: 0.3,
+  downLeft: -0.11,
+  downRight: -0.08,
+  front: 0,
+  bg: 0,
 };
 
 function easeInOutSine(t: number): number {
@@ -145,19 +162,34 @@ function pickPaletteColor(
 
   const noiseStats = getNoiseStats(
     noise,
-    { cellSize: tension, columns: Math.ceil(TRICHRO_DESIGN_WIDTH / tension), rows: Math.ceil(TRICHRO_DESIGN_HEIGHT / tension), marginX: 0, marginY: 0, cellWidthPx: tension, cellHeightPx: tension },
+    {
+      cellSize: tension,
+      columns: Math.ceil(TRICHRO_DESIGN_WIDTH / tension),
+      rows: Math.ceil(TRICHRO_DESIGN_HEIGHT / tension),
+      marginX: 0,
+      marginY: 0,
+      cellWidthPx: tension,
+      cellHeightPx: tension,
+    },
     tension,
     0,
     easeInOutSine,
   );
 
   const rawNoise = easeInOutSine(noise.sample(pos[0] / tension, pos[1] / tension, 0));
-  const index = Math.floor(
-    Math.max(0, Math.min(cached.length - 1,
-      noiseStats.max === noiseStats.min ? 0
-        : ((rawNoise - noiseStats.min) / (noiseStats.max - noiseStats.min)) * (cached.length - 1),
-    )),
-  ) % cached.length;
+  const index =
+    Math.floor(
+      Math.max(
+        0,
+        Math.min(
+          cached.length - 1,
+          noiseStats.max === noiseStats.min
+            ? 0
+            : ((rawNoise - noiseStats.min) / (noiseStats.max - noiseStats.min)) *
+                (cached.length - 1),
+        ),
+      ),
+    ) % cached.length;
 
   return cached[index] ?? cached[0] ?? '';
 }
@@ -175,9 +207,7 @@ function resolveGroupFrontColor(
     ? scene.paletteState.secondaryVariant
     : scene.paletteState.primaryVariant;
   const fallback =
-    variant[0] ??
-    scene.paletteState.palette.base[0] ??
-    scene.paletteState.background;
+    variant[0] ?? scene.paletteState.palette.base[0] ?? scene.paletteState.background;
   if (variant.length === 0) return fallback;
   const anchor = group.paletteAnchor ?? group.centroid;
   const tension = Math.max(1, params.palette.paletteFieldTension);
@@ -201,16 +231,20 @@ function resolvePolygonColor(
   const noiseStats = getNoiseStats(scene.noise, scene.grid, lightnessNoiseScale);
   const [cx, cy] = group.centroid;
   const rawNoise = scene.noise.sample(cx / lightnessNoiseScale, cy / lightnessNoiseScale, 0);
-  const jitter = polygon.label === 'bg' ? 0 : (
-    noiseStats.max === noiseStats.min ? 0
-      : ((rawNoise - noiseStats.min) / (noiseStats.max - noiseStats.min)) * 2 * lightnessJitter - lightnessJitter
-  );
+  const jitter =
+    polygon.label === 'bg'
+      ? 0
+      : noiseStats.max === noiseStats.min
+        ? 0
+        : ((rawNoise - noiseStats.min) / (noiseStats.max - noiseStats.min)) * 2 * lightnessJitter -
+          lightnessJitter;
   hsl[2] += jitter;
 
   // J31 — HSL-space label lightness offset
-  const offsets = params.palette.labelLightnessOffsetsMode === 'diagonal'
-    ? DIAGONAL_LABEL_LIGHTNESS_OFFSETS
-    : DEFAULT_LABEL_LIGHTNESS_OFFSETS;
+  const offsets =
+    params.palette.labelLightnessOffsetsMode === 'diagonal'
+      ? DIAGONAL_LABEL_LIGHTNESS_OFFSETS
+      : DEFAULT_LABEL_LIGHTNESS_OFFSETS;
   hsl[2] += offsets[polygon.label] ?? 0;
 
   // J31 — per-polygon random jitter on hue and lightness
@@ -225,18 +259,8 @@ function resolvePolygonColor(
   return hslToHex(hsl);
 }
 
-function createQuadVertices(
-  minX: number,
-  minY: number,
-  maxX: number,
-  maxY: number,
-): Float32Array {
-  return new Float32Array([
-    minX, minY,
-    maxX, minY,
-    minX, maxY,
-    maxX, maxY,
-  ]);
+function createQuadVertices(minX: number, minY: number, maxX: number, maxY: number): Float32Array {
+  return new Float32Array([minX, minY, maxX, minY, minX, maxY, maxX, maxY]);
 }
 
 function buildLayerFromGroup(
@@ -246,8 +270,9 @@ function buildLayerFromGroup(
 ): TrichroRenderLayer {
   const polygonVertices = new Float32Array(MAX_RENDER_VERTICES * 2);
   const polygonIndexData = new Int32Array(MAX_RENDER_POLYGONS * 2);
-  const polygonColors = new Float32Array(MAX_RENDER_POLYGONS * 4);
-  const polygonAltColors = new Float32Array(MAX_RENDER_POLYGONS * 4);
+  const polygonColors = new Float32Array(MAX_RENDER_POLYGONS * 3);
+  const polygonAltColors = new Float32Array(MAX_RENDER_POLYGONS * 3);
+  const polygonDetailData = new Int32Array(MAX_RENDER_POLYGONS);
   const padding = Math.max(32, scene.grid.cellWidthPx * 2.25 + params.line.lineThickness * 12);
 
   let polygonCount = 0;
@@ -264,25 +289,35 @@ function buildLayerFromGroup(
     polygonIndexData[polygonCount * 2] = vertexOffset;
     polygonIndexData[polygonCount * 2 + 1] = polygon.points.length;
 
-    const polygonColor = hexToRgba(resolvePolygonColor(polygon, group, scene, params));
-    const polygonAltColor = hexToRgba(resolvePolygonColor(polygon, group, scene, params, true));
-    polygonColors.set(polygonColor, polygonCount * 4);
-    polygonAltColors.set(polygonAltColor, polygonCount * 4);
+    const polygonColor = hexToHsl3(resolvePolygonColor(polygon, group, scene, params));
+    const polygonAltColor = hexToHsl3(resolvePolygonColor(polygon, group, scene, params, true));
+    polygonColors.set(polygonColor, polygonCount * 3);
+    polygonAltColors.set(polygonAltColor, polygonCount * 3);
+    polygonDetailData[polygonCount] = polygon.detail ?? 0;
 
     for (const [pointX, pointY] of polygon.points) {
-      polygonVertices[vertexOffset * 2] = pointX;
-      polygonVertices[vertexOffset * 2 + 1] = pointY;
+      const snappedX = Math.round(pointX);
+      const snappedY = Math.round(TRICHRO_DESIGN_HEIGHT - pointY);
+      polygonVertices[vertexOffset * 2] = snappedX;
+      polygonVertices[vertexOffset * 2 + 1] = snappedY;
+      // polygonVertices[vertexOffset * 2] = pointX;
+      // polygonVertices[vertexOffset * 2 + 1] = pointY;
       vertexOffset += 1;
-      minX = Math.min(minX, pointX);
-      minY = Math.min(minY, pointY);
-      maxX = Math.max(maxX, pointX);
-      maxY = Math.max(maxY, pointY);
+      minX = Math.min(minX, snappedX);
+      minY = Math.min(minY, snappedY);
+      maxX = Math.max(maxX, snappedX);
+      maxY = Math.max(maxY, snappedY);
     }
 
     polygonCount += 1;
   }
 
-  if (!Number.isFinite(minX) || !Number.isFinite(minY) || !Number.isFinite(maxX) || !Number.isFinite(maxY)) {
+  if (
+    !Number.isFinite(minX) ||
+    !Number.isFinite(minY) ||
+    !Number.isFinite(maxX) ||
+    !Number.isFinite(maxY)
+  ) {
     minX = 0;
     minY = 0;
     maxX = TRICHRO_DESIGN_WIDTH;
@@ -302,6 +337,9 @@ function buildLayerFromGroup(
     polygonColors,
     polygonAltColors,
     isBackground: false,
+    drawOutlines: scene.random.bool(params.line.outlineChance),
+    gridBleedThrough: scene.random.bool(params.overlay.gridBleedThroughChance),
+    polygonDetailData,
   };
 }
 
@@ -311,9 +349,12 @@ function buildBackgroundLayer(): TrichroRenderLayer {
     polygonCount: 0,
     polygonVertices: new Float32Array(MAX_RENDER_VERTICES * 2),
     polygonIndexData: new Int32Array(MAX_RENDER_POLYGONS * 2),
-    polygonColors: new Float32Array(MAX_RENDER_POLYGONS * 4),
-    polygonAltColors: new Float32Array(MAX_RENDER_POLYGONS * 4),
+    polygonColors: new Float32Array(MAX_RENDER_POLYGONS * 3),
+    polygonAltColors: new Float32Array(MAX_RENDER_POLYGONS * 3),
     isBackground: true,
+    drawOutlines: false,
+    gridBleedThrough: false,
+    polygonDetailData: new Int32Array(MAX_RENDER_POLYGONS),
   };
 }
 
@@ -324,6 +365,48 @@ function generateRenderRandomValues(seed: number): Float32Array {
     values[i] = rng.dec();
   }
   return values;
+}
+
+function generateUvSpiralMap(scene: TrichroScene, params: Readonly<TrichroParams>): Float32Array {
+  const map = new Float32Array(256);
+  const scale = params.displacement.uvSpiralMapScale;
+  const { cellWidthPx, columns, rows } = scene.grid;
+  const noiseStats = getNoiseStats(
+    scene.noise,
+    {
+      cellSize: scale,
+      columns: Math.ceil(TRICHRO_DESIGN_WIDTH / scale),
+      rows: Math.ceil(TRICHRO_DESIGN_HEIGHT / scale),
+      marginX: 0,
+      marginY: 0,
+      cellWidthPx: scale,
+      cellHeightPx: scale,
+    },
+    scale,
+  );
+  let index = 0;
+  for (
+    let sampleX = cellWidthPx / 2;
+    sampleX < TRICHRO_DESIGN_WIDTH && index < 256;
+    sampleX += 4 * cellWidthPx
+  ) {
+    for (
+      let sampleY = cellWidthPx / 2;
+      sampleY < TRICHRO_DESIGN_HEIGHT && index < 256;
+      sampleY += 4 * cellWidthPx
+    ) {
+      const raw = scene.noise.sample(sampleX / scale, sampleY / scale, 0);
+      map[index] =
+        noiseStats.max === noiseStats.min
+          ? 0
+          : (raw - noiseStats.min) / (noiseStats.max - noiseStats.min);
+      index++;
+    }
+  }
+  // suppress unused variable warnings — columns/rows used for grid context only
+  void columns;
+  void rows;
+  return map;
 }
 
 export function buildRenderData(
@@ -339,7 +422,15 @@ export function buildRenderData(
     gridMarginX: scene.grid.marginX,
     gridMarginY: scene.grid.marginY,
     randomValues: generateRenderRandomValues(params.structure.seed),
-    layers: [buildBackgroundLayer(), ...scene.groups.map((group) => buildLayerFromGroup(scene, group, params))],
+    uvSpiralMap: generateUvSpiralMap(scene, params),
+    frameMargin:
+      Math.max(scene.grid.marginX, scene.grid.marginY) > 10
+        ? Math.max(scene.grid.marginX, scene.grid.marginY)
+        : 0,
+    layers: [
+      buildBackgroundLayer(),
+      ...scene.groups.map((group) => buildLayerFromGroup(scene, group, params)),
+    ],
   };
 }
 
@@ -366,7 +457,7 @@ precision highp float;
 precision highp int;
 
 const int MAX_POLYGONS = 16;
-const int MAX_VERTICES = 96;
+const int MAX_VERTICES = 64;
 const float PI = 3.14159265359;
 const float PIXEL_AA = 1.5;
 
@@ -378,8 +469,9 @@ uniform vec4 u_strokeColor;
 uniform int u_numPolygons;
 uniform vec2 u_polyVertices[MAX_VERTICES];
 uniform ivec2 u_polyIndexData[MAX_POLYGONS];
-uniform vec4 u_polyColors[MAX_POLYGONS];
-uniform vec4 u_polyAltColors[MAX_POLYGONS];
+uniform vec3 u_polyColors[MAX_POLYGONS];
+uniform vec3 u_polyAltColors[MAX_POLYGONS];
+uniform int u_polyDetailData[MAX_POLYGONS];
 uniform int u_isBackground;
 uniform int u_drawOutlines;
 uniform int u_strokeBorder;
@@ -415,6 +507,8 @@ uniform float u_waveWarpDivisor;
 uniform int u_singlePaletteMode;
 uniform int u_desaturate;
 uniform float u_randomValues[256];
+uniform float u_uvSpiralMap[256];
+uniform float u_margin;
 
 in vec2 v_positionPx;
 out vec4 outColor;
@@ -561,23 +655,42 @@ vec2 warpUvSimple(vec2 uvPx) {
 vec2 warpChoice(vec2 uvPx) {
   vec2 result = uvPx;
   if (u_isBackground == 0) {
-    result += vec2(fbm(uvPx, 2, 0.004, 1.0), fbm(uvPx + u_seed, 2, 0.004, 1.0)) * 2.0;
+    result += fbm(uvPx, 2, 0.004, 1.0) * 2.0;
   }
   if (u_enableWarpLayer == 0) return result;
   return warpUvSimple(result);
 }
 
+vec2 rotateUvs(vec2 uv, vec2 lensCenter, float lensRadius, float rotation) {
+  if (u_isBackground == 1) return uv;
+  vec2 translated = uv - lensCenter;
+  float dist = length(translated);
+  float normalizedDist = dist / lensRadius;
+  if (normalizedDist > 1.0) return uv;
+  float angle = rotation * pow(1.0 - normalizedDist, 3.0);
+  mat2 rot = mat2(cos(angle), -sin(angle), sin(angle), cos(angle));
+  return (rot * translated) + lensCenter;
+}
+
 vec2 spiralizeUv(vec2 uvPx) {
   if (u_enableUvSpiralize == 0) return uvPx;
 
-  vec2 center = vec2(0.5) * u_resolution;
-  vec2 delta = uvPx - center;
-  float radius = length(delta);
-  float normalizedRadius = radius / max(1.0, min(u_resolution.x, u_resolution.y) * 0.5);
-  float localNoise = snoise2D((uvPx + u_seed * 37.0) / max(24.0, u_gridWidth * 4.0));
-  float spiralStrength = remap(localNoise, 0.0, 1.0, -6.0, 6.0) * u_uvSpiralizeStrength;
-  float angle = atan(delta.y, delta.x) + spiralStrength * pow(max(0.0, 1.0 - normalizedRadius), 3.0) * u_uvSpiralizeScale * 0.1;
-  return center + vec2(cos(angle), sin(angle)) * radius;
+  int count = 0;
+  for (float x = u_gridWidth / 2.0; x < u_resolution.x; x += u_gridWidth * 4.0) {
+    for (float y = u_gridWidth / 2.0; y < u_resolution.y; y += u_gridWidth * 4.0) {
+      vec2 pos = vec2(x + u_gridMarginX + u_gridWidth / 2.0, y + u_gridMarginY + u_gridWidth / 2.0);
+      float lookup = u_uvSpiralMap[count];
+      if (lookup > 0.625) {
+        float radius = remap(u_randomValues[count + 2], 0.0, 1.0, u_gridWidth * 2.0, u_gridWidth * 6.0) * u_uvSpiralizeScale;
+        float strength = remap(u_randomValues[count + 6], 0.0, 1.0, -6.0, 6.0) * u_uvSpiralizeStrength;
+        uvPx = rotateUvs(uvPx, pos, radius, strength);
+      }
+      count++;
+      if (count >= 256) break;
+    }
+    if (count >= 256) break;
+  }
+  return uvPx;
 }
 
 vec2 pinchUv(vec2 uvPx) {
@@ -634,11 +747,12 @@ float getPaletteSwapMask(vec2 uvPx) {
   float warpOffset = remap(u_randomValues[10], 0.0, 1.0, -10000.0, 10000.0);
   float noiseOffset = u_paletteSwapNoiseOffset * 100.0;
   float warpScale = max(0.0001, u_paletteSwapWarpScale);
-  float coarseNoise = snoise2D((uvPx + warpOffset) / 120.0 * warpScale);
-  float fineNoise = snoise2D((uvPx + warpOffset) / (55.0 + noiseOffset) * warpScale);
-  float warped = smoothstep(0.18, 0.82, coarseNoise * 0.7 + fineNoise * 0.3);
-  float arm = smoothstep(0.0, max(0.001, u_paletteSwapArmWidth), fineNoise);
-  return clamp(warped * arm * 0.45, 0.0, 0.45);
+  float noiseMult = snoise2D((uvPx + warpOffset) / 60.0 * warpScale);
+  float noiseMult2 = snoise2D((uvPx + warpOffset) / (60.0 + noiseOffset) * warpScale);
+  float warpOffsetNoise = noiseMult * noiseMult2;
+  warpOffsetNoise = smoothstep(0.0, u_paletteSwapArmWidth, warpOffsetNoise);
+  float result = aastep(0.01, warpOffsetNoise);
+  return 1.0 - result;
 }
 
 vec3 addMarksAndScratches(vec2 uvPx, vec3 color, int offset) {
@@ -701,37 +815,34 @@ vec3 drawGridLines(
   float gridDivisions,
   float brightness,
   bool bleedThrough,
-  float edgeDistance,
-  float faceCoverage,
-  float linePresence
+  float _edgeDistance,
+  float _faceCoverage,
+  float _linePresence
 ) {
   if (u_drawGrid == 0) return color;
 
   brightness = 1.05 - brightness;
-  float intensity = (bleedThrough || u_isBackground == 1) ? 0.12 : 0.18;
+  float intensity = (bleedThrough || u_isBackground == 1) ? 0.28 : 0.42;
   vec2 pos = uvPx - vec2(u_gridMarginX, u_gridMarginY) + u_gridLineWeight;
-  float lineWeightNoise = snoise2D((pos + u_randomValues[10]) / 50.0) * 0.04;
-  float motionNoise = snoise2D((pos + u_randomValues[12]) / 90.0) * 0.12;
+  float lineWeightNoise = snoise2D((pos + u_randomValues[10]) / 50.0) * 0.07;
+  float motionNoise = snoise2D((pos + u_randomValues[12]) / 90.0) * 0.3;
   pos += motionNoise;
-  float opacityNoise = clamp(snoise2D(pos + u_randomValues[13]) * 0.12, -1.0, 0.05);
-  float offsetNoise = snoise2D((pos + u_randomValues[11]) / 20.0) * 0.05;
+  float opacityNoise = clamp(snoise2D(pos + u_randomValues[13]) * 0.25, -1.0, 0.1);
+  float offsetNoise = snoise2D((pos + u_randomValues[11]) / 20.0) * 0.1;
   pos += offsetNoise;
   float borderDist = min(min(uvPx.x, u_resolution.x - uvPx.x), min(uvPx.y, u_resolution.y - uvPx.y));
   float lineDist = min(mod(pos.x, u_gridWidth / gridDivisions), mod(pos.y, u_gridWidth / gridDivisions));
-  float lineWeight = max(0.05, u_gridLineWeight - lineWeightNoise);
+  float lineWeight = u_gridLineWeight - lineWeightNoise;
   float borderWarp = (snoise2D((pos + u_randomValues[15]) / 50.0) - 1.0) * 40.0;
   float edgeFactor = smoothstep(30.0 - borderWarp, 10.0, borderDist);
-  float edgeSuppression = smoothstep(0.8, max(3.5, u_lineThickness * 4.0), edgeDistance);
-  float coverageLift = mix(0.35, 1.0, faceCoverage);
-  float outlineSuppression = mix(1.0, 0.58, linePresence);
   float colorLerp = remap(
     edgeFactor,
     0.0,
     1.0,
-    clamp(0.72 + lineWeightNoise - opacityNoise + intensity * edgeSuppression * coverageLift * outlineSuppression + brightness * 0.2, 0.0, 1.0),
+    clamp(0.6 + lineWeightNoise - opacityNoise + intensity + brightness, 0.0, 1.0),
     1.0
   );
-  vec3 lineMix = mix(u_lineColor.rgb, color, clamp(colorLerp + 0.12, 0.0, 1.0));
+  vec3 lineMix = mix(rgb2hsl(u_lineColor.rgb), color, colorLerp);
   float lineFactor = aastep(lineWeight * 2.0, lineDist);
   return mix(lineMix, color, lineFactor);
 }
@@ -755,11 +866,7 @@ vec3 postProcess(vec3 color) {
     return hsl2rgb(lumClamp);
   }
 
-  vec3 balanced = adjustContrast(color, 0.99);
-  vec3 balancedHsl = rgb2hsl(balanced);
-  balancedHsl.z = remap(balancedHsl.z, 0.0, 1.0, 0.08, 0.98);
-  balancedHsl.y = clamp(balancedHsl.y * 0.96, 0.0, 1.0);
-  return hsl2rgb(balancedHsl);
+  return adjustContrast(color, 1.025);
 }
 
 vec4 mainRender(vec2 screenUv) {
@@ -771,6 +878,7 @@ vec4 mainRender(vec2 screenUv) {
   uv = waveUv(uv);
 
   float nearestEdgeDist = 1e20;
+  float prevPolygonDist = 1e20;
   float nearestNeighborDist = 1e20;
   float minSelfDist = 1e20;
   float currDist = 1e20;
@@ -778,6 +886,7 @@ vec4 mainRender(vec2 screenUv) {
   int nearestEdgeIndex = -1;
   int nearestNeighborIndex = -1;
   int insidePolyIndex = -1;
+  const float distanceThreshold = 1.0 / 9.0;
 
   for (int polygonIndex = 0; polygonIndex < MAX_POLYGONS; polygonIndex += 1) {
     if (polygonIndex >= u_numPolygons) break;
@@ -800,26 +909,29 @@ vec4 mainRender(vec2 screenUv) {
       }
     }
 
-    if (currDist < nearestEdgeDist) {
-      nearestEdgeDist = currDist;
-      nearestEdgeIndex = polygonIndex;
-    }
-
     if ((intersections % 2) == 1) {
       insidePolyIndex = polygonIndex;
       minSelfDist = currDist;
+    }
+
+    if (currDist < nearestEdgeDist + distanceThreshold) {
+      prevPolygonDist = nearestEdgeDist;
+      nearestNeighborIndex = nearestEdgeIndex;
+      nearestEdgeDist = currDist;
+      nearestEdgeIndex = polygonIndex;
     } else if (currDist < nearestNeighborDist) {
       nearestNeighborDist = currDist;
       nearestNeighborIndex = polygonIndex;
     }
   }
 
-  vec3 currentColor = insidePolyIndex >= 0 ? u_polyColors[insidePolyIndex].rgb : u_backgroundColor.rgb;
-  vec3 edgeColor = nearestEdgeIndex >= 0 ? u_polyColors[nearestEdgeIndex].rgb : u_backgroundColor.rgb;
-  vec3 neighborColor = nearestNeighborIndex >= 0 ? u_polyColors[nearestNeighborIndex].rgb : u_backgroundColor.rgb;
-  vec3 currentColorAlt = insidePolyIndex >= 0 ? u_polyAltColors[insidePolyIndex].rgb : u_backgroundColor.rgb;
-  vec3 edgeColorAlt = nearestEdgeIndex >= 0 ? u_polyAltColors[nearestEdgeIndex].rgb : u_backgroundColor.rgb;
-  vec3 neighborColorAlt = nearestNeighborIndex >= 0 ? u_polyAltColors[nearestNeighborIndex].rgb : u_backgroundColor.rgb;
+  vec3 bgHsl = rgb2hsl(u_backgroundColor.rgb);
+  vec3 currentColor = insidePolyIndex >= 0 ? u_polyColors[insidePolyIndex] : bgHsl;
+  vec3 edgeColor = nearestEdgeIndex >= 0 ? u_polyColors[nearestEdgeIndex] : bgHsl;
+  vec3 neighborColor = nearestNeighborIndex >= 0 ? u_polyColors[nearestNeighborIndex] : bgHsl;
+  vec3 currentColorAlt = insidePolyIndex >= 0 ? u_polyAltColors[insidePolyIndex] : bgHsl;
+  vec3 edgeColorAlt = nearestEdgeIndex >= 0 ? u_polyAltColors[nearestEdgeIndex] : bgHsl;
+  vec3 neighborColorAlt = nearestNeighborIndex >= 0 ? u_polyAltColors[nearestNeighborIndex] : bgHsl;
   float offsetWarp = getPaletteSwapMask(screenUv);
   float currentSwap = offsetWarp;
   float neighborSwap = clamp(offsetWarp * 0.85 + noise2d((screenUv + u_seed * 11.0) / 180.0) * 0.08, 0.0, 0.5);
@@ -827,48 +939,58 @@ vec4 mainRender(vec2 screenUv) {
   edgeColor = mix(edgeColor, edgeColorAlt, neighborSwap);
   neighborColor = mix(neighborColor, neighborColorAlt, neighborSwap);
 
-  vec3 color = rgb2hsl(currentColor);
+  bool skipPolyDraw = insidePolyIndex >= 0 && u_polyDetailData[insidePolyIndex] == 3;
+  if (skipPolyDraw) {
+    currentColor = bgHsl;
+  }
+
+  vec3 color = currentColor;
   bool isInsidePoly = insidePolyIndex > -1;
-  float sdfBlendDist = max(1.6, u_lineThickness * 1.8);
-  float lineWeight = u_lineThickness + ((noise2d(uv / 60.0) + 0.5) * 0.2);
+  const float sdfBlendDist = 0.1;
+  float lineWeight = u_lineThickness + ((snoise2D(uv / 60.0) + 0.5) * 0.2);
   float lineFactor = aastep(lineWeight, nearestEdgeDist);
 
   if (u_isBackground == 1 || u_numPolygons == 0) {
-    color = rgb2hsl(u_backgroundColor.rgb);
+    color = bgHsl;
     alphaBlend = 1.0;
   } else if (isInsidePoly) {
     alphaBlend = 1.0;
-    float innerEdgeBlend = 1.0 - smoothstep(0.0, sdfBlendDist, minSelfDist);
-    float neighborBlend = 1.0 - smoothstep(0.0, sdfBlendDist * 2.0, nearestNeighborDist);
-    float blendWeight = clamp(innerEdgeBlend * (0.2 + neighborBlend * 0.45), 0.0, 0.42);
-    vec3 paletteSeparatedNeighbor = mix(neighborColor, edgeColor, 0.35);
-    color = rgb2hsl(mix(currentColor, paletteSeparatedNeighbor, blendWeight));
+    float dist = prevPolygonDist > (nearestEdgeDist + sdfBlendDist) ? sdfBlendDist : minSelfDist;
+    float colorBlend = clamp(aastep(sdfBlendDist, dist), 0.0, 1.0);
+    color = mix(edgeColor, currentColor, colorBlend);
   } else {
-    float edgeTint = 1.0 - smoothstep(0.0, sdfBlendDist * 1.2, nearestEdgeDist);
-    vec3 exteriorColor = mix(edgeColor, neighborColor, 0.22);
-    color = rgb2hsl(mix(u_backgroundColor.rgb, exteriorColor, clamp(edgeTint * 0.78, 0.0, 0.78)));
-    float exteriorSoftness = max(px.y * 1.5, 1.0);
-    float exteriorFill = 1.0 - smoothstep(exteriorSoftness, exteriorSoftness + sdfBlendDist, nearestEdgeDist);
-    alphaBlend = u_drawOutlines == 1
-      ? max(exteriorFill, 1.0 - lineFactor)
-      : exteriorFill;
+    color = edgeColor;
+    alphaBlend = aastep(-(u_drawOutlines == 1 ? 1.0 - lineFactor : px.y * PIXEL_AA), -nearestEdgeDist);
   }
 
   if (u_drawOutlines == 1 && u_numPolygons > 0) {
-    float lineLerp = clamp(u_lineContrast + noise2d(uv / 90.0) * 0.08, 0.0, 1.0);
-    vec3 lineMix = mix(hsl2rgb(color), u_lineColor.rgb, lineLerp);
-    color = rgb2hsl(mix(hsl2rgb(color), lineMix, (1.0 - lineFactor) * 0.55));
+    float lineLerp = clamp(u_lineContrast + snoise2D(uv / 0.2) * 0.15, 0.0, 1.0);
+    vec3 lineColorHsl = rgb2hsl(u_lineColor.rgb);
+    vec3 lineMix = mix(color, lineColorHsl, lineLerp);
+    color = mix(color, lineMix, 1.0 - lineFactor);
   }
 
   if (alphaBlend <= 0.0) {
     return vec4(0.0);
   }
 
-  if (u_strokeBorder == 1) {
+  if (u_margin > 0.0) {
+    float marginLinePos = u_margin + (u_lineThickness * 2.0);
+    if (u_strokeBorder == 1) {
+      if (screenUv.x < marginLinePos || screenUv.x > u_resolution.x - marginLinePos ||
+          screenUv.y < marginLinePos || screenUv.y > u_resolution.y - marginLinePos) {
+        color = rgb2hsl(mix(u_backgroundColor.rgb, u_lineColor.rgb, u_lineContrast + 0.2));
+      }
+    }
+    if (screenUv.x < u_margin || screenUv.x > u_resolution.x - u_margin ||
+        screenUv.y < u_margin || screenUv.y > u_resolution.y - u_margin) {
+      color = bgHsl;
+    }
+  } else if (u_strokeBorder == 1) {
     float borderDist = min(min(screenUv.x, u_resolution.x - screenUv.x), min(screenUv.y, u_resolution.y - screenUv.y));
     float borderLinePos = 1.0 + (u_lineThickness * 2.0);
     if (borderDist < borderLinePos) {
-      color = rgb2hsl(mix(u_backgroundColor.rgb, u_lineColor.rgb, u_lineContrast + 0.2));
+      color = mix(bgHsl, rgb2hsl(u_lineColor.rgb), u_lineContrast + 0.2);
     }
   }
 
@@ -884,54 +1006,22 @@ vec4 mainRender(vec2 screenUv) {
   );
 
   for (int scratchPass = 0; scratchPass < 3; scratchPass++) {
-    if (u_isBackground == 0) {
+    if (u_isBackground == 0 && !skipPolyDraw) {
       color = rgb2hsl(addMarksAndScratches(screenUv, hsl2rgb(color), scratchPass + 3));
     }
   }
 
-  bool gridBleedThroughEnabled = u_gridBleedThrough >= 0.5;
+  bool gridBleedThroughEnabled = u_gridBleedThrough >= 0.5 || skipPolyDraw;
   if (u_drawGrid == 1) {
-    vec3 gridColor = hsl2rgb(color);
-    float faceCoverage = isInsidePoly ? 1.0 : clamp(alphaBlend, 0.0, 0.85);
-    float linePresence = (u_drawOutlines == 1 && u_numPolygons > 0) ? (1.0 - lineFactor) : 0.0;
-    float effectiveEdgeDistance = isInsidePoly ? minSelfDist : nearestEdgeDist;
     if (u_gridDivisions >= 1.0) {
-      gridColor = drawGridLines(
-        screenUv,
-        gridColor,
-        1.0,
-        1.0,
-        gridBleedThroughEnabled,
-        effectiveEdgeDistance,
-        faceCoverage,
-        linePresence
-      );
+      color = drawGridLines(screenUv, color, 1.0, 1.0, gridBleedThroughEnabled, 0.0, 0.0, 0.0);
     }
     if (u_gridDivisions >= 2.0) {
-      gridColor = drawGridLines(
-        screenUv,
-        gridColor,
-        2.0,
-        0.89,
-        gridBleedThroughEnabled,
-        effectiveEdgeDistance,
-        faceCoverage,
-        linePresence
-      );
+      color = drawGridLines(screenUv, color, 2.0, 0.89, gridBleedThroughEnabled, 0.0, 0.0, 0.0);
     }
     if (u_gridDivisions >= 3.0) {
-      gridColor = drawGridLines(
-        screenUv,
-        gridColor,
-        4.0,
-        0.84,
-        gridBleedThroughEnabled,
-        effectiveEdgeDistance,
-        faceCoverage,
-        linePresence
-      );
+      color = drawGridLines(screenUv, color, 4.0, 0.84, gridBleedThroughEnabled, 0.0, 0.0, 0.0);
     }
-    color = rgb2hsl(gridColor);
   }
 
   color = rgb2hsl(noisePass(screenUv, hsl2rgb(color), min(1.0, max(0.1, minSelfDist)), max(0, insidePolyIndex)));
@@ -945,7 +1035,7 @@ float randomNonDet(vec2 st) {
 void main() {
   const vec2 H2 = vec2(0.56984029, 0.75487767);
   vec2 screenUv = v_positionPx;
-  const float samples = 4.0;
+  const float samples = 6.0;
   vec4 sumColor = vec4(0.0);
   vec2 d0 = vec2(randomNonDet(screenUv), randomNonDet(screenUv + 1.0));
 
@@ -968,11 +1058,7 @@ void main() {
 }
 `;
 
-function compileShader(
-  gl: WebGL2RenderingContext,
-  type: number,
-  source: string,
-): WebGLShader {
+function compileShader(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader {
   const shader = gl.createShader(type);
   if (!shader) {
     throw new Error('Failed to create Trichro shader');
@@ -1063,15 +1149,23 @@ export class TrichroWebGLRenderer {
   readonly #singlePaletteUniform: WebGLUniformLocation | null;
   readonly #desaturateUniform: WebGLUniformLocation;
   readonly #randomValuesUniform: WebGLUniformLocation;
+  readonly #uvSpiralMapUniform: WebGLUniformLocation;
+  readonly #polyDetailDataUniform: WebGLUniformLocation;
+  readonly #marginUniform: WebGLUniformLocation;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     const gl = canvas.getContext('webgl2', {
-      alpha: true,
-      antialias: true,
+      alpha: false,
+      antialias: false,
+      depth: false,
       preserveDrawingBuffer: true,
-      premultipliedAlpha: false,
+      // premultipliedAlpha: false,
     });
+    if (gl && 'drawingBufferColorSpace' in gl) {
+      (gl as WebGL2RenderingContext & { drawingBufferColorSpace: string }).drawingBufferColorSpace =
+        'display-p3';
+    }
     if (!gl) {
       throw new Error('Trichro requires WebGL2');
     }
@@ -1131,6 +1225,9 @@ export class TrichroWebGLRenderer {
     this.#singlePaletteUniform = this.#getOptionalUniform('u_singlePaletteMode');
     this.#desaturateUniform = this.#requireUniform('u_desaturate');
     this.#randomValuesUniform = this.#requireUniform('u_randomValues[0]');
+    this.#uvSpiralMapUniform = this.#requireUniform('u_uvSpiralMap[0]');
+    this.#polyDetailDataUniform = this.#requireUniform('u_polyDetailData[0]');
+    this.#marginUniform = this.#requireUniform('u_margin');
 
     if (this.#positionLocation < 0) {
       gl.deleteBuffer(this.#buffer);
@@ -1189,7 +1286,7 @@ export class TrichroWebGLRenderer {
         data.strokeColor[3],
       );
     }
-    gl.uniform1i(this.#drawOutlinesUniform, params.line.lineThickness > 0 ? 1 : 0);
+    gl.uniform1i(this.#drawOutlinesUniform, 0); // overridden per-layer in #drawLayer
     gl.uniform1i(this.#strokeBorderUniform, params.line.strokeBorder ? 1 : 0);
     gl.uniform1i(this.#drawGridUniform, params.overlay.drawGrid ? 1 : 0);
     gl.uniform1f(
@@ -1204,7 +1301,7 @@ export class TrichroWebGLRenderer {
     gl.uniform1f(this.#gridMarginYUniform, data.gridMarginY);
     gl.uniform1f(this.#gridLineWeightUniform, params.overlay.gridLineWeight);
     gl.uniform1f(this.#gridDivisionsUniform, params.overlay.drawGridDivisions);
-    gl.uniform1f(this.#gridBleedThroughUniform, params.overlay.gridBleedThroughChance / 100);
+    gl.uniform1f(this.#gridBleedThroughUniform, 0.0); // overridden per-layer in #drawLayer
     gl.uniform1i(this.#enableWarpUniform, params.displacement.enableWarpLayer ? 1 : 0);
     gl.uniform1f(this.#uvWarpScaleUniform, params.displacement.uvWarpScale);
     gl.uniform1f(this.#uvWarpStrengthUniform, params.displacement.uvWarpStrength);
@@ -1228,6 +1325,8 @@ export class TrichroWebGLRenderer {
     }
     gl.uniform1i(this.#desaturateUniform, params.palette.paletteMode === 'bw' ? 1 : 0);
     gl.uniform1fv(this.#randomValuesUniform, data.randomValues);
+    gl.uniform1fv(this.#uvSpiralMapUniform, data.uvSpiralMap);
+    gl.uniform1f(this.#marginUniform, data.frameMargin);
   }
 
   #drawLayer(
@@ -1243,9 +1342,15 @@ export class TrichroWebGLRenderer {
     gl.uniform1i(this.#numPolygonsUniform, layer.polygonCount);
     gl.uniform2fv(this.#polyVerticesUniform, layer.polygonVertices);
     gl.uniform2iv(this.#polyIndexDataUniform, layer.polygonIndexData);
-    gl.uniform4fv(this.#polyColorsUniform, layer.polygonColors);
-    gl.uniform4fv(this.#polyAltColorsUniform, layer.polygonAltColors);
+    gl.uniform3fv(this.#polyColorsUniform, layer.polygonColors);
+    gl.uniform3fv(this.#polyAltColorsUniform, layer.polygonAltColors);
     gl.uniform1i(this.#isBackgroundUniform, layer.isBackground ? 1 : 0);
+    gl.uniform1i(
+      this.#drawOutlinesUniform,
+      layer.drawOutlines && params.line.lineThickness > 0 ? 1 : 0,
+    );
+    gl.uniform1f(this.#gridBleedThroughUniform, layer.gridBleedThrough ? 1.0 : 0.0);
+    gl.uniform1iv(this.#polyDetailDataUniform, layer.polygonDetailData);
 
     gl.enableVertexAttribArray(this.#positionLocation);
     gl.vertexAttribPointer(this.#positionLocation, 2, gl.FLOAT, false, 8, 0);

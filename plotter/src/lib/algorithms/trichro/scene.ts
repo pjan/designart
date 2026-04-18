@@ -332,8 +332,8 @@ function buildSceneGroups(
     Math.max(1, params.structure.extrusionNoiseScale),
     250,
   );
-  const widthStats = getNoiseStats(noise, grid, 10, 100);
-  const heightStats = getNoiseStats(noise, grid, 10, 1000);
+  const widthStats = getNoiseStats(noise, grid, Math.max(1, params.structure.widthNoiseScale), 100);
+  const heightStats = getNoiseStats(noise, grid, Math.max(1, params.structure.heightNoiseScale), 1000);
 
   while (
     (totalGridCells - emptyCells.length) / totalGridCells < params.structure.targetFillPercent / 100 &&
@@ -467,6 +467,46 @@ function buildSceneGroups(
   return finalizedGroups;
 }
 
+function assignDetailPass(
+  groups: TrichroSceneGroup[],
+  params: Readonly<TrichroParams>,
+  noise: ValueNoise3D,
+  grid: GridMetrics,
+): void {
+  if (!params.structure.applyDetailPass) return;
+
+  const scale = Math.max(0.001, params.structure.detailNoiseScale);
+  const threshold = 1 - params.structure.detailNoiseThreshold;
+  const noiseStats = getNoiseStats(noise, grid, scale);
+  const offsets = ALL_DIRECTIONS.map((dir) => directionVector(dir, 0.3));
+
+  for (const group of groups) {
+    for (const polygon of group.polygons) {
+      if (polygon.label === 'bg') continue;
+      outer: for (let row = 0; row < grid.rows; row++) {
+        for (let col = 0; col < grid.columns; col++) {
+          const rawNoise = noise.sample(
+            gridXToPx(grid, col) / scale,
+            gridYToPx(grid, row) / scale,
+          );
+          const remapped = noiseStats.max === noiseStats.min ? 0
+            : (rawNoise - noiseStats.min) / (noiseStats.max - noiseStats.min);
+          if (remapped > threshold) {
+            for (const [dx, dy] of offsets) {
+              const cx = gridXToPx(grid, col + dx);
+              const cy = gridYToPx(grid, row + dy);
+              if (pointInPolygon([cx, cy], polygon.points)) {
+                polygon.detail = 3;
+                break outer;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 export function generateScene(params: Readonly<TrichroParams>): TrichroScene {
   const random = DualHashRandom.fromSeed(params.structure.seed);
   const noise = new ValueNoise3D(random);
@@ -477,6 +517,7 @@ export function generateScene(params: Readonly<TrichroParams>): TrichroScene {
   );
   const paletteState = resolvePaletteState(params, random);
   const groups = buildSceneGroups(params, random, noise, grid);
+  assignDetailPass(groups, params, noise, grid);
 
   return {
     grid,

@@ -190,6 +190,8 @@ export interface TrichroStructureState {
   maxShapeHeightCells: number;
   maxStepCount: number;
   extrusionNoiseScale: number;
+  widthNoiseScale: number;
+  heightNoiseScale: number;
   extrusionLengthWeights: Array<[number, number]>;
   forcedExtrusionDirection: TrichroDirection | null;
   forcedStepDirection: TrichroDirection | null;
@@ -208,6 +210,7 @@ export interface TrichroStructureState {
   frameThresholdPx: number;
   frameThresholdWarp: number;
   frameNoiseScale: number;
+  applyDetailPass: boolean;
   detailNoiseThreshold: number;
   detailNoiseScale: number;
 }
@@ -309,6 +312,8 @@ export function createDefaultTrichroDomains(
       maxShapeHeightCells: 6,
       maxStepCount: 4,
       extrusionNoiseScale: 140,
+      widthNoiseScale: 10,
+      heightNoiseScale: 10,
       extrusionLengthWeights: DEFAULT_EXTRUSION_LENGTH_WEIGHTS.map((entry) => [...entry]),
       forcedExtrusionDirection: null,
       forcedStepDirection: null,
@@ -327,6 +332,7 @@ export function createDefaultTrichroDomains(
       frameThresholdPx: 80,
       frameThresholdWarp: 1,
       frameNoiseScale: 80,
+      applyDetailPass: true,
       detailNoiseThreshold: 0.14,
       detailNoiseScale: 1,
     },

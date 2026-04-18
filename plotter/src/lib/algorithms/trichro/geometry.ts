@@ -25,6 +25,7 @@ export type PolygonLabel = DirectionName | 'front' | 'bg';
 export interface PolygonFace {
   label: PolygonLabel;
   points: Array<[number, number]>;
+  detail?: number;
 }
 
 export interface GridOccupancySnapshot {
