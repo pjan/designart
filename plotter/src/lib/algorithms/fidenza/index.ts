@@ -23,6 +23,7 @@ export const fidenzaAlgorithm: Algorithm<FidenzaParams, FidenzaTraits> = {
   ExplorePanel,
   createSketch,
   exploreSpec: fidenzaExploreSpec,
+  getExportBasename: (params) => `fidenza-${params.shape.seed}`,
 };
 
 // Self-register on import — side-effect intentional.

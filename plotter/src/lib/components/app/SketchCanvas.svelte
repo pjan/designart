@@ -15,6 +15,8 @@
   let isGenerating = $state(false);
 
   export function exportPng(): HTMLCanvasElement | null {
+    const fromInstance = instance?.exportPng?.();
+    if (fromInstance) return fromInstance;
     return container?.querySelector('canvas') ?? null;
   }
 

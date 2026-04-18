@@ -1,0 +1,488 @@
+import type { TrichroParams } from './params.ts';
+import { createGridMetrics, getNoiseStats, type GridMetrics } from './noise.ts';
+import { DualHashRandom } from './prng.ts';
+import { resolvePaletteState, type ResolvedPaletteState } from './palettes.ts';
+import {
+  ALL_DIRECTIONS,
+  buildBoxFrontFace,
+  buildCutCornerFrontFace,
+  buildSteppedFrontFace,
+  collectEmptyGridCells,
+  collectFrontierCells,
+  DIAGONAL_DIRECTIONS,
+  directionVector,
+  extrudePolygonFaces,
+  type GridOccupancySnapshot,
+  gridHeightToPx,
+  gridWidthToPx,
+  gridXToPx,
+  gridYToPx,
+  pointInPolygon,
+  polygonCentroid,
+  type DiagonalDirectionName,
+  type DirectionName,
+  type PolygonFace,
+} from './geometry.ts';
+import { ValueNoise3D } from './noise.ts';
+
+export const TRICHRO_DESIGN_WIDTH = 1433;
+export const TRICHRO_DESIGN_HEIGHT = 2150;
+
+export interface TrichroSceneGroup {
+  polygons: PolygonFace[];
+  centroid: [number, number];
+  depthSort: number;
+  useSecondaryPalette: boolean;
+  paletteAnchor: [number, number] | null;
+}
+
+export interface TrichroScene {
+  grid: GridMetrics;
+  random: DualHashRandom;
+  noise: ValueNoise3D;
+  paletteState: ResolvedPaletteState;
+  groups: TrichroSceneGroup[];
+}
+
+interface ShapeConfig {
+  gx: number;
+  gy: number;
+  gw: number;
+  gh: number;
+  extrusionDirection: DirectionName;
+  extrusionLength: number;
+  stepCount: number;
+  stepDirection: DiagonalDirectionName;
+  shapeType: 'box' | 'stepped' | 'cutCorner';
+}
+
+function coerceDiagonalDirection(
+  direction: DirectionName | null,
+  fallback: DiagonalDirectionName,
+): DiagonalDirectionName {
+  return direction && DIAGONAL_DIRECTIONS.includes(direction as DiagonalDirectionName)
+    ? (direction as DiagonalDirectionName)
+    : fallback;
+}
+
+function rotateArrayMany<T>(values: readonly T[], count: number): T[] {
+  if (values.length === 0) return [];
+  const normalized = ((count % values.length) + values.length) % values.length;
+  if (normalized === 0) return [...values];
+  return values.slice(values.length - normalized).concat(values.slice(0, values.length - normalized));
+}
+
+function remapClamped(
+  value: number,
+  inMin: number,
+  inMax: number,
+  outMin: number,
+  outMax: number,
+): number {
+  if (inMax === inMin) return outMin;
+  const t = (value - inMin) / (inMax - inMin);
+  return Math.max(outMin, Math.min(outMax, outMin + (outMax - outMin) * t));
+}
+
+function chooseShapeType(random: DualHashRandom, params: TrichroParams): ShapeConfig['shapeType'] {
+  return random.weightedChoice(
+    [params.structure.boxShapeWeight, 'box'],
+    [params.structure.steppedShapeWeight, 'stepped'],
+    [params.structure.cutCornerShapeWeight, 'cutCorner'],
+  );
+}
+
+function shuffleCopy<T>(values: readonly T[], random: DualHashRandom): T[] {
+  const shuffled = [...values];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = random.int(0, index);
+    const current = shuffled[index];
+    const swapped = shuffled[swapIndex];
+    if (current === undefined || swapped === undefined) {
+      continue;
+    }
+    [shuffled[index], shuffled[swapIndex]] = [swapped, current];
+  }
+  return shuffled;
+}
+
+function buildBackgroundPolygon(grid: GridMetrics): Array<[number, number]> {
+  return [
+    [0, 0],
+    [gridWidthToPx(grid, grid.columns), 0],
+    [gridWidthToPx(grid, grid.columns), gridHeightToPx(grid, grid.rows)],
+    [0, gridHeightToPx(grid, grid.rows)],
+  ];
+}
+
+function groupTouchesBackgroundFrame(
+  group: TrichroSceneGroup,
+  grid: GridMetrics,
+): boolean {
+  const background = buildBackgroundPolygon(grid);
+  for (const polygon of group.polygons) {
+    for (const point of polygon.points) {
+      if (pointInPolygon(point, background)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function shouldSkipGroupAtFrame(
+  group: TrichroSceneGroup,
+  params: Readonly<TrichroParams>,
+  noise: ValueNoise3D,
+  grid: GridMetrics,
+  random: DualHashRandom,
+): boolean {
+  if (!params.structure.rejectNearFrame && params.structure.groupSkipChance <= 0) {
+    return false;
+  }
+
+  if (params.structure.rejectNearFrame) {
+    const frameNoiseStats = getNoiseStats(noise, grid, params.structure.frameNoiseScale, 0);
+    for (const polygon of group.polygons) {
+      for (const [pointX, pointY] of polygon.points) {
+        const frameOffset = remapClamped(
+          noise.sample(
+            pointX / params.structure.frameNoiseScale,
+            pointY / params.structure.frameNoiseScale,
+            0,
+          ),
+          frameNoiseStats.min,
+          frameNoiseStats.max,
+          -grid.cellWidthPx * params.structure.frameThresholdWarp,
+          grid.cellWidthPx * params.structure.frameThresholdWarp,
+        );
+        if (
+          pointX < params.structure.frameThresholdPx - grid.marginX + frameOffset ||
+          pointX > TRICHRO_DESIGN_WIDTH - params.structure.frameThresholdPx + grid.marginX + frameOffset ||
+          pointY < params.structure.frameThresholdPx - grid.marginY + frameOffset ||
+          pointY > TRICHRO_DESIGN_HEIGHT - params.structure.frameThresholdPx + grid.marginY + frameOffset ||
+          pointX < params.structure.frameThresholdPx - grid.marginX ||
+          pointX > TRICHRO_DESIGN_WIDTH - params.structure.frameThresholdPx + grid.marginX ||
+          pointY < params.structure.frameThresholdPx - grid.marginY ||
+          pointY > TRICHRO_DESIGN_HEIGHT - params.structure.frameThresholdPx + grid.marginY
+        ) {
+          return true;
+        }
+      }
+    }
+  }
+
+  return random.bool(params.structure.groupSkipChance);
+}
+
+function replicateGroups(
+  groups: readonly TrichroSceneGroup[],
+  params: Readonly<TrichroParams>,
+  grid: GridMetrics,
+  random: DualHashRandom,
+): TrichroSceneGroup[] {
+  if (!params.structure.enableGridReplication) {
+    return [...groups];
+  }
+
+  const [tileWidth, tileHeight] = params.structure.replicationTileSize;
+  if (tileWidth <= 0 || tileHeight <= 0) {
+    return [...groups];
+  }
+
+  const baseTileGroups = groups.filter((group) => {
+    const gridX = Math.floor((group.centroid[0] - grid.marginX) / grid.cellWidthPx);
+    const gridY = Math.floor((group.centroid[1] - grid.marginY) / grid.cellHeightPx);
+    return gridX >= 0 && gridY >= 0 && gridX < tileWidth && gridY < tileHeight;
+  });
+
+  if (baseTileGroups.length === 0) {
+    return [...groups];
+  }
+
+  const replicatedGroups: TrichroSceneGroup[] = [];
+  const columnLimit = Math.floor(grid.columns + 2 * tileWidth);
+  const rowLimit = Math.floor(grid.rows + 2 * tileHeight);
+
+  for (let gridX = 0; gridX <= columnLimit; gridX += tileWidth) {
+    for (let gridY = 0; gridY <= rowLimit; gridY += tileHeight) {
+      const rotatedGroups = shuffleCopy(baseTileGroups, random);
+      for (const group of rotateArrayMany(rotatedGroups, gridX + gridY)) {
+        replicatedGroups.push(
+          cloneGroup(group, [gridWidthToPx(grid, gridX), gridHeightToPx(grid, gridY)]),
+        );
+      }
+    }
+  }
+
+  return replicatedGroups;
+}
+
+function buildShapePolygons(
+  random: DualHashRandom,
+  grid: GridMetrics,
+  shape: ShapeConfig,
+): PolygonFace[] {
+  if (shape.shapeType === 'stepped') {
+    const allowedDirections: Record<DiagonalDirectionName, DirectionName[]> = {
+      upLeft: ['upRight', 'downLeft'],
+      upRight: ['upLeft', 'downRight'],
+      downLeft: ['upLeft', 'downRight'],
+      downRight: ['upRight', 'downLeft'],
+    };
+    let extrusionDirection = shape.extrusionDirection;
+    if (!allowedDirections[shape.stepDirection].includes(extrusionDirection)) {
+      extrusionDirection = random.choice(allowedDirections[shape.stepDirection]);
+    }
+    const front = buildSteppedFrontFace(
+      grid,
+      [shape.gx, shape.gy],
+      shape.gw,
+      shape.gh,
+      shape.stepCount,
+      shape.stepDirection,
+    );
+    const sides =
+      shape.extrusionLength > 0
+        ? extrudePolygonFaces(front.points, extrusionDirection, shape.extrusionLength, grid)
+        : [];
+    return [...sides, front];
+  }
+
+  if (shape.shapeType === 'cutCorner') {
+    const front = buildCutCornerFrontFace(
+      grid,
+      shape.gx,
+      shape.gy,
+      shape.gw,
+      shape.gh,
+      shape.extrusionDirection as DiagonalDirectionName,
+    );
+    const sides =
+      shape.extrusionLength > 0
+        ? extrudePolygonFaces(front.points, shape.extrusionDirection, shape.extrusionLength, grid)
+        : [];
+    return [...sides, front];
+  }
+
+  const front = buildBoxFrontFace(grid, shape.gx, shape.gy, shape.gw, shape.gh);
+  const sides =
+    shape.extrusionLength > 0
+      ? extrudePolygonFaces(front.points, shape.extrusionDirection, shape.extrusionLength, grid)
+      : [];
+  return [...sides, front];
+}
+
+function createGroup(
+  polygons: PolygonFace[],
+  random: DualHashRandom,
+  params: Readonly<TrichroParams>,
+): TrichroSceneGroup {
+  const centroid = polygonCentroid(polygons.flatMap((polygon) => polygon.points));
+  return {
+    polygons,
+    centroid,
+    depthSort: centroid[1],
+    useSecondaryPalette: params.palette.separatePaletteVariants && random.bool(50),
+    paletteAnchor: random.bool(params.palette.centroidPaletteChance) ? centroid : null,
+  };
+}
+
+function cloneGroup(
+  group: TrichroSceneGroup,
+  offset: [number, number],
+): TrichroSceneGroup {
+  const polygons: PolygonFace[] = group.polygons.map((polygon) => ({
+    label: polygon.label,
+    points: polygon.points.map(([x, y]) => [x + offset[0], y + offset[1]] as [number, number]),
+  }));
+  const centroid: [number, number] = [group.centroid[0] + offset[0], group.centroid[1] + offset[1]];
+  return {
+    polygons,
+    centroid,
+    depthSort: centroid[1],
+    useSecondaryPalette: group.useSecondaryPalette,
+    paletteAnchor: group.paletteAnchor
+      ? [group.paletteAnchor[0] + offset[0], group.paletteAnchor[1] + offset[1]]
+      : null,
+  };
+}
+
+function buildSceneGroups(
+  params: Readonly<TrichroParams>,
+  random: DualHashRandom,
+  noise: ValueNoise3D,
+  grid: GridMetrics,
+): TrichroSceneGroup[] {
+  const groups: TrichroSceneGroup[] = [];
+  let occupancySnapshot: GridOccupancySnapshot = collectEmptyGridCells([], grid);
+  let { emptyCells, occupiedCache } = occupancySnapshot;
+  const totalGridCells = Math.max(1, Math.round(grid.columns * grid.rows));
+  let attemptsRemaining = Math.max(2_000, totalGridCells * 18);
+  let stalledAttempts = 0;
+  let previousEmptyCellCount = emptyCells.length;
+  const maxStalledAttempts = Math.max(60, Math.round(totalGridCells * 0.9));
+  const candidateDirections = rotateArrayMany(
+    DIAGONAL_DIRECTIONS,
+    random.int(0, ALL_DIRECTIONS.length - 2),
+  );
+  const directionStats = getNoiseStats(
+    noise,
+    grid,
+    Math.max(1, params.structure.extrusionNoiseScale),
+    250,
+  );
+  const widthStats = getNoiseStats(noise, grid, 10, 100);
+  const heightStats = getNoiseStats(noise, grid, 10, 1000);
+
+  while (
+    (totalGridCells - emptyCells.length) / totalGridCells < params.structure.targetFillPercent / 100 &&
+    attemptsRemaining-- > 0
+  ) {
+    const frontierCells = collectFrontierCells(grid, occupiedCache);
+    const fallbackFrontier = {
+      pt: [random.int(0, Math.floor(grid.columns)), random.int(0, Math.floor(grid.rows))] as [
+        number,
+        number,
+      ],
+      dir: random.choice(candidateDirections),
+    };
+    const selectedFrontier = random.weightedChoice(
+      [frontierCells.length > 0 ? 8 : 0, frontierCells[0] ?? fallbackFrontier],
+      [frontierCells.length > 0 ? 0 : 1, fallbackFrontier],
+    );
+
+    const [gridX, gridY] = selectedFrontier.pt;
+    const extrusionNoise = noise.sample(
+      gridXToPx(grid, gridX) / Math.max(1, params.structure.extrusionNoiseScale),
+      gridYToPx(grid, gridY) / Math.max(1, params.structure.extrusionNoiseScale),
+      250,
+    );
+    const extrusionDirection =
+      params.structure.forcedExtrusionDirection ??
+      candidateDirections[
+        Math.floor(
+          remapClamped(extrusionNoise, directionStats.min, directionStats.max, 0, candidateDirections.length - 1),
+        )
+      ] ??
+      candidateDirections[0] ??
+      'downRight';
+    const widthNoise = noise.sample(gridX / 10, gridY / 10, 100);
+    const heightNoise = noise.sample(gridX / 10, gridY / 10, 1000);
+    const shapeType = chooseShapeType(random, params);
+
+    const shapeConfig: ShapeConfig = {
+      gx: Math.round(gridX),
+      gy: Math.round(gridY),
+      gw: Math.max(
+        1,
+        Math.floor(remapClamped(widthNoise, widthStats.min, widthStats.max, 1, params.structure.maxShapeWidthCells)),
+      ),
+      gh: Math.max(
+        1,
+        Math.floor(
+          remapClamped(heightNoise, heightStats.min, heightStats.max, 1, params.structure.maxShapeHeightCells),
+        ),
+      ),
+      extrusionDirection,
+      extrusionLength: random.weightedChoice(...params.structure.extrusionLengthWeights),
+      stepCount: random.int(2, params.structure.maxStepCount),
+      stepDirection: coerceDiagonalDirection(
+        params.structure.forcedStepDirection ?? params.structure.forcedExtrusionDirection,
+        coerceDiagonalDirection(extrusionDirection, 'downRight'),
+      ),
+      shapeType,
+    };
+
+    if (shapeType === 'cutCorner') {
+      shapeConfig.gw = 1;
+      shapeConfig.gh = 1;
+    }
+    if (shapeType === 'stepped') {
+      shapeConfig.gw = 2;
+      shapeConfig.gh = 1;
+    }
+
+    const polygons = buildShapePolygons(random, grid, shapeConfig);
+    if (polygons.length === 0) {
+      continue;
+    }
+
+    const primaryGroup = createGroup(polygons, random, params);
+    const generatedGroups: TrichroSceneGroup[] = [];
+    if (random.bool(params.structure.echoCopyChance)) {
+      const echoDirection = random.choice(candidateDirections);
+      const echoDistanceCells = random.choice([2, 4]);
+      const [dxCells, dyCells] = directionVector(echoDirection, echoDistanceCells);
+      const [dx, dy] = [dxCells * grid.cellSize, dyCells * grid.cellSize] as [number, number];
+      const copyCount = random.int(1, params.structure.maxEchoCopies);
+      for (let copyIndex = 0; copyIndex <= copyCount; copyIndex += 1) {
+        generatedGroups.push(cloneGroup(primaryGroup, [dx * copyIndex, dy * copyIndex]));
+      }
+    }
+
+    for (const group of [primaryGroup, ...generatedGroups.reverse()]) {
+      if (random.bool(params.structure.polygonPruneChance) && group.polygons.length > 1) {
+        const pruneCount = Math.floor(group.polygons.length - 1);
+        for (let pruneIndex = 0; pruneIndex < pruneCount; pruneIndex += 1) {
+          group.polygons.splice(random.int(0, group.polygons.length - 1), 1);
+          if (group.polygons.length <= 1) {
+            break;
+          }
+        }
+      }
+      groups.push(group);
+    }
+
+    occupancySnapshot = collectEmptyGridCells(
+      groups.map((group) => group.polygons),
+      grid,
+      occupancySnapshot,
+    );
+    ({ emptyCells, occupiedCache } = occupancySnapshot);
+    if (emptyCells.length < previousEmptyCellCount) {
+      previousEmptyCellCount = emptyCells.length;
+      stalledAttempts = 0;
+    } else {
+      stalledAttempts += 1;
+      if (stalledAttempts >= maxStalledAttempts) {
+        break;
+      }
+    }
+  }
+
+  let finalizedGroups = params.structure.enableGridReplication
+    ? replicateGroups(groups, params, grid, random)
+    : shuffleCopy(groups, random);
+
+  finalizedGroups = finalizedGroups
+    .filter((group) => group.polygons.length > 0)
+    .filter((group) => groupTouchesBackgroundFrame(group, grid))
+    .filter((group) => !shouldSkipGroupAtFrame(group, params, noise, grid, random))
+    .map((group, index) => ({
+      ...group,
+      depthSort: index,
+    }));
+
+  return finalizedGroups;
+}
+
+export function generateScene(params: Readonly<TrichroParams>): TrichroScene {
+  const random = DualHashRandom.fromSeed(params.structure.seed);
+  const noise = new ValueNoise3D(random);
+  const grid = createGridMetrics(
+    TRICHRO_DESIGN_WIDTH,
+    TRICHRO_DESIGN_HEIGHT,
+    params.structure.gridCellSize,
+  );
+  const paletteState = resolvePaletteState(params, random);
+  const groups = buildSceneGroups(params, random, noise, grid);
+
+  return {
+    grid,
+    random,
+    noise,
+    paletteState,
+    groups,
+  };
+}

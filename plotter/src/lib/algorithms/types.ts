@@ -3,6 +3,7 @@ import type { Component } from 'svelte';
 export interface SketchInstance {
   destroy(): void;
   exportSvg?(): void;
+  exportPng?(): HTMLCanvasElement | null;
 }
 
 export interface TraitSpec {
@@ -63,4 +64,5 @@ export interface Algorithm<
   ExplorePanel?: Component<ExplorePanelProps<Traits>>;
   createSketch(container: HTMLElement, params: Readonly<P>): SketchInstance;
   exploreSpec?: ExploreSpec<P, Traits>;
+  getExportBasename?(params: Readonly<P>): string;
 }

@@ -252,12 +252,10 @@
 
   function handleExportPng(): void {
     const canvas = canvasRef?.exportPng();
-    if (!canvas) return;
-    const seed =
-      'shape' in store && store.shape && typeof store.shape === 'object' && 'seed' in store.shape
-        ? store.shape.seed
-        : Date.now();
-    downloadPng(canvas, `${algo?.id ?? 'sketch'}-${seed}`);
+    const a = algo;
+    if (!canvas || !a) return;
+    const basename = a.getExportBasename?.(store) ?? `${a.id}-${Date.now()}`;
+    downloadPng(canvas, basename);
   }
 </script>
 
