@@ -42,6 +42,7 @@ export interface TrichroScene {
   noise: ValueNoise3D;
   paletteState: ResolvedPaletteState;
   groups: TrichroSceneGroup[];
+  useDiagonalLabelOffsets: boolean;
 }
 
 interface ShapeConfig {
@@ -190,11 +191,21 @@ function replicateGroups(
     return [...groups];
   }
 
-  const baseTileGroups = groups.filter((group) => {
-    const gridX = Math.floor((group.centroid[0] - grid.marginX) / grid.cellWidthPx);
-    const gridY = Math.floor((group.centroid[1] - grid.marginY) / grid.cellHeightPx);
-    return gridX >= 0 && gridY >= 0 && gridX < tileWidth && gridY < tileHeight;
-  });
+  const offsets = ALL_DIRECTIONS.map((dir) => directionVector(dir, 0.3));
+  const baseTileGroups = groups.filter((group) =>
+    group.polygons.some((polygon) =>
+      offsets.some(([dx, dy]) => {
+        for (let row = 0; row < tileHeight; row++) {
+          for (let col = 0; col < tileWidth; col++) {
+            const cx = gridXToPx(grid, col + dx);
+            const cy = gridYToPx(grid, row + dy);
+            if (pointInPolygon([cx, cy], polygon.points)) return true;
+          }
+        }
+        return false;
+      }),
+    ),
+  );
 
   if (baseTileGroups.length === 0) {
     return [...groups];
@@ -313,15 +324,13 @@ function buildSceneGroups(
   random: DualHashRandom,
   noise: ValueNoise3D,
   grid: GridMetrics,
-): TrichroSceneGroup[] {
+): { groups: TrichroSceneGroup[]; useDiagonalLabelOffsets: boolean } {
   const groups: TrichroSceneGroup[] = [];
   let occupancySnapshot: GridOccupancySnapshot = collectEmptyGridCells([], grid);
   let { emptyCells, occupiedCache } = occupancySnapshot;
   const totalGridCells = Math.max(1, Math.round(grid.columns * grid.rows));
-  let attemptsRemaining = Math.max(2_000, totalGridCells * 18);
-  let stalledAttempts = 0;
-  let previousEmptyCellCount = emptyCells.length;
-  const maxStalledAttempts = Math.max(60, Math.round(totalGridCells * 0.9));
+  let attemptsRemaining = 1e8;
+  const directionHistogram: Partial<Record<string, number>> = {};
   const candidateDirections = rotateArrayMany(
     DIAGONAL_DIRECTIONS,
     random.int(0, ALL_DIRECTIONS.length - 2),
@@ -367,6 +376,7 @@ function buildSceneGroups(
       ] ??
       candidateDirections[0] ??
       'downRight';
+    directionHistogram[extrusionDirection] = (directionHistogram[extrusionDirection] ?? 0) + 1;
     const widthNoise = noise.sample(gridX / 10, gridY / 10, 100);
     const heightNoise = noise.sample(gridX / 10, gridY / 10, 1000);
     const shapeType = chooseShapeType(random, params);
@@ -385,7 +395,11 @@ function buildSceneGroups(
         ),
       ),
       extrusionDirection,
-      extrusionLength: random.weightedChoice(...params.structure.extrusionLengthWeights),
+      extrusionLength: random.weightedChoice(
+        ...(params.structure.allowFractionalExtrusions
+          ? params.structure.extrusionLengthWeights
+          : params.structure.extrusionLengthWeights.filter(([, length]) => length % 1 === 0)),
+      ),
       stepCount: random.int(2, params.structure.maxStepCount),
       stepDirection: coerceDiagonalDirection(
         params.structure.forcedStepDirection ?? params.structure.forcedExtrusionDirection,
@@ -440,15 +454,6 @@ function buildSceneGroups(
       occupancySnapshot,
     );
     ({ emptyCells, occupiedCache } = occupancySnapshot);
-    if (emptyCells.length < previousEmptyCellCount) {
-      previousEmptyCellCount = emptyCells.length;
-      stalledAttempts = 0;
-    } else {
-      stalledAttempts += 1;
-      if (stalledAttempts >= maxStalledAttempts) {
-        break;
-      }
-    }
   }
 
   let finalizedGroups = params.structure.enableGridReplication
@@ -464,7 +469,13 @@ function buildSceneGroups(
       depthSort: index,
     }));
 
-  return finalizedGroups;
+  const histogramValues = Object.values(directionHistogram);
+  const meanCount = histogramValues.length > 0
+    ? histogramValues.reduce((sum, n) => sum + (n ?? 0), 0) / histogramValues.length
+    : 0;
+  const useDiagonalLabelOffsets = (directionHistogram['upLeft'] ?? 0) > meanCount;
+
+  return { groups: finalizedGroups, useDiagonalLabelOffsets };
 }
 
 function assignDetailPass(
@@ -516,7 +527,7 @@ export function generateScene(params: Readonly<TrichroParams>): TrichroScene {
     params.structure.gridCellSize,
   );
   const paletteState = resolvePaletteState(params, random);
-  const groups = buildSceneGroups(params, random, noise, grid);
+  const { groups, useDiagonalLabelOffsets } = buildSceneGroups(params, random, noise, grid);
   assignDetailPass(groups, params, noise, grid);
 
   return {
@@ -525,5 +536,6 @@ export function generateScene(params: Readonly<TrichroParams>): TrichroScene {
     noise,
     paletteState,
     groups,
+    useDiagonalLabelOffsets,
   };
 }

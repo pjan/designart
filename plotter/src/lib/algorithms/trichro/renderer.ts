@@ -11,7 +11,7 @@ import { getNoiseStats, type ValueNoise3D } from './noise.ts';
 
 type Rgba = readonly [number, number, number, number];
 
-const MAX_RENDER_POLYGONS = 16;
+const MAX_RENDER_POLYGONS = 64;
 const MAX_RENDER_VERTICES = 64;
 const QUAD_VERTEX_COUNT = 4;
 
@@ -242,7 +242,7 @@ function resolvePolygonColor(
 
   // J31 — HSL-space label lightness offset
   const offsets =
-    params.palette.labelLightnessOffsetsMode === 'diagonal'
+    scene.useDiagonalLabelOffsets || params.palette.labelLightnessOffsetsMode === 'diagonal'
       ? DIAGONAL_LABEL_LIGHTNESS_OFFSETS
       : DEFAULT_LABEL_LIGHTNESS_OFFSETS;
   hsl[2] += offsets[polygon.label] ?? 0;
@@ -273,7 +273,7 @@ function buildLayerFromGroup(
   const polygonColors = new Float32Array(MAX_RENDER_POLYGONS * 3);
   const polygonAltColors = new Float32Array(MAX_RENDER_POLYGONS * 3);
   const polygonDetailData = new Int32Array(MAX_RENDER_POLYGONS);
-  const padding = Math.max(32, scene.grid.cellWidthPx * 2.25 + params.line.lineThickness * 12);
+  const padding = 3 * scene.grid.cellSize;
 
   let polygonCount = 0;
   let vertexOffset = 0;
@@ -413,6 +413,7 @@ export function buildRenderData(
   scene: TrichroScene,
   params: Readonly<TrichroParams>,
 ): TrichroRenderData {
+  paletteFieldCache.clear();
   return {
     backgroundColor: hexToRgba(scene.paletteState.background),
     highlightColor: hexToRgba(scene.paletteState.stroke),
@@ -456,8 +457,8 @@ const FRAGMENT_SHADER_SOURCE = `#version 300 es
 precision highp float;
 precision highp int;
 
-const int MAX_POLYGONS = 16;
-const int MAX_VERTICES = 64;
+const int MAX_POLYGONS = ${MAX_RENDER_POLYGONS};
+const int MAX_VERTICES = ${MAX_RENDER_VERTICES};
 const float PI = 3.14159265359;
 const float PIXEL_AA = 1.5;
 
@@ -842,9 +843,9 @@ vec3 drawGridLines(
     clamp(0.6 + lineWeightNoise - opacityNoise + intensity + brightness, 0.0, 1.0),
     1.0
   );
-  vec3 lineMix = mix(rgb2hsl(u_lineColor.rgb), color, colorLerp);
+  vec3 lineMix = rgb2hsl(mix(u_lineColor.rgb, hsl2rgb(color), colorLerp));
   float lineFactor = aastep(lineWeight * 2.0, lineDist);
-  return mix(lineMix, color, lineFactor);
+  return rgb2hsl(mix(hsl2rgb(lineMix), hsl2rgb(color), lineFactor));
 }
 
 vec3 adjustContrast(vec3 color, float factor) {
@@ -935,9 +936,9 @@ vec4 mainRender(vec2 screenUv) {
   float offsetWarp = getPaletteSwapMask(screenUv);
   float currentSwap = offsetWarp;
   float neighborSwap = clamp(offsetWarp * 0.85 + noise2d((screenUv + u_seed * 11.0) / 180.0) * 0.08, 0.0, 0.5);
-  currentColor = mix(currentColor, currentColorAlt, currentSwap);
-  edgeColor = mix(edgeColor, edgeColorAlt, neighborSwap);
-  neighborColor = mix(neighborColor, neighborColorAlt, neighborSwap);
+  currentColor = rgb2hsl(mix(hsl2rgb(currentColor), hsl2rgb(currentColorAlt), currentSwap));
+  edgeColor = rgb2hsl(mix(hsl2rgb(edgeColor), hsl2rgb(edgeColorAlt), neighborSwap));
+  neighborColor = rgb2hsl(mix(hsl2rgb(neighborColor), hsl2rgb(neighborColorAlt), neighborSwap));
 
   bool skipPolyDraw = insidePolyIndex >= 0 && u_polyDetailData[insidePolyIndex] == 3;
   if (skipPolyDraw) {
@@ -957,7 +958,7 @@ vec4 mainRender(vec2 screenUv) {
     alphaBlend = 1.0;
     float dist = prevPolygonDist > (nearestEdgeDist + sdfBlendDist) ? sdfBlendDist : minSelfDist;
     float colorBlend = clamp(aastep(sdfBlendDist, dist), 0.0, 1.0);
-    color = mix(edgeColor, currentColor, colorBlend);
+    color = rgb2hsl(mix(hsl2rgb(edgeColor), hsl2rgb(currentColor), colorBlend));
   } else {
     color = edgeColor;
     alphaBlend = aastep(-(u_drawOutlines == 1 ? 1.0 - lineFactor : px.y * PIXEL_AA), -nearestEdgeDist);
@@ -965,9 +966,8 @@ vec4 mainRender(vec2 screenUv) {
 
   if (u_drawOutlines == 1 && u_numPolygons > 0) {
     float lineLerp = clamp(u_lineContrast + snoise2D(uv / 0.2) * 0.15, 0.0, 1.0);
-    vec3 lineColorHsl = rgb2hsl(u_lineColor.rgb);
-    vec3 lineMix = mix(color, lineColorHsl, lineLerp);
-    color = mix(color, lineMix, 1.0 - lineFactor);
+    vec3 lineMix = rgb2hsl(mix(hsl2rgb(color), u_lineColor.rgb, lineLerp));
+    color = rgb2hsl(mix(hsl2rgb(color), hsl2rgb(lineMix), 1.0 - lineFactor));
   }
 
   if (alphaBlend <= 0.0) {
