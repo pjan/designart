@@ -342,11 +342,6 @@ function mapDirectionality(
 function mapDisplacement(value: string): Pick<
   TrichroParams['displacement'],
   | 'enableWarpLayer'
-  | 'enableUvSpiralize'
-  | 'enableWaveWarpX'
-  | 'enableWaveWarpY'
-  | 'enableWaveOffAxisX'
-  | 'enableWaveOffAxisY'
   | 'uvWarpScale'
   | 'uvWarpStrength'
   | 'uvSpiralizeScale'
@@ -356,11 +351,6 @@ function mapDisplacement(value: string): Pick<
     case 'Imperfect':
       return {
         enableWarpLayer: false,
-        enableUvSpiralize: false,
-        enableWaveWarpX: false,
-        enableWaveWarpY: true,
-        enableWaveOffAxisX: false,
-        enableWaveOffAxisY: false,
         uvWarpScale: 2.2,
         uvWarpStrength: 0.6,
         uvSpiralizeScale: 1,
@@ -369,11 +359,6 @@ function mapDisplacement(value: string): Pick<
     case 'Advections':
       return {
         enableWarpLayer: true,
-        enableUvSpiralize: true,
-        enableWaveWarpX: true,
-        enableWaveWarpY: true,
-        enableWaveOffAxisX: false,
-        enableWaveOffAxisY: false,
         uvWarpScale: 3.1,
         uvWarpStrength: 1,
         uvSpiralizeScale: 1,
@@ -382,11 +367,6 @@ function mapDisplacement(value: string): Pick<
     case 'No Limits':
       return {
         enableWarpLayer: true,
-        enableUvSpiralize: true,
-        enableWaveWarpX: true,
-        enableWaveWarpY: true,
-        enableWaveOffAxisX: true,
-        enableWaveOffAxisY: true,
         uvWarpScale: 3.8,
         uvWarpStrength: 1.2,
         uvSpiralizeScale: 1.15,
@@ -395,11 +375,6 @@ function mapDisplacement(value: string): Pick<
     default:
       return {
         enableWarpLayer: true,
-        enableUvSpiralize: false,
-        enableWaveWarpX: false,
-        enableWaveWarpY: true,
-        enableWaveOffAxisX: false,
-        enableWaveOffAxisY: false,
         uvWarpScale: 2.6,
         uvWarpStrength: 0.8,
         uvSpiralizeScale: 1,
@@ -521,59 +496,34 @@ function mapColourUniformity(value: string): Pick<
 }
 
 function mapColourIntersectionRange(value: string): {
-  palette: Pick<TrichroParams['palette'], 'paletteVariantPercentAlt' | 'separatePaletteVariants'>;
+  palette: Pick<TrichroParams['palette'], 'paletteVariantPercentAlt'>;
   overlay: Pick<TrichroParams['overlay'], 'enablePaletteSwapWarp'>;
 } {
   switch (value) {
     case 'Shuffle':
       return {
-        palette: {
-          paletteVariantPercentAlt: 70,
-          separatePaletteVariants: true,
-        },
-        overlay: {
-          enablePaletteSwapWarp: true,
-        },
+        palette: { paletteVariantPercentAlt: 70 },
+        overlay: { enablePaletteSwapWarp: true },
       };
     case 'Low':
       return {
-        palette: {
-          paletteVariantPercentAlt: 40,
-          separatePaletteVariants: true,
-        },
-        overlay: {
-          enablePaletteSwapWarp: false,
-        },
+        palette: { paletteVariantPercentAlt: 40 },
+        overlay: { enablePaletteSwapWarp: false },
       };
     case 'Medium':
       return {
-        palette: {
-          paletteVariantPercentAlt: 70,
-          separatePaletteVariants: true,
-        },
-        overlay: {
-          enablePaletteSwapWarp: false,
-        },
+        palette: { paletteVariantPercentAlt: 70 },
+        overlay: { enablePaletteSwapWarp: false },
       };
     case 'High':
       return {
-        palette: {
-          paletteVariantPercentAlt: 100,
-          separatePaletteVariants: true,
-        },
-        overlay: {
-          enablePaletteSwapWarp: true,
-        },
+        palette: { paletteVariantPercentAlt: 100 },
+        overlay: { enablePaletteSwapWarp: true },
       };
     default:
       return {
-        palette: {
-          paletteVariantPercentAlt: 100,
-          separatePaletteVariants: false,
-        },
-        overlay: {
-          enablePaletteSwapWarp: false,
-        },
+        palette: { paletteVariantPercentAlt: 100 },
+        overlay: { enablePaletteSwapWarp: false },
       };
   }
 }
