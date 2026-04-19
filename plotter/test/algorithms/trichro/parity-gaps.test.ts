@@ -95,7 +95,7 @@ describe('trichro targeted parity gaps', () => {
     );
   });
 
-  it.fails('keeps primary and alternate palette field variants independent per cell', () => {
+  it('keeps primary and alternate palette field variants independent per cell', () => {
     const params = createTrichroParams();
     params.palette.paletteFieldTension = 100;
     params.palette.paletteLightnessJitter = 0;
@@ -127,7 +127,7 @@ describe('trichro targeted parity gaps', () => {
     );
   });
 
-  it.fails('resolves palette picks from each polygon centroid rather than the group centroid', () => {
+  it('resolves palette picks from each polygon centroid rather than the group centroid', () => {
     const params = createTrichroParams();
     params.palette.paletteFieldTension = 100;
     params.palette.paletteLightnessJitter = 0;

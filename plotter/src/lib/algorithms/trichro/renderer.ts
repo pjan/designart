@@ -1,5 +1,5 @@
 import type { TrichroParams } from './params.ts';
-import type { PolygonFace } from './geometry.ts';
+import { polygonCentroid, type PolygonFace } from './geometry.ts';
 import {
   TRICHRO_DESIGN_HEIGHT,
   TRICHRO_DESIGN_WIDTH,
@@ -142,7 +142,8 @@ function easeInOutSine(t: number): number {
   return -(Math.cos(Math.PI * t) - 1) / 2;
 }
 
-// Per-cell noise-driven cache: cellX -> cellY -> variantIndex -> shuffled palette
+// Per-cell, per-variant cache. Keeping the variant in the key prevents
+// primary/alternate palette aliases from collapsing to the same shuffled field.
 const paletteFieldCache = new Map<string, string[]>();
 
 function pickPaletteColor(
@@ -158,7 +159,7 @@ function pickPaletteColor(
   const divisionsY = TRICHRO_DESIGN_HEIGHT / tension;
   const cellX = Math.floor(pos[0] / divisionsX);
   const cellY = Math.floor(pos[1] / divisionsY);
-  const cacheKey = `${cellX}:${cellY}`;
+  const cacheKey = `${cellX}:${cellY}:${variant.join('|')}`;
 
   let cached = paletteFieldCache.get(cacheKey);
   if (!cached) {
@@ -204,9 +205,10 @@ function pickPaletteColor(
   return cached[index] ?? cached[0] ?? '';
 }
 
-function resolveGroupFrontColor(
+function resolveFrontColorAtPosition(
   scene: TrichroScene,
   group: TrichroSceneGroup,
+  position: [number, number],
   params: Readonly<TrichroParams>,
   context: TrichroRenderBuildContext,
   useAlternateVariant = false,
@@ -220,9 +222,14 @@ function resolveGroupFrontColor(
   const fallback =
     variant[0] ?? scene.paletteState.palette.base[0] ?? scene.paletteState.background;
   if (variant.length === 0) return fallback;
-  const anchor = group.paletteAnchor ?? group.centroid;
   const tension = Math.max(1, params.palette.paletteFieldTension);
-  const color = pickPaletteColor(variant, anchor, tension, scene.noise, context);
+  const color = pickPaletteColor(
+    variant,
+    group.paletteAnchor ?? position,
+    tension,
+    scene.noise,
+    context,
+  );
   return color || fallback;
 }
 
@@ -234,7 +241,15 @@ function resolvePolygonColor(
   context: TrichroRenderBuildContext,
   useAlternateVariant = false,
 ): string {
-  const baseColor = resolveGroupFrontColor(scene, group, params, context, useAlternateVariant);
+  const centroid = polygonCentroid(polygon.points);
+  const baseColor = resolveFrontColorAtPosition(
+    scene,
+    group,
+    centroid,
+    params,
+    context,
+    useAlternateVariant,
+  );
   const hsl = hexToHsl(baseColor);
 
   // J32 — per-polygon lightness jitter via noise at centroid position
