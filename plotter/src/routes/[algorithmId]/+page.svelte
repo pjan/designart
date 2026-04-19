@@ -19,11 +19,7 @@
   const _initAlgo = page.params.algorithmId ? getAlgorithm(page.params.algorithmId) : undefined;
   type ParamStore = object & { exploreSeed?: number | null };
   let store: ParamStore = $state(_initAlgo ? appState.getOrCreateStore(_initAlgo) : {});
-
-  $effect(() => {
-    const a = algo;
-    if (a) store = appState.getOrCreateStore(a);
-  });
+  let storeAlgorithmId: string | null = $state(_initAlgo?.id ?? null);
 
   const currentStoreSnapshot = $derived(JSON.stringify(store));
 
@@ -33,6 +29,9 @@
 
   // Guard: prevent URL sync effect from overwriting the hash before onMount reads it
   let initialized = $state(false);
+  let routeReady = $state(_initAlgo != null);
+  let mounted = false;
+  let initializedAlgorithmId: string | null = null;
 
   // ── Explore/Expert mode state ─────────────────────────────────────────────
 
@@ -54,9 +53,35 @@
 
   // ── Init ──────────────────────────────────────────────────────────────────
 
-  onMount(() => {
+  function bindStoreForAlgorithm(): void {
     const a = algo;
     if (!a) {
+      store = {};
+      storeAlgorithmId = null;
+      routeReady = false;
+      return;
+    }
+
+    store = appState.getOrCreateStore(a);
+    storeAlgorithmId = a.id;
+    routeReady = true;
+  }
+
+  function resetExploreState(): void {
+    currentExploreSeed = 0;
+    currentTraits = { entropy: 0, version: 0 } as ExploreTraitsState;
+    exploreLockedTraits.clear();
+  }
+
+  function initializePageForAlgorithm(): void {
+    const a = algo;
+    initializedAlgorithmId = a?.id ?? null;
+    initialized = false;
+    resetExploreState();
+    bindStoreForAlgorithm();
+
+    if (!a) {
+      currentMode = 'explore';
       initialized = true;
       return;
     }
@@ -69,28 +94,43 @@
       // Explore mode from URL
       const seed = decodeExploreHash(hash);
       if (seed == null) {
+        currentMode = 'explore';
         initialized = true;
         return;
       }
-      startInExploreMode(seed);
+      applyExploreSeed(seed);
     } else if (hash && hash !== '#') {
       // Expert mode from URL
       const raw = hash.slice(1);
       const restored = a.deserializeParams(raw);
       store = appState.replaceStore(a, restored);
+      storeAlgorithmId = a.id;
+      routeReady = true;
       currentMode = 'expert';
       void tick().then(() => {
         canvasRef?.generate();
       });
     } else if (hasExplore) {
-      // No hash, algo supports explore → random explore seed
-      startInExploreMode(generateRandomExploreSeed());
+      // No hash, algo supports explore → start in explore with a pending seed only.
+      applyExploreSeed(generateRandomExploreSeed());
     } else {
       // No hash, no explore → expert defaults
       currentMode = 'expert';
     }
 
     initialized = true;
+  }
+
+  onMount(() => {
+    mounted = true;
+    initializePageForAlgorithm();
+  });
+
+  $effect(() => {
+    if (!mounted) return;
+    const algorithmId = algo?.id ?? null;
+    if (algorithmId === initializedAlgorithmId) return;
+    initializePageForAlgorithm();
   });
 
   // ── URL hash sync (expert mode only) ──────────────────────────────────────
@@ -127,7 +167,7 @@
     };
   }
 
-  function startInExploreMode(seed: number): void {
+  function applyExploreSeed(seed: number): void {
     const a = algo;
     const spec = a?.exploreSpec;
     if (!a || !spec) return;
@@ -140,12 +180,7 @@
     Object.assign(store, spec.traitsToParams(currentTraits));
     currentMode = 'explore';
     window.location.hash = encodeExploreHash(currentExploreSeed).slice(1);
-
-    // Trigger render
-    requestAnimationFrame(() => {
-      appState.commit(a.id, store);
-      canvasRef?.generate();
-    });
+    appState.commit(a.id, store);
   }
 
   function switchToExpert(): void {
@@ -165,7 +200,7 @@
   function switchToExplore(): void {
     const seed = store.exploreSeed;
     if (seed == null || typeof seed !== 'number') return;
-    startInExploreMode(seed);
+    applyExploreSeed(seed);
   }
 
   function handleModeToggle(v: string): void {
@@ -192,7 +227,6 @@
     Object.assign(store, spec.traitsToParams(currentTraits));
     window.location.hash = encodeExploreHash(currentExploreSeed).slice(1);
     appState.commit(a.id, store);
-    canvasRef?.generate();
   }
 
   function handleLockToggle(key: string): void {
@@ -216,7 +250,6 @@
     Object.assign(store, spec.traitsToParams(currentTraits));
     window.location.hash = encodeExploreHash(currentExploreSeed).slice(1);
     appState.commit(a.id, store);
-    canvasRef?.generate();
   }
 
   function handleNewSeed(): void {
@@ -260,6 +293,7 @@
 </script>
 
 {#if algo}
+  {#if routeReady && storeAlgorithmId === algo.id}
   <div class="algorithm-page">
     <ParameterPanel title={algo.name}>
       {#snippet header()}
@@ -305,6 +339,7 @@
       <SketchCanvas bind:this={canvasRef} algorithm={algo} params={store} />
     </div>
   </div>
+  {/if}
 {:else}
   <div class="not-found">
     <p>Algorithm "<strong>{page.params.algorithmId}</strong>" not found.</p>
