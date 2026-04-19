@@ -59,6 +59,7 @@ The plan below is grounded in the current implementation:
 | 6 | Scene pipeline decomposition | Break scene generation into explicit phases and honest data boundaries |
 | 7 | Runtime config simplification | Introduce resolved runtime config and remove dead/misleading knobs |
 | 8 | Parity hardening and performance follow-up | Add broader parity coverage and evaluate safe optimizations |
+| 9 | Shader color contract cleanup | Move remaining RGB shader uniforms to an explicit HSL-or-boundary contract |
 
 ## Execution Cadence
 
@@ -642,6 +643,66 @@ Final visual sweep:
 - compare a canonical set of seeds before and after
 - verify export, palette modes, outlines, grid overlay, warp options, and detail behavior
 - confirm no obvious performance regressions in normal interaction
+
+## Phase 9
+
+### Goal
+
+Clean up the remaining CPU-to-shader color contract so the renderer no longer mixes HSL material payloads with RGB legacy uniforms without an explicit boundary.
+
+### In scope / out of scope
+
+In scope:
+
+- inventory color uniforms that still expect RGB or RGBA
+- decide whether they should stay boundary-only RGB or move to HSL
+- if moved, update shader expectations and uniform packing together
+- remove shader-side RGB-to-HSL conversion that only exists because CPU uploads the wrong shape
+
+Out of scope:
+
+- changing artistic shader behavior beyond the contract cleanup
+- unrelated renderer decomposition work already covered by earlier phases
+
+### Files to change
+
+- `plotter/src/lib/algorithms/trichro/renderer.ts`
+- `plotter/src/lib/algorithms/trichro/shaders.ts` or equivalent extracted shader host
+- `plotter/src/lib/algorithms/trichro/webgl/*` if extraction has already happened by then
+- focused Trichro renderer tests
+
+### Implementation steps
+
+1. Identify which uniforms are still RGB-boundary values:
+   - background
+   - line
+   - highlight
+   - any remaining stroke/border color paths
+2. Choose one explicit contract for each:
+   - stay RGB because it is a boundary color
+   - or move to HSL because it participates in shader-side color logic
+3. Update CPU packing and shader reads together.
+4. Remove now-redundant shader-side conversion and compatibility logic.
+5. Re-verify authored, generative, and B&W rendering in browser review.
+
+### Tests
+
+- focused Trichro renderer tests
+- parity tests for color payloads and export
+- `npm run check`
+- `npm run lint`
+
+### Acceptance criteria
+
+- the shader color contract is explicit and internally coherent
+- no leftover accidental RGB/HSL mixing remains in the render pipeline
+- visible rendering remains approved in browser review
+
+### Browser review checklist
+
+- compare authored, generative, and B&W outputs before and after
+- verify line color, background color, and highlight treatments remain stable
+- verify export background still matches the rendered canvas
 
 ## Open Decisions To Confirm Before Phase 1
 

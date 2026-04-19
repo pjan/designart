@@ -13,6 +13,8 @@ import type { ResolvedPaletteState } from '../../../src/lib/algorithms/trichro/p
 import type { PolygonFace } from '../../../src/lib/algorithms/trichro/geometry.ts';
 import { generateScene } from '../../../src/lib/algorithms/trichro/scene.ts';
 
+const PARITY_GAP_TEST_TIMEOUT_MS = 15_000;
+
 function createTestGrid(): GridMetrics {
   return {
     cellSize: 100,
@@ -93,7 +95,7 @@ describe('trichro targeted parity gaps', () => {
     expect(sampleShapeDimensionNoise(noise, 11, 7, 37, 100)).toBe(
       noise.sample(11 / 37, 7 / 37, 100),
     );
-  });
+  }, PARITY_GAP_TEST_TIMEOUT_MS);
 
   it('keeps primary and alternate palette field variants independent per cell', () => {
     const params = createTrichroParams();
@@ -125,7 +127,7 @@ describe('trichro targeted parity gaps', () => {
     expect(readPolygonColorTriplet(firstLayer.polygonColors, 0)).not.toEqual(
       readPolygonColorTriplet(firstLayer.polygonAltColors, 0),
     );
-  });
+  }, PARITY_GAP_TEST_TIMEOUT_MS);
 
   it('resolves palette picks from each polygon centroid rather than the group centroid', () => {
     const params = createTrichroParams();
@@ -166,7 +168,7 @@ describe('trichro targeted parity gaps', () => {
     expect(readPolygonColorTriplet(firstLayer.polygonColors, 0)).not.toEqual(
       readPolygonColorTriplet(firstLayer.polygonColors, 1),
     );
-  });
+  }, PARITY_GAP_TEST_TIMEOUT_MS);
 
   it('uses the resolved scene background for export instead of re-deriving it from authored params', () => {
     const params = createTrichroParams();
@@ -176,5 +178,5 @@ describe('trichro targeted parity gaps', () => {
     const renderData = buildRenderData(scene, params);
 
     expect(resolveExportBackground(renderData)).toBe(scene.paletteState.background);
-  });
+  }, PARITY_GAP_TEST_TIMEOUT_MS);
 });

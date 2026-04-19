@@ -8,8 +8,9 @@ import {
 } from './scene.ts';
 import { DualHashRandom } from './prng.ts';
 import { getNoiseStats, type NoiseStats, type ValueNoise3D } from './noise.ts';
+import { hexToHsl, hexToRgba, type HslColor, type RgbaColor } from './color-utils.ts';
 
-type Rgba = readonly [number, number, number, number];
+type Rgba = RgbaColor;
 
 const MAX_RENDER_POLYGONS = 64;
 const MAX_RENDER_VERTICES = 64;
@@ -45,71 +46,6 @@ export interface TrichroRenderData {
 interface TrichroRenderBuildContext {
   paletteFieldNoiseStatsByTension: Map<number, NoiseStats>;
   lightnessNoiseStatsByScale: Map<number, NoiseStats>;
-}
-
-function hexToRgb(hex: string): readonly [number, number, number] {
-  const match = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-  if (!match) return [0, 0, 0];
-  const [, redHex = '00', greenHex = '00', blueHex = '00'] = match;
-  return [parseInt(redHex, 16), parseInt(greenHex, 16), parseInt(blueHex, 16)];
-}
-
-function rgbToHex([red, green, blue]: readonly [number, number, number]): string {
-  return `#${[red, green, blue]
-    .map((value) => Math.max(0, Math.min(255, value)).toString(16).padStart(2, '0'))
-    .join('')}`;
-}
-
-function hexToRgba(hex: string, alpha = 1): Rgba {
-  const [red, green, blue] = hexToRgb(hex);
-  return [red / 255, green / 255, blue / 255, alpha];
-}
-
-function hexToHsl3(hex: string): readonly [number, number, number] {
-  return hexToHsl(hex);
-}
-
-function hexToHsl(hex: string): [number, number, number] {
-  const [r, g, b] = hexToRgb(hex);
-  const red = r / 255;
-  const green = g / 255;
-  const blue = b / 255;
-  const max = Math.max(red, green, blue);
-  const min = Math.min(red, green, blue);
-  const lightness = (max + min) / 2;
-  if (max === min) return [0, 0, lightness];
-  const delta = max - min;
-  const saturation = lightness > 0.5 ? delta / (2 - max - min) : delta / (max + min);
-  let hue =
-    max === red
-      ? (green - blue) / delta + (green < blue ? 6 : 0)
-      : max === green
-        ? (blue - red) / delta + 2
-        : (red - green) / delta + 4;
-  hue /= 6;
-  return [hue, saturation, lightness];
-}
-
-function hslToHex([h, s, l]: [number, number, number]): string {
-  const hue2rgb = (p: number, q: number, t: number): number => {
-    if (t < 0) t += 1;
-    if (t > 1) t -= 1;
-    if (t < 1 / 6) return p + (q - p) * 6 * t;
-    if (t < 1 / 2) return q;
-    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
-    return p;
-  };
-  if (s === 0) {
-    const v = Math.round(l * 255);
-    return rgbToHex([v, v, v]);
-  }
-  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
-  const p = 2 * l - q;
-  return rgbToHex([
-    Math.round(hue2rgb(p, q, h + 1 / 3) * 255),
-    Math.round(hue2rgb(p, q, h) * 255),
-    Math.round(hue2rgb(p, q, h - 1 / 3) * 255),
-  ]);
 }
 
 const DEFAULT_LABEL_LIGHTNESS_OFFSETS: Readonly<Record<string, number>> = {
@@ -233,14 +169,14 @@ function resolveFrontColorAtPosition(
   return color || fallback;
 }
 
-function resolvePolygonColor(
+function resolvePolygonHsl(
   polygon: PolygonFace,
   group: TrichroSceneGroup,
   scene: TrichroScene,
   params: Readonly<TrichroParams>,
   context: TrichroRenderBuildContext,
   useAlternateVariant = false,
-): string {
+): HslColor {
   const centroid = polygonCentroid(polygon.points);
   const baseColor = resolveFrontColorAtPosition(
     scene,
@@ -250,7 +186,7 @@ function resolvePolygonColor(
     context,
     useAlternateVariant,
   );
-  const hsl = hexToHsl(baseColor);
+  const hsl = [...hexToHsl(baseColor)] as HslColor;
 
   // J32 — per-polygon lightness jitter via noise at centroid position
   const lightnessNoiseScale = params.palette.paletteLightnessNoiseScale;
@@ -287,7 +223,7 @@ function resolvePolygonColor(
   hsl[1] = Math.max(0, Math.min(1, hsl[1]));
   hsl[2] = Math.max(0.1, Math.min(0.81, hsl[2]));
 
-  return hslToHex(hsl);
+  return hsl;
 }
 
 function createQuadVertices(minX: number, minY: number, maxX: number, maxY: number): Float32Array {
@@ -321,10 +257,8 @@ function buildLayerFromGroup(
     polygonIndexData[polygonCount * 2] = vertexOffset;
     polygonIndexData[polygonCount * 2 + 1] = polygon.points.length;
 
-    const polygonColor = hexToHsl3(resolvePolygonColor(polygon, group, scene, params, context));
-    const polygonAltColor = hexToHsl3(
-      resolvePolygonColor(polygon, group, scene, params, context, true),
-    );
+    const polygonColor = resolvePolygonHsl(polygon, group, scene, params, context);
+    const polygonAltColor = resolvePolygonHsl(polygon, group, scene, params, context, true);
     polygonColors.set(polygonColor, polygonCount * 3);
     polygonAltColors.set(polygonAltColor, polygonCount * 3);
     polygonDetailData[polygonCount] = polygon.detail ?? 0;

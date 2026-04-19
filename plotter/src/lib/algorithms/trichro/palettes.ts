@@ -1,6 +1,7 @@
 import type { TrichroPaletteMode, TrichroPaletteDefinition, TrichroParams } from './params.ts';
 import { TRICHRO_PALETTES } from './params.ts';
 import type { DualHashRandom } from './prng.ts';
+import { grayscaleHex, hexToHsl, type HslColor } from './color-utils.ts';
 
 const GENERATED_POOLS = [
   '#066278',
@@ -43,43 +44,9 @@ export interface ResolvedPaletteState {
   secondaryVariant: string[];
 }
 
-function hexToRgb(hex: string): [number, number, number] {
-  const match = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-  if (!match) return [0, 0, 0];
-  const [, redHex = '00', greenHex = '00', blueHex = '00'] = match;
-  return [
-    parseInt(redHex, 16),
-    parseInt(greenHex, 16),
-    parseInt(blueHex, 16),
-  ];
-}
-
-function rgbToHsl(hex: string): [number, number, number] {
-  const [r, g, b] = hexToRgb(hex);
-  const red = r / 255;
-  const green = g / 255;
-  const blue = b / 255;
-  const max = Math.max(red, green, blue);
-  const min = Math.min(red, green, blue);
-  const lightness = (max + min) / 2;
-  if (max === min) return [0, 0, lightness];
-
-  const delta = max - min;
-  const saturation =
-    lightness > 0.5 ? delta / (2 - max - min) : delta / (max + min);
-  let hue =
-    max === red
-      ? (green - blue) / delta + (green < blue ? 6 : 0)
-      : max === green
-        ? (blue - red) / delta + 2
-        : (red - green) / delta + 4;
-  hue /= 6;
-  return [hue, saturation, lightness];
-}
-
 function weightedHslDistance(
-  a: [number, number, number],
-  b: [number, number, number],
+  a: HslColor,
+  b: HslColor,
   weights = { h: 1, s: 0.9, l: 0.7 },
 ): number {
   const hue = (a[0] - b[0]) * weights.h;
@@ -93,22 +60,15 @@ function nearestColors(
   target: string,
   count: number,
 ): string[] {
-  const targetHsl = rgbToHsl(target);
+  const targetHsl = hexToHsl(target);
   return pool
     .map((color) => ({
       color,
-      distance: weightedHslDistance(targetHsl, rgbToHsl(color)),
+      distance: weightedHslDistance(targetHsl, hexToHsl(color)),
     }))
     .sort((left, right) => left.distance - right.distance)
     .slice(0, count)
     .map((entry) => entry.color);
-}
-
-function grayscaleHex(hex: string): string {
-  const [r, g, b] = hexToRgb(hex);
-  const gray = Math.round(r * 0.299 + g * 0.587 + b * 0.114);
-  const component = gray.toString(16).padStart(2, '0');
-  return `#${component}${component}${component}`;
 }
 
 function uniqueColors(colors: string[]): string[] {
@@ -125,7 +85,7 @@ function pickPaletteByName(name: string): TrichroPaletteDefinition {
 
 function lightnessStdDev(colors: string[]): number {
   if (colors.length === 0) return 0;
-  const lightnesses = colors.map((c) => rgbToHsl(c)[2]);
+  const lightnesses = colors.map((c) => hexToHsl(c)[2]);
   const mean = lightnesses.reduce((sum, l) => sum + l, 0) / lightnesses.length;
   const variance = lightnesses.reduce((sum, l) => sum + (l - mean) ** 2, 0) / lightnesses.length;
   return Math.sqrt(variance);
@@ -133,7 +93,7 @@ function lightnessStdDev(colors: string[]): number {
 
 function brightestIndex(colors: string[]): number {
   return colors.reduce(
-    (best, color, index) => (rgbToHsl(color)[2] > rgbToHsl(colors[best] ?? color)[2] ? index : best),
+    (best, color, index) => (hexToHsl(color)[2] > hexToHsl(colors[best] ?? color)[2] ? index : best),
     0,
   );
 }
