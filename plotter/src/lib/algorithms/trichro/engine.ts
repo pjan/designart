@@ -47,7 +47,8 @@ function createDisplayedExportCanvas(
   sourceCanvas: HTMLCanvasElement,
   params: Readonly<TrichroParams>,
 ): HTMLCanvasElement {
-  const { width, height } = getDisplayedExportSize(sourceCanvas);
+  const width = sourceCanvas.width;
+  const height = sourceCanvas.height;
   const exportCanvas = createCanvas(sourceCanvas.ownerDocument, width, height);
   const context = exportCanvas.getContext('2d');
   if (!context) {

@@ -25,8 +25,8 @@ import {
 } from './geometry.ts';
 import { ValueNoise3D } from './noise.ts';
 
-export const TRICHRO_DESIGN_WIDTH = 1433;
-export const TRICHRO_DESIGN_HEIGHT = 2150;
+export const TRICHRO_DESIGN_WIDTH = 2000;
+export const TRICHRO_DESIGN_HEIGHT = 3000;
 
 export interface TrichroSceneGroup {
   polygons: PolygonFace[];
@@ -70,7 +70,9 @@ function rotateArrayMany<T>(values: readonly T[], count: number): T[] {
   if (values.length === 0) return [];
   const normalized = ((count % values.length) + values.length) % values.length;
   if (normalized === 0) return [...values];
-  return values.slice(values.length - normalized).concat(values.slice(0, values.length - normalized));
+  return values
+    .slice(values.length - normalized)
+    .concat(values.slice(0, values.length - normalized));
 }
 
 function remapClamped(
@@ -116,10 +118,7 @@ function buildBackgroundPolygon(grid: GridMetrics): Array<[number, number]> {
   ];
 }
 
-function groupTouchesBackgroundFrame(
-  group: TrichroSceneGroup,
-  grid: GridMetrics,
-): boolean {
+function groupTouchesBackgroundFrame(group: TrichroSceneGroup, grid: GridMetrics): boolean {
   const background = buildBackgroundPolygon(grid);
   for (const polygon of group.polygons) {
     for (const point of polygon.points) {
@@ -159,9 +158,14 @@ function shouldSkipGroupAtFrame(
         );
         if (
           pointX < params.structure.frameThresholdPx - grid.marginX + frameOffset ||
-          pointX > TRICHRO_DESIGN_WIDTH - params.structure.frameThresholdPx + grid.marginX + frameOffset ||
+          pointX >
+            TRICHRO_DESIGN_WIDTH - params.structure.frameThresholdPx + grid.marginX + frameOffset ||
           pointY < params.structure.frameThresholdPx - grid.marginY + frameOffset ||
-          pointY > TRICHRO_DESIGN_HEIGHT - params.structure.frameThresholdPx + grid.marginY + frameOffset ||
+          pointY >
+            TRICHRO_DESIGN_HEIGHT -
+              params.structure.frameThresholdPx +
+              grid.marginY +
+              frameOffset ||
           pointX < params.structure.frameThresholdPx - grid.marginX ||
           pointX > TRICHRO_DESIGN_WIDTH - params.structure.frameThresholdPx + grid.marginX ||
           pointY < params.structure.frameThresholdPx - grid.marginY ||
@@ -299,10 +303,7 @@ function createGroup(
   };
 }
 
-function cloneGroup(
-  group: TrichroSceneGroup,
-  offset: [number, number],
-): TrichroSceneGroup {
+function cloneGroup(group: TrichroSceneGroup, offset: [number, number]): TrichroSceneGroup {
   const polygons: PolygonFace[] = group.polygons.map((polygon) => ({
     label: polygon.label,
     points: polygon.points.map(([x, y]) => [x + offset[0], y + offset[1]] as [number, number]),
@@ -342,10 +343,16 @@ function buildSceneGroups(
     250,
   );
   const widthStats = getNoiseStats(noise, grid, Math.max(1, params.structure.widthNoiseScale), 100);
-  const heightStats = getNoiseStats(noise, grid, Math.max(1, params.structure.heightNoiseScale), 1000);
+  const heightStats = getNoiseStats(
+    noise,
+    grid,
+    Math.max(1, params.structure.heightNoiseScale),
+    1000,
+  );
 
   while (
-    (totalGridCells - emptyCells.length) / totalGridCells < params.structure.targetFillPercent / 100 &&
+    (totalGridCells - emptyCells.length) / totalGridCells <
+      params.structure.targetFillPercent / 100 &&
     attemptsRemaining-- > 0
   ) {
     const frontierCells = collectFrontierCells(grid, occupiedCache);
@@ -371,7 +378,13 @@ function buildSceneGroups(
       params.structure.forcedExtrusionDirection ??
       candidateDirections[
         Math.floor(
-          remapClamped(extrusionNoise, directionStats.min, directionStats.max, 0, candidateDirections.length - 1),
+          remapClamped(
+            extrusionNoise,
+            directionStats.min,
+            directionStats.max,
+            0,
+            candidateDirections.length - 1,
+          ),
         )
       ] ??
       candidateDirections[0] ??
@@ -386,12 +399,26 @@ function buildSceneGroups(
       gy: Math.round(gridY),
       gw: Math.max(
         1,
-        Math.floor(remapClamped(widthNoise, widthStats.min, widthStats.max, 1, params.structure.maxShapeWidthCells)),
+        Math.floor(
+          remapClamped(
+            widthNoise,
+            widthStats.min,
+            widthStats.max,
+            1,
+            params.structure.maxShapeWidthCells,
+          ),
+        ),
       ),
       gh: Math.max(
         1,
         Math.floor(
-          remapClamped(heightNoise, heightStats.min, heightStats.max, 1, params.structure.maxShapeHeightCells),
+          remapClamped(
+            heightNoise,
+            heightStats.min,
+            heightStats.max,
+            1,
+            params.structure.maxShapeHeightCells,
+          ),
         ),
       ),
       extrusionDirection,
@@ -470,9 +497,10 @@ function buildSceneGroups(
     }));
 
   const histogramValues = Object.values(directionHistogram);
-  const meanCount = histogramValues.length > 0
-    ? histogramValues.reduce((sum, n) => sum + (n ?? 0), 0) / histogramValues.length
-    : 0;
+  const meanCount =
+    histogramValues.length > 0
+      ? histogramValues.reduce((sum: number, n) => sum + (n ?? 0), 0) / histogramValues.length
+      : 0;
   const useDiagonalLabelOffsets = (directionHistogram['upLeft'] ?? 0) > meanCount;
 
   return { groups: finalizedGroups, useDiagonalLabelOffsets };
@@ -496,12 +524,11 @@ function assignDetailPass(
       if (polygon.label === 'bg') continue;
       outer: for (let row = 0; row < grid.rows; row++) {
         for (let col = 0; col < grid.columns; col++) {
-          const rawNoise = noise.sample(
-            gridXToPx(grid, col) / scale,
-            gridYToPx(grid, row) / scale,
-          );
-          const remapped = noiseStats.max === noiseStats.min ? 0
-            : (rawNoise - noiseStats.min) / (noiseStats.max - noiseStats.min);
+          const rawNoise = noise.sample(gridXToPx(grid, col) / scale, gridYToPx(grid, row) / scale);
+          const remapped =
+            noiseStats.max === noiseStats.min
+              ? 0
+              : (rawNoise - noiseStats.min) / (noiseStats.max - noiseStats.min);
           if (remapped > threshold) {
             for (const [dx, dy] of offsets) {
               const cx = gridXToPx(grid, col + dx);
