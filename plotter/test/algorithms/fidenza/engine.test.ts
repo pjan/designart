@@ -5,9 +5,21 @@
  * These tests verify the API contract of createSketch() only.
  * Full rendering integration testing requires a real browser (Playwright).
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { createSketch } from '../../../src/lib/algorithms/fidenza/engine.ts';
 import { createFidenzaParams } from '../../../src/lib/algorithms/fidenza/params.ts';
+
+// p5's async lifecycle (script verification, canvas init) produces unhandled
+// rejections in jsdom. Mock the constructor to skip the lifecycle entirely —
+// these tests only verify the API contract of createSketch().
+vi.mock('p5', () => ({
+  default: class MockP5 {
+    constructor(_sketch: unknown) {
+      // Intentionally do not invoke the sketch: jsdom cannot run p5
+    }
+    remove(): void {}
+  },
+}));
 
 describe('createSketch', () => {
   it('returns an object with a destroy() method', () => {

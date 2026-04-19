@@ -23,6 +23,8 @@ const baseTraits: TrichroTraits = {
   allowedCurvature: 'Single Axis',
   colourUniformity: 'Medium',
   colourIntersectionRange: '1 to 1',
+  edgeMode: 'Avoid',
+  borderMode: 'Soft',
 };
 
 describe('encodeSeed / decodeSeed', () => {
@@ -50,11 +52,39 @@ describe('encodeSeed / decodeSeed', () => {
       allowedCurvature: 'Oroborous',
       colourUniformity: 'None',
       colourIntersectionRange: 'High',
+      edgeMode: 'Seek',
+      borderMode: 'Hard',
     };
     const seed = encodeSeed(traits, 2047);
     expect(decodeSeed(seed)).toMatchObject({
       ...traits,
       entropy: 2047,
+      version: 0,
+    });
+  });
+
+  it('roundtrips all 15 traits', () => {
+    const traits: TrichroTraits = {
+      palette: 'Beach',
+      lineWork: 'Yes',
+      baseScale: 'Small',
+      genomeBase: 'Illustrative',
+      packerBias: 'Echo',
+      displacement: 'Advections',
+      paletteRange: 'Very High',
+      shadingDepth: 'Low',
+      directionality: 'Tight',
+      genPaletteBias: 'N/A',
+      allowedCurvature: 'Rigid',
+      colourUniformity: 'High',
+      colourIntersectionRange: 'Medium',
+      edgeMode: 'Allow',
+      borderMode: 'None',
+    };
+    const seed = encodeSeed(traits, 512);
+    expect(decodeSeed(seed)).toMatchObject({
+      ...traits,
+      entropy: 512,
       version: 0,
     });
   });
@@ -125,9 +155,94 @@ describe('traitsToParams', () => {
   });
 });
 
+describe('profile defaults', () => {
+  it('Profile A (Simplify) sets maxShapeWidthCells=2 instead of static default 3', () => {
+    const params = traitsToParams({ ...baseTraits, genomeBase: 'Simplify', entropy: 0 });
+    expect(params.structure?.maxShapeWidthCells).toBe(2);
+  });
+
+  it('Profile C (Graphic) sets maxShapeHeightCells=8 for Medium scale instead of static default 6', () => {
+    // baseScale=Medium → cellSize=74 → Profile C: cellSize > 90 ? 6 : 8 → 8; static default: 6
+    const params = traitsToParams({ ...baseTraits, genomeBase: 'Graphic', entropy: 0 });
+    expect(params.structure?.maxShapeHeightCells).toBe(8);
+  });
+
+  it('Profile D (Complex & Warped) sets widthNoiseScale in [150, 250] instead of static default 10', () => {
+    const params = traitsToParams({ ...baseTraits, genomeBase: 'Complex & Warped', entropy: 0 });
+    expect(params.structure?.widthNoiseScale).toBeGreaterThanOrEqual(150);
+    expect(params.structure?.widthNoiseScale).toBeLessThanOrEqual(250);
+  });
+
+  it('profile defaults are deterministic for the same traits and entropy', () => {
+    const a = traitsToParams({ ...baseTraits, genomeBase: 'Complex & Warped', entropy: 42 });
+    const b = traitsToParams({ ...baseTraits, genomeBase: 'Complex & Warped', entropy: 42 });
+    expect(a.structure?.widthNoiseScale).toBe(b.structure?.widthNoiseScale);
+    expect(a.displacement?.uvWarpScale).toBe(b.displacement?.uvWarpScale);
+  });
+
+  it('different entropy produces different profile-derived values', () => {
+    const a = traitsToParams({ ...baseTraits, genomeBase: 'Complex & Warped', entropy: 0 });
+    const b = traitsToParams({ ...baseTraits, genomeBase: 'Complex & Warped', entropy: 999 });
+    // Statistically near-certain to differ across the many drawn params
+    const aSum = (a.structure?.widthNoiseScale ?? 0) + (a.structure?.heightNoiseScale ?? 0);
+    const bSum = (b.structure?.widthNoiseScale ?? 0) + (b.structure?.heightNoiseScale ?? 0);
+    expect(aSum).not.toBe(bSum);
+  });
+});
+
+describe('trait overrides win over profile defaults', () => {
+  it('packerBias=Destructured overrides Profile C echoCopyChance to 10', () => {
+    // Profile C sets echoCopyChance in [90, 100]; trait override forces it to 10
+    const params = traitsToParams({
+      ...baseTraits,
+      genomeBase: 'Graphic',
+      packerBias: 'Destructured',
+      entropy: 0,
+    });
+    expect(params.structure?.echoCopyChance).toBe(10);
+  });
+});
+
+describe('edge mode', () => {
+  it('Allow disables frame rejection entirely', () => {
+    const params = traitsToParams({ ...baseTraits, edgeMode: 'Allow', entropy: 0 });
+    expect(params.structure?.rejectNearFrame).toBe(false);
+    expect(params.structure?.frameThresholdPx).toBe(0);
+  });
+
+  it('Seek inverts the frame threshold (negative)', () => {
+    const params = traitsToParams({ ...baseTraits, edgeMode: 'Seek', entropy: 0 });
+    expect(params.structure?.rejectNearFrame).toBe(true);
+    expect(params.structure?.frameThresholdPx).toBeLessThan(0);
+  });
+
+  it('Avoid preserves a positive frame threshold', () => {
+    const params = traitsToParams({ ...baseTraits, edgeMode: 'Avoid', entropy: 0 });
+    expect(params.structure?.rejectNearFrame).toBe(true);
+    expect(params.structure?.frameThresholdPx).toBeGreaterThan(0);
+  });
+});
+
+describe('border mode', () => {
+  it('None sets frameThresholdWarp=0', () => {
+    const params = traitsToParams({ ...baseTraits, borderMode: 'None', entropy: 0 });
+    expect(params.structure?.frameThresholdWarp).toBe(0);
+  });
+
+  it('Soft sets frameThresholdWarp=1', () => {
+    const params = traitsToParams({ ...baseTraits, borderMode: 'Soft', entropy: 0 });
+    expect(params.structure?.frameThresholdWarp).toBe(1);
+  });
+
+  it('Hard sets frameThresholdWarp=4', () => {
+    const params = traitsToParams({ ...baseTraits, borderMode: 'Hard', entropy: 0 });
+    expect(params.structure?.frameThresholdWarp).toBe(4);
+  });
+});
+
 describe('randomTraits / meta', () => {
   it('trait metadata exposes values for every public trait', () => {
-    expect(Object.keys(EXPLORE_TRAIT_META)).toHaveLength(13);
+    expect(Object.keys(EXPLORE_TRAIT_META)).toHaveLength(15);
     expect(EXPLORE_TRAIT_META.palette.values).toContain('Generative');
     expect(EXPLORE_TRAIT_META.genomeBase.values).toContain('Graphic');
   });
