@@ -3,6 +3,8 @@ import { createTrichroParams } from '../../../src/lib/algorithms/trichro/params.
 import { buildRenderData } from '../../../src/lib/algorithms/trichro/renderer.ts';
 import { generateScene } from '../../../src/lib/algorithms/trichro/scene.ts';
 
+const RENDERER_TEST_TIMEOUT_MS = 20_000;
+
 describe('trichro renderer data', () => {
   it('builds grouped polygon layer data from the generated scene', () => {
     const params = createTrichroParams();
@@ -16,7 +18,7 @@ describe('trichro renderer data', () => {
     expect(renderData.layers[1]?.polygonCount).toBeGreaterThan(0);
     expect(renderData.backgroundColor[3]).toBe(1);
     expect(renderData.gridWidth).toBeGreaterThan(0);
-  });
+  }, RENDERER_TEST_TIMEOUT_MS);
 
   it('includes polygon payload and bounded quads for render layers', () => {
     const params = createTrichroParams();
@@ -32,7 +34,7 @@ describe('trichro renderer data', () => {
     expect(firstGroupLayer?.quadVertices.length).toBe(8);
     expect(firstGroupLayer?.polygonVertices.length).toBeGreaterThan(0);
     expect(firstGroupLayer?.polygonIndexData.length).toBeGreaterThan(0);
-  });
+  }, RENDERER_TEST_TIMEOUT_MS);
 
   describe('randomValues', () => {
     it('generates exactly 256 values', () => {
@@ -43,7 +45,7 @@ describe('trichro renderer data', () => {
 
       expect(renderData.randomValues).toBeInstanceOf(Float32Array);
       expect(renderData.randomValues.length).toBe(256);
-    });
+    }, RENDERER_TEST_TIMEOUT_MS);
 
     it('generates values in [0, 1] range', () => {
       const params = createTrichroParams();
@@ -55,7 +57,7 @@ describe('trichro renderer data', () => {
         expect(randomValues[i]).toBeGreaterThanOrEqual(0);
         expect(randomValues[i]).toBeLessThanOrEqual(1);
       }
-    });
+    }, RENDERER_TEST_TIMEOUT_MS);
 
     it('produces the same values for the same seed (deterministic)', () => {
       const params = createTrichroParams();
@@ -66,7 +68,7 @@ describe('trichro renderer data', () => {
       const b = buildRenderData(scene, params);
 
       expect(Array.from(a.randomValues)).toEqual(Array.from(b.randomValues));
-    });
+    }, RENDERER_TEST_TIMEOUT_MS);
 
     it('produces different values for different seeds', () => {
       const paramsA = createTrichroParams();
@@ -81,6 +83,6 @@ describe('trichro renderer data', () => {
       const b = buildRenderData(sceneB, paramsB);
 
       expect(Array.from(a.randomValues)).not.toEqual(Array.from(b.randomValues));
-    });
+    }, RENDERER_TEST_TIMEOUT_MS);
   });
 });

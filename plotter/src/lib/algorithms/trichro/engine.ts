@@ -28,7 +28,7 @@ function createCanvas(
   return canvas;
 }
 
-function resolveExportBackground(params: Readonly<TrichroParams>): string {
+export function resolveExportBackground(params: Readonly<TrichroParams>): string {
   const palette = getTrichroPalette(params.palette.activePaletteName);
   if (params.palette.paletteMode === 'bw') {
     return '#f1f1f1';

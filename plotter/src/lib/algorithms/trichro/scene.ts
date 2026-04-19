@@ -87,6 +87,16 @@ function remapClamped(
   return Math.max(outMin, Math.min(outMax, outMin + (outMax - outMin) * t));
 }
 
+export function sampleShapeDimensionNoise(
+  noise: ValueNoise3D,
+  gridX: number,
+  gridY: number,
+  _sampleScale: number,
+  zOffset: number,
+): number {
+  return noise.sample(gridX / 10, gridY / 10, zOffset);
+}
+
 function chooseShapeType(random: DualHashRandom, params: TrichroParams): ShapeConfig['shapeType'] {
   return random.weightedChoice(
     [params.structure.boxShapeWeight, 'box'],
@@ -390,8 +400,20 @@ function buildSceneGroups(
       candidateDirections[0] ??
       'downRight';
     directionHistogram[extrusionDirection] = (directionHistogram[extrusionDirection] ?? 0) + 1;
-    const widthNoise = noise.sample(gridX / 10, gridY / 10, 100);
-    const heightNoise = noise.sample(gridX / 10, gridY / 10, 1000);
+    const widthNoise = sampleShapeDimensionNoise(
+      noise,
+      gridX,
+      gridY,
+      params.structure.widthNoiseScale,
+      100,
+    );
+    const heightNoise = sampleShapeDimensionNoise(
+      noise,
+      gridX,
+      gridY,
+      params.structure.heightNoiseScale,
+      1000,
+    );
     const shapeType = chooseShapeType(random, params);
 
     const shapeConfig: ShapeConfig = {
