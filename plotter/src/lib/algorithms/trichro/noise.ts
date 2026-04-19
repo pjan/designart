@@ -1,8 +1,5 @@
 import type { DualHashRandom } from './prng.ts';
 import {
-  createGridMetrics,
-  gridHeightToPx,
-  gridWidthToPx,
   gridXToPx,
   gridYToPx,
   type GridMetrics,
