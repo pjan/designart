@@ -6,7 +6,6 @@ import {
   TRICHRO_DESIGN_HEIGHT,
   TRICHRO_DESIGN_WIDTH,
 } from './scene.ts';
-import { getTrichroPalette } from './params.ts';
 
 type TrichroRenderWorkerResponse =
   | { ok: true; renderData: TrichroRenderData }
@@ -28,17 +27,24 @@ function createCanvas(
   return canvas;
 }
 
-export function resolveExportBackground(params: Readonly<TrichroParams>): string {
-  const palette = getTrichroPalette(params.palette.activePaletteName);
-  if (params.palette.paletteMode === 'bw') {
-    return '#f1f1f1';
+function colorChannelToHex(value: number): string {
+  return Math.round(Math.max(0, Math.min(1, value)) * 255)
+    .toString(16)
+    .padStart(2, '0');
+}
+
+export function resolveExportBackground(source: Pick<TrichroRenderData, 'backgroundColor'> | string): string {
+  if (typeof source === 'string') {
+    return source;
   }
-  return palette.bg;
+
+  const [red, green, blue] = source.backgroundColor;
+  return `#${colorChannelToHex(red)}${colorChannelToHex(green)}${colorChannelToHex(blue)}`;
 }
 
 function createDisplayedExportCanvas(
   sourceCanvas: HTMLCanvasElement,
-  params: Readonly<TrichroParams>,
+  background: string,
 ): HTMLCanvasElement {
   const width = sourceCanvas.width;
   const height = sourceCanvas.height;
@@ -52,7 +58,6 @@ function createDisplayedExportCanvas(
   // Trichro export prioritizes a stable, compositionally correct PNG.
   // The browser preview is still a scaled/composited canvas, so exact
   // grid-tone parity with the on-screen view is not guaranteed.
-  const background = resolveExportBackground(params);
   context.fillStyle = background;
   context.fillRect(0, 0, width, height);
   context.drawImage(sourceCanvas, 0, 0, width, height);
@@ -70,6 +75,7 @@ export function createSketch(container: HTMLElement, params: Readonly<TrichroPar
       type: 'module',
     });
     let renderComplete = false;
+    let exportBackground = '';
 
     const ready = new Promise<void>((resolve, reject) => {
       if (!worker) {
@@ -95,6 +101,7 @@ export function createSketch(container: HTMLElement, params: Readonly<TrichroPar
         try {
           renderer = new TrichroWebGLRenderer(canvas);
           renderer.render(response.renderData, params);
+          exportBackground = resolveExportBackground(response.renderData);
           renderComplete = true;
           resolve();
         } catch (error) {
@@ -133,17 +140,19 @@ export function createSketch(container: HTMLElement, params: Readonly<TrichroPar
         canvas.remove();
       },
       exportPng() {
-        return renderComplete ? createDisplayedExportCanvas(canvas, params) : null;
+        return renderComplete ? createDisplayedExportCanvas(canvas, exportBackground) : null;
       },
     };
   }
 
   let renderer: TrichroWebGLRenderer | null = null;
+  let exportBackground = '';
   try {
     const scene = generateScene(params);
     const renderData = buildRenderData(scene, params);
     renderer = new TrichroWebGLRenderer(canvas);
     renderer.render(renderData, params);
+    exportBackground = resolveExportBackground(renderData);
   } catch (error) {
     canvas.dataset.trichroError =
       error instanceof Error ? error.message : 'Unknown Trichro render failure';
@@ -157,7 +166,7 @@ export function createSketch(container: HTMLElement, params: Readonly<TrichroPar
       canvas.remove();
     },
     exportPng() {
-      return createDisplayedExportCanvas(canvas, params);
+      return createDisplayedExportCanvas(canvas, exportBackground);
     },
   };
 }

@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createSketch } from '../../../src/lib/algorithms/trichro/engine.ts';
+import { createSketch, resolveExportBackground } from '../../../src/lib/algorithms/trichro/engine.ts';
 import { createTrichroParams } from '../../../src/lib/algorithms/trichro/params.ts';
+import { generateScene } from '../../../src/lib/algorithms/trichro/scene.ts';
+import { buildRenderData } from '../../../src/lib/algorithms/trichro/renderer.ts';
 
 const ENGINE_TEST_TIMEOUT_MS = 15_000;
 
@@ -144,6 +146,47 @@ describe('trichro createSketch', () => {
     expect(fillStyle).toBe('#e9e1cc');
     expect(fillRect).toHaveBeenCalledWith(0, 0, 2000, 3000);
     expect(drawImage).toHaveBeenCalledWith(mountedCanvas, 0, 0, 2000, 3000);
+  }, ENGINE_TEST_TIMEOUT_MS);
+
+  it('exports the resolved B&W background instead of the authored palette background', () => {
+    const gl = createFakeWebGL2Context();
+    const drawImage = vi.fn();
+    const fillRect = vi.fn();
+    let fillStyle = '';
+
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((contextId) => {
+      if (contextId === 'webgl2') {
+        return gl;
+      }
+      if (contextId === '2d') {
+        return {
+          get fillStyle() {
+            return fillStyle;
+          },
+          set fillStyle(value: string | CanvasGradient | CanvasPattern) {
+            fillStyle = typeof value === 'string' ? value : '';
+          },
+          fillRect,
+          drawImage,
+          imageSmoothingEnabled: false,
+        } as unknown as CanvasRenderingContext2D;
+      }
+      return null;
+    });
+
+    const params = createTrichroParams();
+    params.palette.paletteMode = 'bw';
+    const expectedBackground = resolveExportBackground(
+      buildRenderData(generateScene(params), params),
+    );
+
+    const container = document.createElement('div');
+    const instance = createSketch(container, params);
+
+    instance.exportPng?.();
+
+    expect(fillStyle).toBe(expectedBackground);
+    expect(fillRect).toHaveBeenCalledWith(0, 0, 2000, 3000);
   }, ENGINE_TEST_TIMEOUT_MS);
 
   it('destroy removes the mounted canvas', () => {

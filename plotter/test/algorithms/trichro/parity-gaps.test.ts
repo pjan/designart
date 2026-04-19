@@ -168,12 +168,13 @@ describe('trichro targeted parity gaps', () => {
     );
   });
 
-  it.fails('uses the resolved scene background for export instead of re-deriving it from authored params', () => {
+  it('uses the resolved scene background for export instead of re-deriving it from authored params', () => {
     const params = createTrichroParams();
     params.palette.paletteMode = 'bw';
 
     const scene = generateScene(params);
+    const renderData = buildRenderData(scene, params);
 
-    expect(resolveExportBackground(params)).toBe(scene.paletteState.background);
+    expect(resolveExportBackground(renderData)).toBe(scene.paletteState.background);
   });
 });
