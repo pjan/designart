@@ -87,7 +87,7 @@ function readPolygonColorTriplet(values: Float32Array, polygonIndex: number): [n
 }
 
 describe('trichro targeted parity gaps', () => {
-  it.fails('samples shape width noise using the configured width scale from the original algorithm', () => {
+  it('samples shape width noise using the configured width scale from the original algorithm', () => {
     const noise = new ValueNoise3D(DualHashRandom.fromSeed(12345));
 
     expect(sampleShapeDimensionNoise(noise, 11, 7, 37, 100)).toBe(

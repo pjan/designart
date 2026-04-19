@@ -91,10 +91,11 @@ export function sampleShapeDimensionNoise(
   noise: ValueNoise3D,
   gridX: number,
   gridY: number,
-  _sampleScale: number,
+  sampleScale: number,
   zOffset: number,
 ): number {
-  return noise.sample(gridX / 10, gridY / 10, zOffset);
+  const scale = Math.max(1, sampleScale);
+  return noise.sample(gridX / scale, gridY / scale, zOffset);
 }
 
 function chooseShapeType(random: DualHashRandom, params: TrichroParams): ShapeConfig['shapeType'] {
