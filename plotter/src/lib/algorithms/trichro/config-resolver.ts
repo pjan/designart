@@ -89,7 +89,6 @@ export interface ResolvedWebGlConfig {
   waveWarpXMultiplier: number;
   waveWarpYMultiplier: number;
   waveWarpDivisor: number;
-  singlePaletteMode: boolean;
   desaturate: boolean;
 }
 
@@ -182,7 +181,6 @@ export function resolveTrichroConfig(params: Readonly<TrichroParams>): ResolvedT
       waveWarpXMultiplier: params.displacement.waveWarpXMultiplier,
       waveWarpYMultiplier: params.displacement.waveWarpYMultiplier,
       waveWarpDivisor: params.displacement.waveWarpDivisor,
-      singlePaletteMode: params.palette.singlePaletteMode,
       desaturate: params.palette.paletteMode === 'bw',
     },
   };

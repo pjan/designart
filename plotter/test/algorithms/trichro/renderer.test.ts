@@ -17,6 +17,9 @@ describe('trichro renderer data', () => {
     expect(renderData.layers[0]?.isBackground).toBe(true);
     expect(renderData.layers[1]?.polygonCount).toBeGreaterThan(0);
     expect(renderData.backgroundColor[3]).toBe(1);
+    expect(renderData.backgroundHsl).toHaveLength(3);
+    expect(renderData.highlightColor).toHaveLength(3);
+    expect(renderData.lineColor).toHaveLength(3);
     expect(renderData.gridWidth).toBeGreaterThan(0);
   }, RENDERER_TEST_TIMEOUT_MS);
 

@@ -42,6 +42,7 @@ function createFakeWebGL2Context(): WebGL2RenderingContext {
     })[name] ?? 0),
     getUniformLocation: vi.fn(() => uniform),
     uniform2f: vi.fn(),
+    uniform3f: vi.fn(),
     uniform4f: vi.fn(),
     uniform2fv: vi.fn(),
     uniform2iv: vi.fn(),

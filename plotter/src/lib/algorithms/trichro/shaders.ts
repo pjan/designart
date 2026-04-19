@@ -28,10 +28,9 @@ const float PI = 3.14159265359;
 const float PIXEL_AA = 1.5;
 
 uniform vec2 u_resolution;
-uniform vec4 u_backgroundColor;
-uniform vec4 u_highlightColor;
-uniform vec4 u_lineColor;
-uniform vec4 u_strokeColor;
+uniform vec3 u_backgroundColor;
+uniform vec3 u_highlightColor;
+uniform vec3 u_lineColor;
 uniform int u_numPolygons;
 uniform vec2 u_polyVertices[MAX_VERTICES];
 uniform ivec2 u_polyIndexData[MAX_POLYGONS];
@@ -70,7 +69,6 @@ uniform int u_waveOffAxisX;
 uniform float u_waveWarpXMult;
 uniform float u_waveWarpYMult;
 uniform float u_waveWarpDivisor;
-uniform int u_singlePaletteMode;
 uniform int u_desaturate;
 uniform float u_randomValues[256];
 uniform float u_uvSpiralMap[256];
@@ -335,7 +333,7 @@ vec3 addMarksAndScratches(vec2 uvPx, vec3 color, int offset) {
   float warpOffsetNoise = snoise2D(
     (uvOffset + remap(u_randomValues[offset + 25], 0.0, 1.0, -100.0, 100.0)) / warpSpread
   ) - warpOffset - (warpSlide * 0.5);
-  vec3 colorLerp = mix(u_highlightColor.rgb, color, 0.1);
+  vec3 colorLerp = mix(hsl2rgb(u_highlightColor), color, 0.1);
   return mix(colorLerp, color, aastep(0.025, warpOffsetNoise));
 }
 
@@ -368,7 +366,7 @@ vec3 noisePass(vec2 uvPx, vec3 color, float influence, int indexOffset) {
   vec3 colorHsl = rgb2hsl(color);
   colorHsl.y += saturationShift;
   colorHsl.z += luminanceShift;
-  vec3 bgHsl = rgb2hsl(u_backgroundColor.rgb);
+  vec3 bgHsl = u_backgroundColor;
   vec3 noisyBackground = vec3(bgHsl.x, bgHsl.y + saturationShift, bgHsl.z + luminanceShift);
   float nastyMarksMoiseMask = smoothstep(0.4, 0.41, fbm(offsetUv, 20, 0.005 * noiseMask, 0.0001));
   float nastyMarks = aastep(-0.54, fbm(offsetUv * nastyMarksMoiseMask, 12, 0.04, 0.001) * nastyMarksMoiseMask);
@@ -408,7 +406,7 @@ vec3 drawGridLines(
     clamp(0.6 + lineWeightNoise - opacityNoise + intensity + brightness, 0.0, 1.0),
     1.0
   );
-  vec3 lineMix = rgb2hsl(mix(u_lineColor.rgb, hsl2rgb(color), colorLerp));
+  vec3 lineMix = rgb2hsl(mix(hsl2rgb(u_lineColor), hsl2rgb(color), colorLerp));
   float lineFactor = aastep(lineWeight * 2.0, lineDist);
   return rgb2hsl(mix(hsl2rgb(lineMix), hsl2rgb(color), lineFactor));
 }
@@ -491,7 +489,7 @@ vec4 mainRender(vec2 screenUv) {
     }
   }
 
-  vec3 bgHsl = rgb2hsl(u_backgroundColor.rgb);
+  vec3 bgHsl = u_backgroundColor;
   vec3 currentColor = insidePolyIndex >= 0 ? u_polyColors[insidePolyIndex] : bgHsl;
   vec3 edgeColor = nearestEdgeIndex >= 0 ? u_polyColors[nearestEdgeIndex] : bgHsl;
   vec3 neighborColor = nearestNeighborIndex >= 0 ? u_polyColors[nearestNeighborIndex] : bgHsl;
@@ -531,7 +529,7 @@ vec4 mainRender(vec2 screenUv) {
 
   if (u_drawOutlines == 1 && u_numPolygons > 0) {
     float lineLerp = clamp(u_lineContrast + snoise2D(uv / 0.2) * 0.15, 0.0, 1.0);
-    vec3 lineMix = rgb2hsl(mix(hsl2rgb(color), u_lineColor.rgb, lineLerp));
+    vec3 lineMix = rgb2hsl(mix(hsl2rgb(color), hsl2rgb(u_lineColor), lineLerp));
     color = rgb2hsl(mix(hsl2rgb(color), hsl2rgb(lineMix), 1.0 - lineFactor));
   }
 
@@ -544,7 +542,7 @@ vec4 mainRender(vec2 screenUv) {
     if (u_strokeBorder == 1) {
       if (screenUv.x < marginLinePos || screenUv.x > u_resolution.x - marginLinePos ||
           screenUv.y < marginLinePos || screenUv.y > u_resolution.y - marginLinePos) {
-        color = rgb2hsl(mix(u_backgroundColor.rgb, u_lineColor.rgb, u_lineContrast + 0.2));
+        color = rgb2hsl(mix(hsl2rgb(u_backgroundColor), hsl2rgb(u_lineColor), u_lineContrast + 0.2));
       }
     }
     if (screenUv.x < u_margin || screenUv.x > u_resolution.x - u_margin ||
@@ -555,7 +553,7 @@ vec4 mainRender(vec2 screenUv) {
     float borderDist = min(min(screenUv.x, u_resolution.x - screenUv.x), min(screenUv.y, u_resolution.y - screenUv.y));
     float borderLinePos = 1.0 + (u_lineThickness * 2.0);
     if (borderDist < borderLinePos) {
-      color = mix(bgHsl, rgb2hsl(u_lineColor.rgb), u_lineContrast + 0.2);
+      color = mix(bgHsl, u_lineColor, u_lineContrast + 0.2);
     }
   }
 

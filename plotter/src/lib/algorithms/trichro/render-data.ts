@@ -7,7 +7,7 @@ import {
 } from './scene.ts';
 import { DualHashRandom } from './prng.ts';
 import { getNoiseStats } from './noise.ts';
-import { hexToRgba, type RgbaColor } from './color-utils.ts';
+import { hexToHsl, hexToRgba, type HslColor, type RgbaColor } from './color-utils.ts';
 import {
   MAX_RENDER_POLYGONS,
   MAX_RENDER_VERTICES,
@@ -24,6 +24,7 @@ import {
 } from './material.ts';
 
 type Rgba = RgbaColor;
+type Hsl = HslColor;
 
 export interface TrichroRenderLayer {
   quadVertices: Float32Array;
@@ -40,9 +41,9 @@ export interface TrichroRenderLayer {
 
 export interface TrichroRenderData {
   backgroundColor: Rgba;
-  highlightColor: Rgba;
-  lineColor: Rgba;
-  strokeColor: Rgba;
+  backgroundHsl: Hsl;
+  highlightColor: Hsl;
+  lineColor: Hsl;
   gridWidth: number;
   gridMarginX: number;
   gridMarginY: number;
@@ -219,9 +220,9 @@ export function buildRenderData(
   const context = createTrichroMaterialBuildContext();
   return {
     backgroundColor: hexToRgba(scene.paletteState.background),
-    highlightColor: hexToRgba(scene.paletteState.stroke),
-    lineColor: hexToRgba(scene.paletteState.line),
-    strokeColor: hexToRgba(scene.paletteState.stroke),
+    backgroundHsl: hexToHsl(scene.paletteState.background),
+    highlightColor: hexToHsl(scene.paletteState.stroke),
+    lineColor: hexToHsl(scene.paletteState.line),
     gridWidth: scene.grid.cellWidthPx,
     gridMarginX: scene.grid.marginX,
     gridMarginY: scene.grid.marginY,

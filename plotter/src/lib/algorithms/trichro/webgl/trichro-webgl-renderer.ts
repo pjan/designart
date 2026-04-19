@@ -14,7 +14,6 @@ export class TrichroWebGLRenderer {
   readonly #backgroundUniform: WebGLUniformLocation;
   readonly #highlightUniform: WebGLUniformLocation;
   readonly #lineColorUniform: WebGLUniformLocation;
-  readonly #strokeColorUniform: WebGLUniformLocation | null;
   readonly #numPolygonsUniform: WebGLUniformLocation;
   readonly #polyVerticesUniform: WebGLUniformLocation;
   readonly #polyIndexDataUniform: WebGLUniformLocation;
@@ -52,7 +51,6 @@ export class TrichroWebGLRenderer {
   readonly #waveWarpXMultUniform: WebGLUniformLocation;
   readonly #waveWarpYMultUniform: WebGLUniformLocation;
   readonly #waveWarpDivisorUniform: WebGLUniformLocation;
-  readonly #singlePaletteUniform: WebGLUniformLocation | null;
   readonly #desaturateUniform: WebGLUniformLocation;
   readonly #randomValuesUniform: WebGLUniformLocation;
   readonly #uvSpiralMapUniform: WebGLUniformLocation;
@@ -90,7 +88,6 @@ export class TrichroWebGLRenderer {
     this.#backgroundUniform = this.#requireUniform('u_backgroundColor');
     this.#highlightUniform = this.#requireUniform('u_highlightColor');
     this.#lineColorUniform = this.#requireUniform('u_lineColor');
-    this.#strokeColorUniform = this.#getOptionalUniform('u_strokeColor');
     this.#numPolygonsUniform = this.#requireUniform('u_numPolygons');
     this.#polyVerticesUniform = this.#requireUniform('u_polyVertices[0]');
     this.#polyIndexDataUniform = this.#requireUniform('u_polyIndexData[0]');
@@ -128,7 +125,6 @@ export class TrichroWebGLRenderer {
     this.#waveWarpXMultUniform = this.#requireUniform('u_waveWarpXMult');
     this.#waveWarpYMultUniform = this.#requireUniform('u_waveWarpYMult');
     this.#waveWarpDivisorUniform = this.#requireUniform('u_waveWarpDivisor');
-    this.#singlePaletteUniform = this.#getOptionalUniform('u_singlePaletteMode');
     this.#desaturateUniform = this.#requireUniform('u_desaturate');
     this.#randomValuesUniform = this.#requireUniform('u_randomValues[0]');
     this.#uvSpiralMapUniform = this.#requireUniform('u_uvSpiralMap[0]');
@@ -155,43 +151,27 @@ export class TrichroWebGLRenderer {
     return uniform;
   }
 
-  #getOptionalUniform(name: string): WebGLUniformLocation | null {
-    return this.gl.getUniformLocation(this.#program, name);
-  }
-
   #applySharedUniforms(data: TrichroRenderData, config: Readonly<ResolvedWebGlConfig>): void {
     const gl = this.gl;
     gl.uniform2f(this.#resolutionUniform, this.canvas.width, this.canvas.height);
-    gl.uniform4f(
+    gl.uniform3f(
       this.#backgroundUniform,
-      data.backgroundColor[0],
-      data.backgroundColor[1],
-      data.backgroundColor[2],
-      data.backgroundColor[3],
+      data.backgroundHsl[0],
+      data.backgroundHsl[1],
+      data.backgroundHsl[2],
     );
-    gl.uniform4f(
+    gl.uniform3f(
       this.#highlightUniform,
       data.highlightColor[0],
       data.highlightColor[1],
       data.highlightColor[2],
-      data.highlightColor[3],
     );
-    gl.uniform4f(
+    gl.uniform3f(
       this.#lineColorUniform,
       data.lineColor[0],
       data.lineColor[1],
       data.lineColor[2],
-      data.lineColor[3],
     );
-    if (this.#strokeColorUniform) {
-      gl.uniform4f(
-        this.#strokeColorUniform,
-        data.strokeColor[0],
-        data.strokeColor[1],
-        data.strokeColor[2],
-        data.strokeColor[3],
-      );
-    }
     gl.uniform1i(this.#drawOutlinesUniform, 0); // overridden per-layer in #drawLayer
     gl.uniform1i(this.#strokeBorderUniform, config.strokeBorder ? 1 : 0);
     gl.uniform1i(this.#drawGridUniform, config.drawGrid ? 1 : 0);
@@ -223,9 +203,6 @@ export class TrichroWebGLRenderer {
     gl.uniform1f(this.#waveWarpXMultUniform, config.waveWarpXMultiplier);
     gl.uniform1f(this.#waveWarpYMultUniform, config.waveWarpYMultiplier);
     gl.uniform1f(this.#waveWarpDivisorUniform, config.waveWarpDivisor);
-    if (this.#singlePaletteUniform) {
-      gl.uniform1i(this.#singlePaletteUniform, config.singlePaletteMode ? 1 : 0);
-    }
     gl.uniform1i(this.#desaturateUniform, config.desaturate ? 1 : 0);
     gl.uniform1fv(this.#randomValuesUniform, data.randomValues);
     gl.uniform1fv(this.#uvSpiralMapUniform, data.uvSpiralMap);
