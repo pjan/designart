@@ -13,6 +13,7 @@
   let container: HTMLElement | undefined = $state();
   let instance: SketchInstance | null = null;
   let isGenerating = $state(false);
+  let generationToken = 0;
 
   export function exportPng(): HTMLCanvasElement | null {
     const fromInstance = instance?.exportPng?.();
@@ -29,16 +30,25 @@
   export function generate(): void {
     if (!algorithm || !container) return;
     isGenerating = true;
+    const token = ++generationToken;
     // Defer one tick so Svelte renders the spinner before the blocking p5 work
     setTimeout(() => {
-      try {
-        instance?.destroy();
-        if (algorithm && container) {
-          instance = algorithm.createSketch(container, params);
+      void (async () => {
+        try {
+          instance?.destroy();
+          instance = null;
+          if (algorithm && container) {
+            instance = algorithm.createSketch(container, params);
+            await instance.ready;
+          }
+        } catch (error) {
+          console.error('Sketch generation failed', error);
+        } finally {
+          if (token === generationToken) {
+            isGenerating = false;
+          }
         }
-      } finally {
-        isGenerating = false;
-      }
+      })();
     }, 0);
   }
 

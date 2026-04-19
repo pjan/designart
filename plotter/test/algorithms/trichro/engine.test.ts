@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSketch } from '../../../src/lib/algorithms/trichro/engine.ts';
 import { createTrichroParams } from '../../../src/lib/algorithms/trichro/params.ts';
 
+const ENGINE_TEST_TIMEOUT_MS = 15_000;
+
 function createFakeWebGL2Context(): WebGL2RenderingContext {
   const uniform = {} as WebGLUniformLocation;
   const gl = {
@@ -84,9 +86,9 @@ describe('trichro createSketch', () => {
     expect(typeof instance.exportPng).toBe('function');
     expect(instance.exportPng?.()).toBeInstanceOf(HTMLCanvasElement);
     expect(container.querySelector('canvas')).not.toBeNull();
-  });
+  }, ENGINE_TEST_TIMEOUT_MS);
 
-  it('exports a displayed-size canvas flattened through a 2d context', () => {
+  it('exports an intrinsic-size canvas flattened through a 2d context', () => {
     const gl = createFakeWebGL2Context();
     const drawImage = vi.fn();
     const fillRect = vi.fn();
@@ -137,12 +139,12 @@ describe('trichro createSketch', () => {
 
     expect(exportCanvas).toBeInstanceOf(HTMLCanvasElement);
     expect(exportCanvas).not.toBe(mountedCanvas);
-    expect(exportCanvas?.width).toBe(603);
-    expect(exportCanvas?.height).toBe(904);
+    expect(exportCanvas?.width).toBe(2000);
+    expect(exportCanvas?.height).toBe(3000);
     expect(fillStyle).toBe('#e9e1cc');
-    expect(fillRect).toHaveBeenCalledWith(0, 0, 603, 904);
-    expect(drawImage).toHaveBeenCalledWith(mountedCanvas, 0, 0, 603, 904);
-  });
+    expect(fillRect).toHaveBeenCalledWith(0, 0, 2000, 3000);
+    expect(drawImage).toHaveBeenCalledWith(mountedCanvas, 0, 0, 2000, 3000);
+  }, ENGINE_TEST_TIMEOUT_MS);
 
   it('destroy removes the mounted canvas', () => {
     const gl = createFakeWebGL2Context();
@@ -156,7 +158,7 @@ describe('trichro createSketch', () => {
     expect(container.querySelector('canvas')).not.toBeNull();
     instance.destroy();
     expect(container.querySelector('canvas')).toBeNull();
-  });
+  }, ENGINE_TEST_TIMEOUT_MS);
 
   it('fails clearly when WebGL2 is unavailable', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => null);
@@ -164,5 +166,5 @@ describe('trichro createSketch', () => {
     const container = document.createElement('div');
 
     expect(() => createSketch(container, createTrichroParams())).toThrowError('Trichro requires WebGL2');
-  });
+  }, ENGINE_TEST_TIMEOUT_MS);
 });

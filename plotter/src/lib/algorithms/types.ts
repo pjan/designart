@@ -4,6 +4,7 @@ export interface SketchInstance {
   destroy(): void;
   exportSvg?(): void;
   exportPng?(): HTMLCanvasElement | null;
+  ready?: Promise<void>;
 }
 
 export interface TraitSpec {

@@ -7,7 +7,7 @@ import {
   type TrichroSceneGroup,
 } from './scene.ts';
 import { DualHashRandom } from './prng.ts';
-import { getNoiseStats, type ValueNoise3D } from './noise.ts';
+import { getNoiseStats, type NoiseStats, type ValueNoise3D } from './noise.ts';
 
 type Rgba = readonly [number, number, number, number];
 
@@ -40,6 +40,11 @@ export interface TrichroRenderData {
   uvSpiralMap: Float32Array;
   frameMargin: number;
   layers: TrichroRenderLayer[];
+}
+
+interface TrichroRenderBuildContext {
+  paletteFieldNoiseStatsByTension: Map<number, NoiseStats>;
+  lightnessNoiseStatsByScale: Map<number, NoiseStats>;
 }
 
 function hexToRgb(hex: string): readonly [number, number, number] {
@@ -145,6 +150,7 @@ function pickPaletteColor(
   pos: [number, number],
   tension: number,
   noise: ValueNoise3D,
+  context: TrichroRenderBuildContext,
 ): string {
   if (variant.length <= 1) return variant[0] ?? '';
 
@@ -160,21 +166,25 @@ function pickPaletteColor(
     paletteFieldCache.set(cacheKey, cached);
   }
 
-  const noiseStats = getNoiseStats(
-    noise,
-    {
-      cellSize: tension,
-      columns: Math.ceil(TRICHRO_DESIGN_WIDTH / tension),
-      rows: Math.ceil(TRICHRO_DESIGN_HEIGHT / tension),
-      marginX: 0,
-      marginY: 0,
-      cellWidthPx: tension,
-      cellHeightPx: tension,
-    },
-    tension,
-    0,
-    easeInOutSine,
-  );
+  let noiseStats = context.paletteFieldNoiseStatsByTension.get(tension);
+  if (!noiseStats) {
+    noiseStats = getNoiseStats(
+      noise,
+      {
+        cellSize: tension,
+        columns: Math.ceil(TRICHRO_DESIGN_WIDTH / tension),
+        rows: Math.ceil(TRICHRO_DESIGN_HEIGHT / tension),
+        marginX: 0,
+        marginY: 0,
+        cellWidthPx: tension,
+        cellHeightPx: tension,
+      },
+      tension,
+      0,
+      easeInOutSine,
+    );
+    context.paletteFieldNoiseStatsByTension.set(tension, noiseStats);
+  }
 
   const rawNoise = easeInOutSine(noise.sample(pos[0] / tension, pos[1] / tension, 0));
   const index =
@@ -198,6 +208,7 @@ function resolveGroupFrontColor(
   scene: TrichroScene,
   group: TrichroSceneGroup,
   params: Readonly<TrichroParams>,
+  context: TrichroRenderBuildContext,
   useAlternateVariant = false,
 ): string {
   const useSecondary =
@@ -211,7 +222,7 @@ function resolveGroupFrontColor(
   if (variant.length === 0) return fallback;
   const anchor = group.paletteAnchor ?? group.centroid;
   const tension = Math.max(1, params.palette.paletteFieldTension);
-  const color = pickPaletteColor(variant, anchor, tension, scene.noise);
+  const color = pickPaletteColor(variant, anchor, tension, scene.noise, context);
   return color || fallback;
 }
 
@@ -220,15 +231,20 @@ function resolvePolygonColor(
   group: TrichroSceneGroup,
   scene: TrichroScene,
   params: Readonly<TrichroParams>,
+  context: TrichroRenderBuildContext,
   useAlternateVariant = false,
 ): string {
-  const baseColor = resolveGroupFrontColor(scene, group, params, useAlternateVariant);
+  const baseColor = resolveGroupFrontColor(scene, group, params, context, useAlternateVariant);
   const hsl = hexToHsl(baseColor);
 
   // J32 — per-polygon lightness jitter via noise at centroid position
   const lightnessNoiseScale = params.palette.paletteLightnessNoiseScale;
   const lightnessJitter = params.palette.paletteLightnessJitter;
-  const noiseStats = getNoiseStats(scene.noise, scene.grid, lightnessNoiseScale);
+  let noiseStats = context.lightnessNoiseStatsByScale.get(lightnessNoiseScale);
+  if (!noiseStats) {
+    noiseStats = getNoiseStats(scene.noise, scene.grid, lightnessNoiseScale);
+    context.lightnessNoiseStatsByScale.set(lightnessNoiseScale, noiseStats);
+  }
   const [cx, cy] = group.centroid;
   const rawNoise = scene.noise.sample(cx / lightnessNoiseScale, cy / lightnessNoiseScale, 0);
   const jitter =
@@ -267,6 +283,7 @@ function buildLayerFromGroup(
   scene: TrichroScene,
   group: TrichroSceneGroup,
   params: Readonly<TrichroParams>,
+  context: TrichroRenderBuildContext,
 ): TrichroRenderLayer {
   const polygonVertices = new Float32Array(MAX_RENDER_VERTICES * 2);
   const polygonIndexData = new Int32Array(MAX_RENDER_POLYGONS * 2);
@@ -289,8 +306,10 @@ function buildLayerFromGroup(
     polygonIndexData[polygonCount * 2] = vertexOffset;
     polygonIndexData[polygonCount * 2 + 1] = polygon.points.length;
 
-    const polygonColor = hexToHsl3(resolvePolygonColor(polygon, group, scene, params));
-    const polygonAltColor = hexToHsl3(resolvePolygonColor(polygon, group, scene, params, true));
+    const polygonColor = hexToHsl3(resolvePolygonColor(polygon, group, scene, params, context));
+    const polygonAltColor = hexToHsl3(
+      resolvePolygonColor(polygon, group, scene, params, context, true),
+    );
     polygonColors.set(polygonColor, polygonCount * 3);
     polygonAltColors.set(polygonAltColor, polygonCount * 3);
     polygonDetailData[polygonCount] = polygon.detail ?? 0;
@@ -414,6 +433,10 @@ export function buildRenderData(
   params: Readonly<TrichroParams>,
 ): TrichroRenderData {
   paletteFieldCache.clear();
+  const context: TrichroRenderBuildContext = {
+    paletteFieldNoiseStatsByTension: new Map(),
+    lightnessNoiseStatsByScale: new Map(),
+  };
   return {
     backgroundColor: hexToRgba(scene.paletteState.background),
     highlightColor: hexToRgba(scene.paletteState.stroke),
@@ -430,7 +453,7 @@ export function buildRenderData(
         : 0,
     layers: [
       buildBackgroundLayer(),
-      ...scene.groups.map((group) => buildLayerFromGroup(scene, group, params)),
+      ...scene.groups.map((group) => buildLayerFromGroup(scene, group, params, context)),
     ],
   };
 }
