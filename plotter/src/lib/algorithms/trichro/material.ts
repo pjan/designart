@@ -1,4 +1,3 @@
-import type { TrichroParams } from './params.ts';
 import { polygonCentroid, type PolygonFace } from './geometry.ts';
 import {
   TRICHRO_DESIGN_HEIGHT,
@@ -8,6 +7,7 @@ import {
 } from './scene.ts';
 import { getNoiseStats, type NoiseStats, type ValueNoise3D } from './noise.ts';
 import { hexToHsl, type HslColor } from './color-utils.ts';
+import type { ResolvedMaterialConfig } from './config-resolver.ts';
 
 export interface TrichroMaterialBuildContext {
   paletteFieldCache: Map<string, string[]>;
@@ -116,12 +116,12 @@ function resolveFrontColorAtPosition(
   scene: TrichroScene,
   group: TrichroSceneGroup,
   position: [number, number],
-  params: Readonly<TrichroParams>,
+  config: Readonly<ResolvedMaterialConfig>,
   context: TrichroMaterialBuildContext,
   useAlternateVariant = false,
 ): string {
   const useSecondary =
-    !params.palette.singlePaletteMode &&
+    !config.singlePaletteMode &&
     (useAlternateVariant ? !group.useSecondaryPalette : group.useSecondaryPalette);
   const variant = useSecondary
     ? scene.paletteState.secondaryVariant
@@ -130,7 +130,7 @@ function resolveFrontColorAtPosition(
     variant[0] ?? scene.paletteState.palette.base[0] ?? scene.paletteState.background;
   if (variant.length === 0) return fallback;
 
-  const tension = Math.max(1, params.palette.paletteFieldTension);
+  const tension = Math.max(1, config.paletteFieldTension);
   const color = pickPaletteColor(
     variant,
     group.paletteAnchor ?? position,
@@ -145,7 +145,7 @@ export function resolvePolygonHsl(
   polygon: PolygonFace,
   group: TrichroSceneGroup,
   scene: TrichroScene,
-  params: Readonly<TrichroParams>,
+  config: Readonly<ResolvedMaterialConfig>,
   context: TrichroMaterialBuildContext,
   useAlternateVariant = false,
 ): HslColor {
@@ -154,14 +154,14 @@ export function resolvePolygonHsl(
     scene,
     group,
     centroid,
-    params,
+    config,
     context,
     useAlternateVariant,
   );
   const hsl = [...hexToHsl(baseColor)] as HslColor;
 
-  const lightnessNoiseScale = params.palette.paletteLightnessNoiseScale;
-  const lightnessJitter = params.palette.paletteLightnessJitter;
+  const lightnessNoiseScale = config.paletteLightnessNoiseScale;
+  const lightnessJitter = config.paletteLightnessJitter;
   let noiseStats = context.lightnessNoiseStatsByScale.get(lightnessNoiseScale);
   if (!noiseStats) {
     noiseStats = getNoiseStats(scene.noise, scene.grid, lightnessNoiseScale);
@@ -179,7 +179,7 @@ export function resolvePolygonHsl(
   hsl[2] += jitter;
 
   const offsets =
-    scene.useDiagonalLabelOffsets || params.palette.labelLightnessOffsetsMode === 'diagonal'
+    scene.useDiagonalLabelOffsets || config.labelLightnessOffsetsMode === 'diagonal'
       ? DIAGONAL_LABEL_LIGHTNESS_OFFSETS
       : DEFAULT_LABEL_LIGHTNESS_OFFSETS;
   hsl[2] += offsets[polygon.label] ?? 0;

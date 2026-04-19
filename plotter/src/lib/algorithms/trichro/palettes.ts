@@ -1,7 +1,8 @@
-import type { TrichroPaletteMode, TrichroPaletteDefinition, TrichroParams } from './params.ts';
+import type { TrichroPaletteMode, TrichroPaletteDefinition } from './params.ts';
 import { TRICHRO_PALETTES } from './params.ts';
 import type { DualHashRandom } from './prng.ts';
 import { grayscaleHex, hexToHsl, type HslColor } from './color-utils.ts';
+import type { ResolvedPaletteStateConfig } from './config-resolver.ts';
 
 const GENERATED_POOLS = [
   '#066278',
@@ -144,11 +145,11 @@ function buildPaletteVariant(
 }
 
 export function resolvePaletteState(
-  params: Readonly<TrichroParams>,
+  config: Readonly<ResolvedPaletteStateConfig>,
   random: DualHashRandom,
 ): ResolvedPaletteState {
-  const palette = pickPaletteByName(params.palette.activePaletteName);
-  const mode = params.palette.paletteMode;
+  const palette = pickPaletteByName(config.activePaletteName);
+  const mode = config.paletteMode;
 
   // J34 — in generative mode, replace bg and line via nearest-neighbour from other palettes
   let background = mode === 'bw' ? grayscaleHex(palette.bg) : palette.bg;
@@ -174,13 +175,13 @@ export function resolvePaletteState(
       random,
       palette,
       mode,
-      params.palette.paletteVariantPercentBase,
+      config.paletteVariantPercentBase,
     ),
     secondaryVariant: buildPaletteVariant(
       random,
       palette,
       mode,
-      params.palette.paletteVariantPercentAlt,
+      config.paletteVariantPercentAlt,
     ),
   };
 }

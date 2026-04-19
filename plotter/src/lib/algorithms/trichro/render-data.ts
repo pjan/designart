@@ -13,6 +13,11 @@ import {
   MAX_RENDER_VERTICES,
 } from './render-limits.ts';
 import {
+  resolveTrichroConfig,
+  type ResolvedMaterialConfig,
+  type ResolvedRenderDataConfig,
+} from './config-resolver.ts';
+import {
   createTrichroMaterialBuildContext,
   resolvePolygonHsl,
   type TrichroMaterialBuildContext,
@@ -54,7 +59,8 @@ function createQuadVertices(minX: number, minY: number, maxX: number, maxY: numb
 function buildLayerFromGroup(
   scene: TrichroScene,
   group: TrichroSceneGroup,
-  params: Readonly<TrichroParams>,
+  config: Readonly<ResolvedRenderDataConfig>,
+  materialConfig: Readonly<ResolvedMaterialConfig>,
   context: TrichroMaterialBuildContext,
 ): TrichroRenderLayer {
   const polygonVertices = new Float32Array(MAX_RENDER_VERTICES * 2);
@@ -78,8 +84,15 @@ function buildLayerFromGroup(
     polygonIndexData[polygonCount * 2] = vertexOffset;
     polygonIndexData[polygonCount * 2 + 1] = polygon.points.length;
 
-    const polygonColor = resolvePolygonHsl(polygon, group, scene, params, context);
-    const polygonAltColor = resolvePolygonHsl(polygon, group, scene, params, context, true);
+    const polygonColor = resolvePolygonHsl(polygon, group, scene, materialConfig, context);
+    const polygonAltColor = resolvePolygonHsl(
+      polygon,
+      group,
+      scene,
+      materialConfig,
+      context,
+      true,
+    );
     polygonColors.set(polygonColor, polygonCount * 3);
     polygonAltColors.set(polygonAltColor, polygonCount * 3);
     polygonDetailData[polygonCount] = polygon.detail ?? 0;
@@ -124,8 +137,8 @@ function buildLayerFromGroup(
     polygonColors,
     polygonAltColors,
     isBackground: false,
-    drawOutlines: scene.random.bool(params.line.outlineChance),
-    gridBleedThrough: scene.random.bool(params.overlay.gridBleedThroughChance),
+    drawOutlines: scene.random.bool(config.outlineChance),
+    gridBleedThrough: scene.random.bool(config.gridBleedThroughChance),
     polygonDetailData,
   };
 }
@@ -154,9 +167,12 @@ function generateRenderRandomValues(seed: number): Float32Array {
   return values;
 }
 
-function generateUvSpiralMap(scene: TrichroScene, params: Readonly<TrichroParams>): Float32Array {
+function generateUvSpiralMap(
+  scene: TrichroScene,
+  config: Readonly<ResolvedRenderDataConfig>,
+): Float32Array {
   const map = new Float32Array(256);
-  const scale = params.displacement.uvSpiralMapScale;
+  const scale = config.uvSpiralMapScale;
   const { cellWidthPx, columns, rows } = scene.grid;
   const noiseStats = getNoiseStats(
     scene.noise,
@@ -199,6 +215,7 @@ export function buildRenderData(
   scene: TrichroScene,
   params: Readonly<TrichroParams>,
 ): TrichroRenderData {
+  const config = resolveTrichroConfig(params);
   const context = createTrichroMaterialBuildContext();
   return {
     backgroundColor: hexToRgba(scene.paletteState.background),
@@ -208,15 +225,17 @@ export function buildRenderData(
     gridWidth: scene.grid.cellWidthPx,
     gridMarginX: scene.grid.marginX,
     gridMarginY: scene.grid.marginY,
-    randomValues: generateRenderRandomValues(params.structure.seed),
-    uvSpiralMap: generateUvSpiralMap(scene, params),
+    randomValues: generateRenderRandomValues(config.renderData.structureSeed),
+    uvSpiralMap: generateUvSpiralMap(scene, config.renderData),
     frameMargin:
       Math.max(scene.grid.marginX, scene.grid.marginY) > 10
         ? Math.max(scene.grid.marginX, scene.grid.marginY)
         : 0,
     layers: [
       buildBackgroundLayer(),
-      ...scene.groups.map((group) => buildLayerFromGroup(scene, group, params, context)),
+      ...scene.groups.map((group) =>
+        buildLayerFromGroup(scene, group, config.renderData, config.material, context),
+      ),
     ],
   };
 }
