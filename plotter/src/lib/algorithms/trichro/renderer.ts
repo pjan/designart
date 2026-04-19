@@ -796,9 +796,9 @@ vec3 noisePass(vec2 uvPx, vec3 color, float influence, int indexOffset) {
   luminanceShift -= detailDark;
   luminanceShift += detailLight;
   luminanceShift += noisyLight;
-  luminanceShift -= noisyDark;
+  // luminanceShift -= noisyDark;
   luminanceShift += genericLight;
-  luminanceShift -= genericDark;
+  // luminanceShift -= genericDark;
   float saturationShift = subtleDark * 0.5;
   vec3 colorHsl = rgb2hsl(color);
   colorHsl.y += saturationShift;

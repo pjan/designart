@@ -89,7 +89,15 @@ const TRAIT_VALUES = {
   displacement: ['Imperfect', 'Fluids', 'Advections', 'No Limits'],
   paletteRange: ['Tiny', 'Very High', 'Full'],
   shadingDepth: ['Screenprint', 'Very Low', 'Low', 'Medium', 'High', 'Very High', 'Huge'],
-  directionality: ['Very Loose', 'Loose', 'Medium', 'Tight', 'Very Tight', 'Almost Forced', 'Forced'],
+  directionality: [
+    'Very Loose',
+    'Loose',
+    'Medium',
+    'Tight',
+    'Very Tight',
+    'Almost Forced',
+    'Forced',
+  ],
   genPaletteBias: ['N/A', 'Calm', 'Assertive', 'Rich', 'Toasty', 'Chilled'],
   allowedCurvature: ['Rigid', 'Single Axis', 'Oroborous'],
   colourUniformity: ['None', 'Medium', 'High'],
@@ -351,13 +359,11 @@ function mapDirectionality(
   }
 }
 
-function mapDisplacement(value: string): Pick<
+function mapDisplacement(
+  value: string,
+): Pick<
   TrichroParams['displacement'],
-  | 'enableWarpLayer'
-  | 'uvWarpScale'
-  | 'uvWarpStrength'
-  | 'uvSpiralizeScale'
-  | 'uvSpiralizeStrength'
+  'enableWarpLayer' | 'uvWarpScale' | 'uvWarpStrength' | 'uvSpiralizeScale' | 'uvSpiralizeStrength'
 > {
   switch (value) {
     case 'Imperfect':
@@ -395,9 +401,15 @@ function mapDisplacement(value: string): Pick<
   }
 }
 
-function mapAllowedCurvature(value: string): Pick<
+function mapAllowedCurvature(
+  value: string,
+): Pick<
   TrichroParams['displacement'],
-  'enableWaveWarpX' | 'enableWaveWarpY' | 'enableWaveOffAxisX' | 'enableWaveOffAxisY' | 'enableUvSpiralize'
+  | 'enableWaveWarpX'
+  | 'enableWaveWarpY'
+  | 'enableWaveOffAxisX'
+  | 'enableWaveOffAxisY'
+  | 'enableUvSpiralize'
 > {
   switch (value) {
     case 'Rigid':
@@ -427,9 +439,15 @@ function mapAllowedCurvature(value: string): Pick<
   }
 }
 
-function mapPackerBias(value: string): Pick<
+function mapPackerBias(
+  value: string,
+): Pick<
   TrichroParams['structure'],
-  'echoCopyChance' | 'maxEchoCopies' | 'polygonPruneChance' | 'groupSkipChance' | 'enableGridReplication'
+  | 'echoCopyChance'
+  | 'maxEchoCopies'
+  | 'polygonPruneChance'
+  | 'groupSkipChance'
+  | 'enableGridReplication'
 > {
   switch (value) {
     case 'Echo':
@@ -467,7 +485,9 @@ function mapPackerBias(value: string): Pick<
   }
 }
 
-function mapColourUniformity(value: string): Pick<
+function mapColourUniformity(
+  value: string,
+): Pick<
   TrichroParams['palette'],
   | 'singlePaletteMode'
   | 'paletteFieldTension'
@@ -559,9 +579,7 @@ function mapEdgeMode(
   }
 }
 
-function mapBorderMode(
-  value: string,
-): Pick<TrichroParams['structure'], 'frameThresholdWarp'> {
+function mapBorderMode(value: string): Pick<TrichroParams['structure'], 'frameThresholdWarp'> {
   switch (value) {
     case 'None':
       return { frameThresholdWarp: 0 };
@@ -593,7 +611,11 @@ function applyProfileDefaults(
       params.structure.maxShapeHeightCells = rng.int(3, cellSize <= 35 ? 6 : 4);
       params.structure.maxStepCount = rng.int(2, cellSize <= 35 ? 4 : 2);
       params.structure.extrusionNoiseScale = rng.int(1, 40);
-      params.structure.extrusionLengthWeights = [[1, 0], [0.25, 0.5], [1, 1]];
+      params.structure.extrusionLengthWeights = [
+        [1, 0],
+        [0.25, 0.5],
+        [1, 1],
+      ];
       params.structure.allowFractionalExtrusions = false;
       params.structure.polygonPruneChance = 30;
       params.structure.maxEchoCopies = rng.int(2, 4);
@@ -624,7 +646,7 @@ function applyProfileDefaults(
       params.palette.paletteDivisionsX = rng.int(0, cellSize <= 35 ? 8 : 2);
       params.palette.paletteDivisionsY = rng.int(0, cellSize <= 35 ? 8 : 2);
       // line
-      params.line.shadingStrength = rng.num(0.1, 0.7);
+      params.line.shadingStrength = rng.num(0.1, 0.5);
       break;
     }
 
@@ -674,7 +696,8 @@ function applyProfileDefaults(
       params.displacement.uvWarpStrength = rng.num(0.3, 2);
       // enableUvSpiralize: always consume draw even when enableWarpLayer short-circuits
       const uvSpiralizeBDraw = rng.bool(20);
-      params.displacement.enableUvSpiralize = !params.displacement.enableWarpLayer && uvSpiralizeBDraw;
+      params.displacement.enableUvSpiralize =
+        !params.displacement.enableWarpLayer && uvSpiralizeBDraw;
       const uvStrBBool = rng.bool(5);
       params.displacement.uvSpiralizeStrength = uvStrBBool ? rng.num(1.2, 1.6) : rng.num(0.6, 1.1);
       // uvSpiralizeScale: always consume draw even when cellSize > 90 skips it
@@ -734,7 +757,7 @@ function applyProfileDefaults(
         rng.int(Math.floor(gridRows / 6), Math.floor(gridRows / 2)),
       ];
       params.structure.applyDetailPass = true;
-      params.structure.detailNoiseThreshold = cellSize > 120 ? 0 : (cellSize > 90 ? 0.01 : 0.1);
+      params.structure.detailNoiseThreshold = cellSize > 120 ? 0 : cellSize > 90 ? 0.01 : 0.1;
       params.structure.detailNoiseScale = rng.num(0.7, 1.0);
       // displacement
       params.displacement.enableUvSpiralize = rng.bool(t ? 55 : 40);
@@ -759,9 +782,10 @@ function applyProfileDefaults(
       // palette
       params.palette.singlePaletteMode = rng.bool(t ? 50 : 30);
       params.palette.paletteFieldTension = rng.choice([10, 50, 100, 200] as const);
-      params.palette.centroidPaletteChance = cellSize > 100
-        ? rng.choice([10, 30, 50, 60] as const)
-        : rng.choice([10, 50, 70, 80] as const);
+      params.palette.centroidPaletteChance =
+        cellSize > 100
+          ? rng.choice([10, 30, 50, 60] as const)
+          : rng.choice([10, 50, 70, 80] as const);
       params.palette.separatePaletteVariants = rng.bool(50);
       params.palette.paletteDivisionsX = rng.weightedChoice([2, 0], [1, 3]);
       params.palette.paletteDivisionsY = rng.weightedChoice([2, 0], [1, 3]);
@@ -785,32 +809,32 @@ function applyProfileDefaults(
       params.structure.rejectNearFrame = true;
       // frameThresholdPx: always consume draw even when cellSize <= 38 skips it
       const frameThreshDDraw = rng.num(1.1, 1.6);
-      params.structure.frameThresholdPx = cellSize <= 38
-        ? 1.8 * cellWidthPx
-        : cellWidthPx * frameThreshDDraw;
+      params.structure.frameThresholdPx =
+        cellSize <= 38 ? 1.8 * cellWidthPx : cellWidthPx * frameThreshDDraw;
       params.structure.frameThresholdWarp = cellSize > 50 ? 1 : 4;
       params.structure.applyDetailPass = true;
-      params.structure.detailNoiseThreshold = cellSize <= 50
-        ? rng.num(0.2, 0.23)
-        : rng.num(0.16, 0.18);
+      params.structure.detailNoiseThreshold =
+        cellSize <= 50 ? rng.num(0.2, 0.23) : rng.num(0.16, 0.18);
       params.structure.detailNoiseScale = Math.max(0.001, (80 - cellSize) * rng.num(1, 1.15));
       params.structure.echoCopyChance = rng.choice([0, 30, 80] as const);
       params.structure.maxEchoCopies = rng.int(2, 5);
       // displacement
       params.displacement.enableWarpLayer = rng.bool(65);
-      params.displacement.enableUvSpiralize = rng.bool(params.displacement.enableWarpLayer ? 80 : 60);
+      params.displacement.enableUvSpiralize = rng.bool(
+        params.displacement.enableWarpLayer ? 80 : 60,
+      );
       params.displacement.uvSpiralizeScale = cellSize < 36 ? rng.num(0.8, 1.1) : rng.num(0.6, 1.0);
       params.displacement.uvSpiralizeStrength = rng.num(0.3, 0.8);
-      params.displacement.uvSpiralMapScale = cellSize < 36
-        ? TRICHRO_DESIGN_WIDTH / 4
-        : TRICHRO_DESIGN_WIDTH / 8;
+      params.displacement.uvSpiralMapScale =
+        cellSize < 36 ? TRICHRO_DESIGN_WIDTH / 4 : TRICHRO_DESIGN_WIDTH / 8;
       // uvWarpScale: always consume all 3 draws
       const warpDBase = rng.num(1.65, 1.8);
       const warpDBool = rng.bool(25);
       const warpDExtra = rng.num(0.9, 1.1);
       params.displacement.uvWarpScale = warpDBase * (warpDBool ? 1.5 : warpDExtra);
       params.displacement.uvWarpStrength = 1;
-      const hasWarpEffect = params.displacement.enableWarpLayer || params.displacement.enableUvSpiralize;
+      const hasWarpEffect =
+        params.displacement.enableWarpLayer || params.displacement.enableUvSpiralize;
       params.displacement.enableWaveWarpY = rng.bool(hasWarpEffect ? 90 : 40);
       // enableWaveWarpX: always consume draw even when enableWaveWarpY short-circuits
       const waveWarpXDDraw = rng.bool(40);
@@ -894,7 +918,7 @@ export function traitsToParams(
 
   params.line.strokeBorder = normalizedTraits.lineWork === 'Yes';
   params.line.lineThickness = normalizedTraits.lineWork === 'Yes' ? 1.1 : 0;
-  params.line.lineContrast = normalizedTraits.lineWork === 'Yes' ? 1 : 0;
+  params.line.lineContrast = normalizedTraits.lineWork === 'Yes' ? 0.5 : 0;
   params.line.outlineChance = normalizedTraits.lineWork === 'Yes' ? 100 : 0;
 
   Object.assign(params.structure, mapDirectionality(normalizedTraits.directionality));
@@ -909,11 +933,10 @@ export function traitsToParams(
   // Edge/border mode — final say on frame behavior, applied after all other trait mappings
   const gridColumns = Math.floor(TRICHRO_DESIGN_WIDTH / params.structure.gridCellSize);
   const cellWidthPx = TRICHRO_DESIGN_WIDTH / gridColumns;
-  Object.assign(params.structure, mapEdgeMode(
-    normalizedTraits.edgeMode,
-    cellWidthPx,
-    params.structure.frameThresholdPx,
-  ));
+  Object.assign(
+    params.structure,
+    mapEdgeMode(normalizedTraits.edgeMode, cellWidthPx, params.structure.frameThresholdPx),
+  );
   Object.assign(params.structure, mapBorderMode(normalizedTraits.borderMode));
 
   // Screenprint cross-cutting override
