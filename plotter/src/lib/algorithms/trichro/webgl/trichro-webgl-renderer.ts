@@ -1,5 +1,6 @@
 import type { TrichroParams } from '../params.ts';
-import { QUAD_VERTEX_COUNT, type TrichroRenderData, type TrichroRenderLayer } from '../render-data.ts';
+import type { TrichroRenderData, TrichroRenderLayer } from '../render-data.ts';
+import { QUAD_VERTEX_COUNT } from '../render-limits.ts';
 import { createProgram } from './program.ts';
 
 export class TrichroWebGLRenderer {

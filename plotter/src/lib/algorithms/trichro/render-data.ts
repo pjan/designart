@@ -9,16 +9,16 @@ import { DualHashRandom } from './prng.ts';
 import { getNoiseStats } from './noise.ts';
 import { hexToRgba, type RgbaColor } from './color-utils.ts';
 import {
+  MAX_RENDER_POLYGONS,
+  MAX_RENDER_VERTICES,
+} from './render-limits.ts';
+import {
   createTrichroMaterialBuildContext,
   resolvePolygonHsl,
   type TrichroMaterialBuildContext,
 } from './material.ts';
 
 type Rgba = RgbaColor;
-
-export const MAX_RENDER_POLYGONS = 64;
-export const MAX_RENDER_VERTICES = 64;
-export const QUAD_VERTEX_COUNT = 4;
 
 export interface TrichroRenderLayer {
   quadVertices: Float32Array;

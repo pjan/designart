@@ -1,4 +1,21 @@
 import type { DualHashRandom } from './prng.ts';
+import {
+  createGridMetrics,
+  gridHeightToPx,
+  gridWidthToPx,
+  gridXToPx,
+  gridYToPx,
+  type GridMetrics,
+} from './grid-math.ts';
+
+export {
+  createGridMetrics,
+  gridHeightToPx,
+  gridWidthToPx,
+  gridXToPx,
+  gridYToPx,
+  type GridMetrics,
+} from './grid-math.ts';
 
 const VALUE_NOISE_X_SHIFT_BITS = 4;
 const VALUE_NOISE_X_STRIDE = 1 << VALUE_NOISE_X_SHIFT_BITS;
@@ -12,16 +29,6 @@ function cosineSmooth(value: number): number {
 
 function readNoiseTable(table: readonly number[], index: number): number {
   return table[index & VALUE_NOISE_TABLE_MASK] ?? 0;
-}
-
-export interface GridMetrics {
-  cellSize: number;
-  columns: number;
-  rows: number;
-  marginX: number;
-  marginY: number;
-  cellWidthPx: number;
-  cellHeightPx: number;
 }
 
 export interface NoiseStats {
@@ -104,36 +111,6 @@ export class ValueNoise3D {
 
     return total;
   }
-}
-
-export function createGridMetrics(width: number, height: number, cellSize: number): GridMetrics {
-  const columns = width / cellSize;
-  const rows = height / cellSize;
-  return {
-    cellSize,
-    columns,
-    rows,
-    marginX: (width % cellSize) / 2,
-    marginY: (height % cellSize) / 2,
-    cellWidthPx: width / columns,
-    cellHeightPx: height / rows,
-  };
-}
-
-export function gridWidthToPx(grid: GridMetrics, cells: number): number {
-  return cells * grid.cellWidthPx;
-}
-
-export function gridHeightToPx(grid: GridMetrics, cells: number): number {
-  return cells * grid.cellHeightPx;
-}
-
-export function gridXToPx(grid: GridMetrics, gridX: number): number {
-  return gridWidthToPx(grid, gridX) + grid.marginX;
-}
-
-export function gridYToPx(grid: GridMetrics, gridY: number): number {
-  return gridHeightToPx(grid, gridY) + grid.marginY;
 }
 
 export function getNoiseStats(

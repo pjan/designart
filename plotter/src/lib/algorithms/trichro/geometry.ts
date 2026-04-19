@@ -1,4 +1,11 @@
-import type { GridMetrics } from './noise.ts';
+import {
+  gridCellCenterPx,
+  gridHeightToPx,
+  gridWidthToPx,
+  gridXToPx,
+  gridYToPx,
+  type GridMetrics,
+} from './grid-math.ts';
 
 export const ALL_DIRECTIONS = [
   'up',
@@ -108,32 +115,6 @@ export function pointInPolygon(
     }
   }
   return inside;
-}
-
-export function gridWidthToPx(grid: GridMetrics, cells: number): number {
-  return cells * grid.cellWidthPx;
-}
-
-export function gridHeightToPx(grid: GridMetrics, cells: number): number {
-  return cells * grid.cellHeightPx;
-}
-
-export function gridXToPx(grid: GridMetrics, gridX: number): number {
-  return gridWidthToPx(grid, gridX) + grid.marginX;
-}
-
-export function gridYToPx(grid: GridMetrics, gridY: number): number {
-  return gridHeightToPx(grid, gridY) + grid.marginY;
-}
-
-export function gridCellCenterPx(
-  grid: GridMetrics,
-  point: [number, number],
-): [number, number] {
-  return [
-    gridXToPx(grid, point[0]) + gridWidthToPx(grid, 0.5),
-    gridYToPx(grid, point[1]) + gridHeightToPx(grid, 0.5),
-  ];
 }
 
 export function translatePolygon(

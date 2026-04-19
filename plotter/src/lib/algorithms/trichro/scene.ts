@@ -1,5 +1,13 @@
 import type { TrichroParams } from './params.ts';
-import { createGridMetrics, getNoiseStats, type GridMetrics } from './noise.ts';
+import {
+  createGridMetrics,
+  gridHeightToPx,
+  gridWidthToPx,
+  gridXToPx,
+  gridYToPx,
+  type GridMetrics,
+} from './grid-math.ts';
+import { getNoiseStats } from './noise.ts';
 import { DualHashRandom } from './prng.ts';
 import { resolvePaletteState, type ResolvedPaletteState } from './palettes.ts';
 import {
@@ -13,10 +21,6 @@ import {
   directionVector,
   extrudePolygonFaces,
   type GridOccupancySnapshot,
-  gridHeightToPx,
-  gridWidthToPx,
-  gridXToPx,
-  gridYToPx,
   pointInPolygon,
   polygonCentroid,
   type DiagonalDirectionName,

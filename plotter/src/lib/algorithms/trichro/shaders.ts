@@ -1,4 +1,4 @@
-import { MAX_RENDER_POLYGONS, MAX_RENDER_VERTICES } from './render-data.ts';
+import { MAX_RENDER_POLYGONS, MAX_RENDER_VERTICES } from './render-limits.ts';
 
 export const VERTEX_SHADER_SOURCE = `#version 300 es
 precision highp float;
