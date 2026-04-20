@@ -18,7 +18,9 @@ void main() {
 }
 `;
 
-export const FRAGMENT_SHADER_SOURCE = `#version 300 es
+// ── Fragment shader: preamble ─────────────────────────────
+
+const FRAG_PREAMBLE = `#version 300 es
 precision highp float;
 precision highp int;
 
@@ -76,7 +78,11 @@ uniform float u_margin;
 
 in vec2 v_positionPx;
 out vec4 outColor;
+`;
 
+// ── Fragment shader: math utilities ───────────────────────
+
+const GLSL_MATH = `
 float remap(float value, float a1, float b1, float a2, float b2) {
   return a2 + (b2 - a2) * ((value - a1) / max(0.0001, b1 - a1));
 }
@@ -86,6 +92,22 @@ float aastep(float threshold, float value) {
   return smoothstep(threshold - afwidth, threshold + afwidth, value);
 }
 
+vec3 mod289(vec3 x) {
+  return x - floor(x * (1.0 / 289.0)) * 289.0;
+}
+
+vec2 mod289(vec2 x) {
+  return x - floor(x * (1.0 / 289.0)) * 289.0;
+}
+
+vec3 permute(vec3 x) {
+  return mod289(((x * 34.0) + 10.0) * x);
+}
+`;
+
+// ── Fragment shader: color space ──────────────────────────
+
+const GLSL_COLOR = `
 float hue2rgb(float p, float q, float t) {
   if (t < 0.0) t += 1.0;
   if (t > 1.0) t -= 1.0;
@@ -135,18 +157,19 @@ vec3 hsl2rgb(vec3 hsl) {
   );
 }
 
-vec3 mod289(vec3 x) {
-  return x - floor(x * (1.0 / 289.0)) * 289.0;
+vec3 adjustContrast(vec3 color, float factor) {
+  return (color - 0.5) * factor + 0.5;
 }
 
-vec2 mod289(vec2 x) {
-  return x - floor(x * (1.0 / 289.0)) * 289.0;
+vec3 desaturateColor(vec3 color, float factor) {
+  float gray = dot(color, vec3(0.299, 0.587, 0.114));
+  return mix(color, vec3(gray), factor);
 }
+`;
 
-vec3 permute(vec3 x) {
-  return mod289(((x * 34.0) + 10.0) * x);
-}
+// ── Fragment shader: noise ────────────────────────────────
 
+const GLSL_NOISE = `
 float snoise2D(vec2 v) {
   const vec4 C = vec4(0.211324865405187, 0.366025403784439, -0.577350269189626, 0.024390243902439);
   vec2 i  = floor(v + dot(v, C.yy));
@@ -170,10 +193,6 @@ float snoise2D(vec2 v) {
   return 130.0 * dot(m, g);
 }
 
-float noise2d(vec2 v) {
-  return snoise2D(v);
-}
-
 float fbm(vec2 v, int octaves, float frequency, float amplitude) {
   float total = 0.0;
   float maxAmplitude = 0.0;
@@ -185,7 +204,11 @@ float fbm(vec2 v, int octaves, float frequency, float amplitude) {
   }
   return total / maxAmplitude;
 }
+`;
 
+// ── Fragment shader: geometry ─────────────────────────────
+
+const GLSL_GEOMETRY = `
 bool isIntersecting(vec2 point, vec2 p1, vec2 p2) {
   if (p1.y == p2.y) return false;
   if (p1.y > point.y && p2.y > point.y) return false;
@@ -200,7 +223,11 @@ float pointLineSegSdf(vec2 point, vec2 a, vec2 b) {
   float t = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
   return length(pa - ba * t);
 }
+`;
 
+// ── Fragment shader: UV warp pipeline ─────────────────────
+
+const GLSL_UV_WARP = `
 vec2 warpUvSimple(vec2 uvPx) {
   float warpStrength = 80.0 * u_uvWarpStrength;
   vec2 warpSpread = vec2(max(0.01, u_uvWarpScale));
@@ -216,17 +243,7 @@ vec2 warpUvSimple(vec2 uvPx) {
   return uvPx + vec2(result * warpStrength);
 }
 
-vec2 warpChoice(vec2 uvPx) {
-  vec2 result = uvPx;
-  if (u_isBackground == 0) {
-    result += fbm(uvPx, 2, 0.004, 1.0) * 2.0;
-  }
-  if (u_enableWarpLayer == 0) return result;
-  return warpUvSimple(result);
-}
-
 vec2 rotateUvs(vec2 uv, vec2 lensCenter, float lensRadius, float rotation) {
-  if (u_isBackground == 1) return uv;
   vec2 translated = uv - lensCenter;
   float dist = length(translated);
   float normalizedDist = dist / lensRadius;
@@ -237,8 +254,6 @@ vec2 rotateUvs(vec2 uv, vec2 lensCenter, float lensRadius, float rotation) {
 }
 
 vec2 spiralizeUv(vec2 uvPx) {
-  if (u_enableUvSpiralize == 0) return uvPx;
-
   int count = 0;
   for (float x = u_gridWidth / 2.0; x < u_resolution.x; x += u_gridWidth * 4.0) {
     for (float y = u_gridWidth / 2.0; y < u_resolution.y; y += u_gridWidth * 4.0) {
@@ -266,8 +281,6 @@ vec2 pinchUv(vec2 uvPx) {
 }
 
 vec2 lightBend(vec2 uvPx) {
-  if (u_isBackground == 1) return uvPx;
-
   vec2 warpOffset = vec2(
     remap(u_randomValues[18], 0.0, 1.0, -1000.0, 1000.0),
     remap(u_randomValues[19], 0.0, 1.0, -1000.0, 1000.0)
@@ -284,11 +297,6 @@ vec2 lightBend(vec2 uvPx) {
 }
 
 vec2 waveUv(vec2 uvPx) {
-  if (u_isBackground == 1) return uvPx;
-  if (u_waveWarpX == 0 && u_waveWarpY == 0 && u_waveOffAxisX == 0 && u_waveOffAxisY == 0) {
-    return uvPx;
-  }
-
   float lookupRemap = remap(u_randomValues[10], 0.0, 1.0, -1000.0, 1000.0);
   float influence = clamp(snoise2D((uvPx + lookupRemap) / 1000.0), 0.0, 1.0);
   if (u_waveNoiseMapEnabled == 0) {
@@ -304,10 +312,12 @@ vec2 waveUv(vec2 uvPx) {
   if (u_waveOffAxisX == 1) result.x = uvPx.x + sinY;
   return result;
 }
+`;
 
+// ── Fragment shader: surface detail ───────────────────────
+
+const GLSL_SURFACE = `
 float getPaletteSwapMask(vec2 uvPx) {
-  if (u_enablePaletteSwapWarp == 0) return 0.0;
-
   float warpOffset = remap(u_randomValues[10], 0.0, 1.0, -10000.0, 10000.0);
   float noiseOffset = u_paletteSwapNoiseOffset * 100.0;
   float warpScale = max(0.0001, u_paletteSwapWarpScale);
@@ -337,31 +347,27 @@ vec3 addMarksAndScratches(vec2 uvPx, vec3 color, int offset) {
   return mix(colorLerp, color, aastep(0.025, warpOffsetNoise));
 }
 
-vec3 noisePass(vec2 uvPx, vec3 color, float influence, int indexOffset) {
+vec3 noisePass(vec2 uvPx, vec3 color, float influence, int indexOffset, bool isBackground) {
   vec2 offsetUv = uvPx + remap(u_randomValues[10 + indexOffset], 0.0, 1.0, 1.0, 1000000.0);
   float noiseMask = smoothstep(0.0, 0.3, fbm(offsetUv, 3, 0.01, 1.0));
   float noiseMaskLarge = smoothstep(0.0, 0.1, fbm(offsetUv, 7, 0.04, 1.0));
   float bigMask = noiseMask * noiseMaskLarge;
   float genericNoiseDivisor = 4.0;
-  float lumDarkDivisor = u_isBackground == 1 ? 40.0 : 35.0;
-  float lumLightDivisor = u_isBackground == 1 ? 30.0 : 20.0;
+  float lumDarkDivisor = isBackground ? 40.0 : 35.0;
+  float lumLightDivisor = isBackground ? 30.0 : 20.0;
   float subtleDark = fbm(offsetUv, 10, 0.004, 0.01) / lumDarkDivisor;
   float subtleLight = fbm(offsetUv, 12, 0.003, 0.01) / lumLightDivisor;
   float detailDark = (fbm(offsetUv, 5, 0.01, 0.00001) * bigMask) / 20.0;
   float detailLight = (fbm(offsetUv, 8, 0.02, 0.00001) * bigMask) / 25.0;
   float noisyLight = aastep(0.4, fbm(offsetUv, 4, 0.28, 1.0)) / 11.0;
-  float noisyDark = aastep(0.4, fbm(offsetUv, 4, 0.24, 1.0)) / 15.0;
   float genericLight = aastep(0.6, fbm(offsetUv, 6, 0.35, 1.0)) / genericNoiseDivisor;
-  float genericDark = aastep(0.6, fbm(offsetUv, 12, 0.33, 1.0)) / (genericNoiseDivisor * 2.0);
   float luminanceShift = 0.0;
   luminanceShift -= subtleDark;
   luminanceShift -= subtleLight;
   luminanceShift -= detailDark;
   luminanceShift += detailLight;
   luminanceShift += noisyLight;
-  // luminanceShift -= noisyDark;
   luminanceShift += genericLight;
-  // luminanceShift -= genericDark;
   float saturationShift = subtleDark * 0.5;
   vec3 colorHsl = rgb2hsl(color);
   colorHsl.y += saturationShift;
@@ -379,14 +385,10 @@ vec3 drawGridLines(
   float gridDivisions,
   float brightness,
   bool bleedThrough,
-  float _edgeDistance,
-  float _faceCoverage,
-  float _linePresence
+  bool isBackground
 ) {
-  if (u_drawGrid == 0) return color;
-
   brightness = 1.05 - brightness;
-  float intensity = (bleedThrough || u_isBackground == 1) ? 0.28 : 0.42;
+  float intensity = (bleedThrough || isBackground) ? 0.28 : 0.42;
   vec2 pos = uvPx - vec2(u_gridMarginX, u_gridMarginY) + u_gridLineWeight;
   float lineWeightNoise = snoise2D((pos + u_randomValues[10]) / 50.0) * 0.07;
   float motionNoise = snoise2D((pos + u_randomValues[12]) / 90.0) * 0.3;
@@ -410,16 +412,11 @@ vec3 drawGridLines(
   float lineFactor = aastep(lineWeight * 2.0, lineDist);
   return rgb2hsl(mix(hsl2rgb(lineMix), hsl2rgb(color), lineFactor));
 }
+`;
 
-vec3 adjustContrast(vec3 color, float factor) {
-  return (color - 0.5) * factor + 0.5;
-}
+// ── Fragment shader: main render pipeline ─────────────────
 
-vec3 desaturateColor(vec3 color, float factor) {
-  float gray = dot(color, vec3(0.299, 0.587, 0.114));
-  return mix(color, vec3(gray), factor);
-}
-
+const GLSL_MAIN = `
 vec3 postProcess(vec3 color) {
   if (u_desaturate == 1) {
     vec3 newColor = desaturateColor(color, 0.98);
@@ -434,12 +431,18 @@ vec3 postProcess(vec3 color) {
 }
 
 vec4 mainRender(vec2 screenUv) {
-  vec2 uv = warpChoice(screenUv);
+  bool isBackground = u_isBackground == 1;
   vec2 px = vec2(1.0) * PIXEL_AA;
-  uv = spiralizeUv(uv);
+
+  vec2 uv = screenUv;
+  if (!isBackground) uv += fbm(uv, 2, 0.004, 1.0) * 2.0;
+  if (u_enableWarpLayer == 1) uv = warpUvSimple(uv);
+  if (u_enableUvSpiralize == 1) uv = spiralizeUv(uv);
   uv = pinchUv(uv);
-  uv = lightBend(uv);
-  uv = waveUv(uv);
+  if (!isBackground) uv = lightBend(uv);
+  bool hasWave = u_waveWarpX == 1 || u_waveWarpY == 1
+              || u_waveOffAxisX == 1 || u_waveOffAxisY == 1;
+  if (!isBackground && hasWave) uv = waveUv(uv);
 
   float nearestEdgeDist = 1e20;
   float prevPolygonDist = 1e20;
@@ -496,9 +499,9 @@ vec4 mainRender(vec2 screenUv) {
   vec3 currentColorAlt = insidePolyIndex >= 0 ? u_polyAltColors[insidePolyIndex] : bgHsl;
   vec3 edgeColorAlt = nearestEdgeIndex >= 0 ? u_polyAltColors[nearestEdgeIndex] : bgHsl;
   vec3 neighborColorAlt = nearestNeighborIndex >= 0 ? u_polyAltColors[nearestNeighborIndex] : bgHsl;
-  float offsetWarp = getPaletteSwapMask(screenUv);
+  float offsetWarp = u_enablePaletteSwapWarp == 1 ? getPaletteSwapMask(screenUv) : 0.0;
   float currentSwap = offsetWarp;
-  float neighborSwap = clamp(offsetWarp * 0.85 + noise2d((screenUv + u_seed * 11.0) / 180.0) * 0.08, 0.0, 0.5);
+  float neighborSwap = clamp(offsetWarp * 0.85 + snoise2D((screenUv + u_seed * 11.0) / 180.0) * 0.08, 0.0, 0.5);
   currentColor = rgb2hsl(mix(hsl2rgb(currentColor), hsl2rgb(currentColorAlt), currentSwap));
   edgeColor = rgb2hsl(mix(hsl2rgb(edgeColor), hsl2rgb(edgeColorAlt), neighborSwap));
   neighborColor = rgb2hsl(mix(hsl2rgb(neighborColor), hsl2rgb(neighborColorAlt), neighborSwap));
@@ -514,7 +517,7 @@ vec4 mainRender(vec2 screenUv) {
   float lineWeight = u_lineThickness + ((snoise2D(uv / 60.0) + 0.5) * 0.2);
   float lineFactor = aastep(lineWeight, nearestEdgeDist);
 
-  if (u_isBackground == 1 || u_numPolygons == 0) {
+  if (isBackground || u_numPolygons == 0) {
     color = bgHsl;
     alphaBlend = 1.0;
   } else if (isInsidePoly) {
@@ -559,8 +562,8 @@ vec4 mainRender(vec2 screenUv) {
 
   float shadeWarp = snoise2D(screenUv / 150.0) * 8.0;
   float shadeFactor = minSelfDist == 1e20 ? 0.0 : minSelfDist;
-  float innerShadeFactor = u_isBackground == 1 ? 0.0 : smoothstep(30.0, 0.0, shadeFactor + shadeWarp);
-  float innerShadeFactorEdges = u_isBackground == 1 ? 0.0 : smoothstep(10.0, 0.0, shadeFactor + (shadeWarp / 1.2));
+  float innerShadeFactor = isBackground ? 0.0 : smoothstep(30.0, 0.0, shadeFactor + shadeWarp);
+  float innerShadeFactorEdges = isBackground ? 0.0 : smoothstep(10.0, 0.0, shadeFactor + (shadeWarp / 1.2));
   float innerShadeComposite = max(innerShadeFactor * 0.1, innerShadeFactorEdges * 0.13) * u_shadingStrength;
   color = vec3(
     color.x,
@@ -569,7 +572,7 @@ vec4 mainRender(vec2 screenUv) {
   );
 
   for (int scratchPass = 0; scratchPass < 3; scratchPass++) {
-    if (u_isBackground == 0 && !skipPolyDraw) {
+    if (!isBackground && !skipPolyDraw) {
       color = rgb2hsl(addMarksAndScratches(screenUv, hsl2rgb(color), scratchPass + 3));
     }
   }
@@ -577,17 +580,17 @@ vec4 mainRender(vec2 screenUv) {
   bool gridBleedThroughEnabled = u_gridBleedThrough >= 0.5 || skipPolyDraw;
   if (u_drawGrid == 1) {
     if (u_gridDivisions >= 1.0) {
-      color = drawGridLines(screenUv, color, 1.0, 1.0, gridBleedThroughEnabled, 0.0, 0.0, 0.0);
+      color = drawGridLines(screenUv, color, 1.0, 1.0, gridBleedThroughEnabled, isBackground);
     }
     if (u_gridDivisions >= 2.0) {
-      color = drawGridLines(screenUv, color, 2.0, 0.89, gridBleedThroughEnabled, 0.0, 0.0, 0.0);
+      color = drawGridLines(screenUv, color, 2.0, 0.89, gridBleedThroughEnabled, isBackground);
     }
     if (u_gridDivisions >= 3.0) {
-      color = drawGridLines(screenUv, color, 4.0, 0.84, gridBleedThroughEnabled, 0.0, 0.0, 0.0);
+      color = drawGridLines(screenUv, color, 4.0, 0.84, gridBleedThroughEnabled, isBackground);
     }
   }
 
-  color = rgb2hsl(noisePass(screenUv, hsl2rgb(color), min(1.0, max(0.1, minSelfDist)), max(0, insidePolyIndex)));
+  color = rgb2hsl(noisePass(screenUv, hsl2rgb(color), min(1.0, max(0.1, minSelfDist)), max(0, insidePolyIndex), isBackground));
   return mix(vec4(hsl2rgb(color), 0.0), vec4(hsl2rgb(color), 1.0), alphaBlend);
 }
 
@@ -620,3 +623,16 @@ void main() {
   outColor = vec4(clamp(postProcess(result.rgb), 0.0, 1.0), clamp(result.a, 0.0, 1.0));
 }
 `;
+
+// ── Compose fragment shader ───────────────────────────────
+
+export const FRAGMENT_SHADER_SOURCE = [
+	FRAG_PREAMBLE,
+	GLSL_MATH,
+	GLSL_COLOR,
+	GLSL_NOISE,
+	GLSL_GEOMETRY,
+	GLSL_UV_WARP,
+	GLSL_SURFACE,
+	GLSL_MAIN,
+].join('\n');
