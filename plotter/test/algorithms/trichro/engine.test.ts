@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSketch, resolveExportBackground } from '../../../src/lib/algorithms/trichro/engine.ts';
 import { createTrichroParams } from '../../../src/lib/algorithms/trichro/params.ts';
 import { generateScene } from '../../../src/lib/algorithms/trichro/scene.ts';
-import { buildRenderData } from '../../../src/lib/algorithms/trichro/renderer.ts';
+import { buildRenderData } from '../../../src/lib/algorithms/trichro/render-data.ts';
 
 const ENGINE_TEST_TIMEOUT_MS = 15_000;
 

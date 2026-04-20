@@ -6,7 +6,7 @@ import {
   extrudePolygonFaces,
   polygonCentroid,
 } from '../../../src/lib/algorithms/trichro/geometry.ts';
-import { createGridMetrics } from '../../../src/lib/algorithms/trichro/noise.ts';
+import { createGridMetrics } from '../../../src/lib/algorithms/trichro/grid-math.ts';
 
 describe('trichro geometry', () => {
   const grid = createGridMetrics(200, 300, 20);

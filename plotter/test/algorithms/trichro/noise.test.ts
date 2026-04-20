@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  createGridMetrics,
-  getNoiseStats,
-  ValueNoise3D,
-} from '../../../src/lib/algorithms/trichro/noise.ts';
+import { getNoiseStats, ValueNoise3D } from '../../../src/lib/algorithms/trichro/noise.ts';
+import { createGridMetrics } from '../../../src/lib/algorithms/trichro/grid-math.ts';
 import { DualHashRandom, createHashFromSeed } from '../../../src/lib/algorithms/trichro/prng.ts';
 
 describe('ValueNoise3D', () => {

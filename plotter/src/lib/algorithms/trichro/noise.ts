@@ -1,18 +1,5 @@
 import type { DualHashRandom } from './prng.ts';
-import {
-  gridXToPx,
-  gridYToPx,
-  type GridMetrics,
-} from './grid-math.ts';
-
-export {
-  createGridMetrics,
-  gridHeightToPx,
-  gridWidthToPx,
-  gridXToPx,
-  gridYToPx,
-  type GridMetrics,
-} from './grid-math.ts';
+import { gridXToPx, gridYToPx, type GridMetrics } from './grid-math.ts';
 
 const VALUE_NOISE_X_SHIFT_BITS = 4;
 const VALUE_NOISE_X_STRIDE = 1 << VALUE_NOISE_X_SHIFT_BITS;
@@ -137,4 +124,30 @@ export function getNoiseStats(
     max,
     mean: total / Math.max(1, count),
   };
+}
+
+export function getNoiseStatsOverArea(
+  noise: ValueNoise3D,
+  width: number,
+  height: number,
+  scale: number,
+  zOffset = 0,
+  transform: (value: number) => number = (value) => value,
+): NoiseStats {
+  const columns = Math.ceil(width / scale);
+  const rows = Math.ceil(height / scale);
+  let total = 0;
+  let count = 0;
+  let min = Infinity;
+  let max = -Infinity;
+  for (let col = 0; col < columns; col++) {
+    for (let row = 0; row < rows; row++) {
+      const value = transform(noise.sample(col, row, zOffset));
+      total += value;
+      count++;
+      min = Math.min(min, value);
+      max = Math.max(max, value);
+    }
+  }
+  return { min, max, mean: total / Math.max(1, count) };
 }

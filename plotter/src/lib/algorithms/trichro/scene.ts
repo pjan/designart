@@ -28,7 +28,7 @@ import {
   type PolygonFace,
 } from './geometry.ts';
 import { ValueNoise3D } from './noise.ts';
-import { gridCellHasPolygonSample, rectHasPolygonSample } from './scene-selection.ts';
+import { gridCellHasPolygonSample, rectHasPolygonSample } from './geometry.ts';
 
 export const TRICHRO_DESIGN_WIDTH = 2000;
 export const TRICHRO_DESIGN_HEIGHT = 3000;
@@ -43,7 +43,6 @@ export interface TrichroSceneGroup {
 
 export interface TrichroScene {
   grid: GridMetrics;
-  random: DualHashRandom;
   noise: ValueNoise3D;
   paletteState: ResolvedPaletteState;
   groups: TrichroSceneGroup[];
@@ -664,20 +663,20 @@ function assignDetailPass(
 }
 
 export function generateScene(params: Readonly<TrichroParams>): TrichroScene {
-  const random = DualHashRandom.fromSeed(params.structure.seed);
-  const noise = new ValueNoise3D(random);
+  const structureRng = DualHashRandom.fromSeed(params.structure.seed);
+  const paletteRng = DualHashRandom.fromSeed(params.palette.seed);
+  const noise = new ValueNoise3D(structureRng);
   const grid = createGridMetrics(
     TRICHRO_DESIGN_WIDTH,
     TRICHRO_DESIGN_HEIGHT,
     params.structure.gridCellSize,
   );
-  const paletteState = resolvePaletteState(params.palette, random);
-  const { groups, useDiagonalLabelOffsets } = buildSceneGroups(params.structure, random, noise, grid);
+  const paletteState = resolvePaletteState(params.palette, paletteRng);
+  const { groups, useDiagonalLabelOffsets } = buildSceneGroups(params.structure, structureRng, noise, grid);
   assignDetailPass(groups, params.structure, noise, grid);
 
   return {
     grid,
-    random,
     noise,
     paletteState,
     groups,

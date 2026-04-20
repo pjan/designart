@@ -6,16 +6,16 @@ import {
   type TrichroSceneGroup,
 } from './scene.ts';
 import { DualHashRandom } from './prng.ts';
-import { getNoiseStats } from './noise.ts';
+import { getNoiseStatsOverArea } from './noise.ts';
 import { hexToHsl, hexToRgba, type HslColor, type RgbaColor } from './color-utils.ts';
 import {
   MAX_RENDER_POLYGONS,
   MAX_RENDER_VERTICES,
 } from './render-limits.ts';
 import {
-  createTrichroMaterialBuildContext,
+  createMaterialNoiseCache,
   resolvePolygonHsl,
-  type TrichroMaterialBuildContext,
+  type MaterialNoiseCache,
 } from './material.ts';
 
 type Rgba = RgbaColor;
@@ -58,7 +58,9 @@ function buildLayerFromGroup(
   outlineChance: number,
   gridBleedThroughChance: number,
   materialConfig: Readonly<TrichroPaletteState>,
-  context: TrichroMaterialBuildContext,
+  cache: MaterialNoiseCache,
+  layerRng: DualHashRandom,
+  materialRng: DualHashRandom,
 ): TrichroRenderLayer {
   const polygonVertices = new Float32Array(MAX_RENDER_VERTICES * 2);
   const polygonIndexData = new Int32Array(MAX_RENDER_POLYGONS * 2);
@@ -81,13 +83,14 @@ function buildLayerFromGroup(
     polygonIndexData[polygonCount * 2] = vertexOffset;
     polygonIndexData[polygonCount * 2 + 1] = polygon.points.length;
 
-    const polygonColor = resolvePolygonHsl(polygon, group, scene, materialConfig, context);
+    const polygonColor = resolvePolygonHsl(polygon, group, scene, materialConfig, cache, materialRng);
     const polygonAltColor = resolvePolygonHsl(
       polygon,
       group,
       scene,
       materialConfig,
-      context,
+      cache,
+      materialRng,
       true,
     );
     polygonColors.set(polygonColor, polygonCount * 3);
@@ -134,8 +137,8 @@ function buildLayerFromGroup(
     polygonColors,
     polygonAltColors,
     isBackground: false,
-    drawOutlines: scene.random.bool(outlineChance),
-    gridBleedThrough: scene.random.bool(gridBleedThroughChance),
+    drawOutlines: layerRng.bool(outlineChance),
+    gridBleedThrough: layerRng.bool(gridBleedThroughChance),
     polygonDetailData,
   };
 }
@@ -170,18 +173,11 @@ function generateUvSpiralMap(
 ): Float32Array {
   const map = new Float32Array(256);
   const scale = spiralMapScale;
-  const { cellWidthPx, columns, rows } = scene.grid;
-  const noiseStats = getNoiseStats(
+  const { cellWidthPx } = scene.grid;
+  const noiseStats = getNoiseStatsOverArea(
     scene.noise,
-    {
-      cellSize: scale,
-      columns: Math.ceil(TRICHRO_DESIGN_WIDTH / scale),
-      rows: Math.ceil(TRICHRO_DESIGN_HEIGHT / scale),
-      marginX: 0,
-      marginY: 0,
-      cellWidthPx: scale,
-      cellHeightPx: scale,
-    },
+    TRICHRO_DESIGN_WIDTH,
+    TRICHRO_DESIGN_HEIGHT,
     scale,
   );
   let index = 0;
@@ -203,8 +199,6 @@ function generateUvSpiralMap(
       index++;
     }
   }
-  void columns;
-  void rows;
   return map;
 }
 
@@ -212,7 +206,9 @@ export function buildRenderData(
   scene: TrichroScene,
   params: Readonly<TrichroParams>,
 ): TrichroRenderData {
-  const context = createTrichroMaterialBuildContext();
+  const cache = createMaterialNoiseCache();
+  const layerRng = DualHashRandom.fromSeed(params.line.seed);
+  const materialRng = DualHashRandom.fromSeed(params.palette.seed + 7919);
   return {
     backgroundColor: hexToRgba(scene.paletteState.background),
     backgroundHsl: hexToHsl(scene.paletteState.background),
@@ -236,7 +232,9 @@ export function buildRenderData(
           params.line.outlineChance,
           params.overlay.gridBleedThroughChance,
           params.palette,
-          context,
+          cache,
+          layerRng,
+          materialRng,
         ),
       ),
     ],

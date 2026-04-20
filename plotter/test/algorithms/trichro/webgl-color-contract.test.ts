@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTrichroParams } from '../../../src/lib/algorithms/trichro/params.ts';
-import { buildRenderData, TrichroWebGLRenderer } from '../../../src/lib/algorithms/trichro/renderer.ts';
+import { buildRenderData } from '../../../src/lib/algorithms/trichro/render-data.ts';
+import { TrichroWebGLRenderer } from '../../../src/lib/algorithms/trichro/webgl/trichro-webgl-renderer.ts';
 import { generateScene } from '../../../src/lib/algorithms/trichro/scene.ts';
 import { FRAGMENT_SHADER_SOURCE } from '../../../src/lib/algorithms/trichro/shaders.ts';
 

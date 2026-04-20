@@ -1,6 +1,7 @@
 import type { SketchInstance } from '$algorithms/types.ts';
 import type { SerializedTrichroParams, TrichroParams } from './params.ts';
-import { buildRenderData, type TrichroRenderData, TrichroWebGLRenderer } from './renderer.ts';
+import { buildRenderData, type TrichroRenderData } from './render-data.ts';
+import { TrichroWebGLRenderer } from './webgl/trichro-webgl-renderer.ts';
 import {
   generateScene,
   TRICHRO_DESIGN_HEIGHT,

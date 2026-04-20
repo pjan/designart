@@ -15,7 +15,6 @@
     lockedTraits,
     onTraitChange,
     onLockToggle,
-    onNewSeed,
     onExportPng = undefined,
     onExportSvg = undefined,
   }: ExplorePanelProps<FidenzaTraits> = $props();

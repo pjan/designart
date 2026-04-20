@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildRenderData } from '../../../src/lib/algorithms/trichro/renderer.ts';
+import { buildRenderData } from '../../../src/lib/algorithms/trichro/render-data.ts';
 import {
   sampleShapeDimensionNoise,
   type TrichroScene,
@@ -8,7 +8,8 @@ import {
 import { resolveExportBackground } from '../../../src/lib/algorithms/trichro/engine.ts';
 import { createTrichroParams } from '../../../src/lib/algorithms/trichro/params.ts';
 import { DualHashRandom } from '../../../src/lib/algorithms/trichro/prng.ts';
-import { ValueNoise3D, type GridMetrics } from '../../../src/lib/algorithms/trichro/noise.ts';
+import { ValueNoise3D } from '../../../src/lib/algorithms/trichro/noise.ts';
+import type { GridMetrics } from '../../../src/lib/algorithms/trichro/grid-math.ts';
 import type { ResolvedPaletteState } from '../../../src/lib/algorithms/trichro/palettes.ts';
 import type { PolygonFace } from '../../../src/lib/algorithms/trichro/geometry.ts';
 import { generateScene } from '../../../src/lib/algorithms/trichro/scene.ts';
@@ -67,10 +68,6 @@ function createManualScene(
 ): TrichroScene {
   return {
     grid: createTestGrid(),
-    random: {
-      num: () => 0,
-      bool: () => false,
-    } as unknown as DualHashRandom,
     noise: {
       sample: noiseSample,
     } as ValueNoise3D,

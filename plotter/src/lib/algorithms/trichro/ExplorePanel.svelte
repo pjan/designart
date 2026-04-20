@@ -21,7 +21,6 @@
     onLockToggle,
     currentExploreSeed,
     onSeedChange,
-    onNewSeed,
     onExportPng = undefined,
   }: ExplorePanelProps<TrichroTraits> = $props();
 

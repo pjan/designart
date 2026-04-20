@@ -1,8 +1,10 @@
 <script lang="ts">
   import Button from '$lib/components/primitives/Button.svelte';
   import ButtonGroup from '$lib/components/primitives/ButtonGroup.svelte';
+  import Field from '$lib/components/primitives/Field.svelte';
   import FieldGroup from '$lib/components/primitives/FieldGroup.svelte';
   import NumberInput from '$lib/components/primitives/NumberInput.svelte';
+  import SegmentedControl from '$lib/components/primitives/SegmentedControl.svelte';
   import Select from '$lib/components/primitives/Select.svelte';
   import Slider from '$lib/components/primitives/Slider.svelte';
   import {
@@ -11,7 +13,6 @@
     TRICHRO_PALETTE_MODES,
     TRICHRO_PALETTE_NAMES,
     TRICHRO_PALETTE_RANGE_VALUES,
-    TRICHRO_SETUP_PROFILES,
     setAllTrichroSeeds,
     type TrichroParams,
   } from './params.ts';
@@ -28,14 +29,6 @@
     onSwitchToExplore?(): void;
   } = $props();
 
-  const setupProfileOptions = TRICHRO_SETUP_PROFILES.map((value) => ({
-    value,
-    label:
-      value === 'complexWarped'
-        ? 'Complex & Warped'
-        : value.charAt(0).toUpperCase() + value.slice(1),
-  }));
-
   const paletteModeOptions = TRICHRO_PALETTE_MODES.map((value) => ({
     value,
     label: value === 'bw' ? 'B&W' : value.charAt(0).toUpperCase() + value.slice(1),
@@ -48,6 +41,11 @@
     { value: 'on', label: 'On' },
   ];
 
+  const toggleOptions = [
+    { value: 'off', label: 'Off' },
+    { value: 'on', label: 'On' },
+  ];
+
   const paletteRangeOptions = TRICHRO_PALETTE_RANGE_VALUES.map((value) => ({
     value: String(value),
     label: `${value}`,
@@ -56,7 +54,7 @@
   const labelOffsetOptions = TRICHRO_LABEL_LIGHTNESS_OFFSET_MODES.map((value) => ({
     value,
     label:
-      value === 'default' ? 'Default' : value === 'diagonal' ? 'Diagonal' : 'Zeroed',
+      value === 'default' ? 'Default' : value === 'diagonal' ? 'Diagonal' : 'None',
   }));
 
   const directionOptions = [
@@ -64,11 +62,6 @@
     ...TRICHRO_DIRECTIONS.map((value) => ({ value, label: directionLabel(value) })),
   ];
 
-  const drawGridDivisionOptions = [
-    { value: '1', label: '1x' },
-    { value: '2', label: '2x' },
-    { value: '3', label: '3x' },
-  ];
 
   function directionLabel(value: string): string {
     const labels: Record<string, string> = {
@@ -120,20 +113,13 @@
   </ButtonGroup>
 
   <FieldGroup label="Seed" variant="section">
-    <div class="field-stack">
-      <NumberInput
-        value={store.structure.seed}
-        min={0}
-        max={0x3fffffff}
-        step={1}
-        onchange={handleSeedChange}
-      />
-      <Select
-        value={store.structure.setupProfile}
-        options={setupProfileOptions}
-        onchange={(value) => (store.structure.setupProfile = value)}
-      />
-    </div>
+    <NumberInput
+      value={store.structure.seed}
+      min={0}
+      max={0x3fffffff}
+      step={1}
+      onchange={handleSeedChange}
+    />
   </FieldGroup>
 
   <FieldGroup label="Palette" variant="section">
@@ -148,28 +134,30 @@
         options={paletteModeOptions}
         onchange={(value) => (store.palette.paletteMode = value)}
       />
-      <div>
-        <p class="slider-label">Palette Field Tension</p>
-        <Slider
-          value={store.palette.fieldTension}
-          min={10}
-          max={200}
-          step={1}
-          oninput={(value) => (store.palette.fieldTension = value)}
-          onchange={(value) => (store.palette.fieldTension = value)}
-        />
-      </div>
-      <div>
-        <p class="slider-label">Centroid Palette Chance</p>
-        <Slider
-          value={store.structure.centroidChance}
-          min={0}
-          max={100}
-          step={1}
-          oninput={(value) => (store.structure.centroidChance = value)}
-          onchange={(value) => (store.structure.centroidChance = value)}
-        />
-      </div>
+      <Field label="Palette Field Tension" labelAs="span" headerValue={{ value: store.palette.fieldTension, decimals: 0 }}>
+        {#snippet children(control)}
+          <Slider
+            id={control.id}
+            aria-labelledby={control.labelId}
+            bind:value={store.palette.fieldTension}
+            min={10}
+            max={200}
+            step={1}
+          />
+        {/snippet}
+      </Field>
+      <Field label="Centroid Palette Chance" labelAs="span" headerValue={{ value: store.structure.centroidChance, decimals: 0 }}>
+        {#snippet children(control)}
+          <Slider
+            id={control.id}
+            aria-labelledby={control.labelId}
+            bind:value={store.structure.centroidChance}
+            min={0}
+            max={100}
+            step={1}
+          />
+        {/snippet}
+      </Field>
       <div class="field-grid field-grid-two">
         <div>
           <p class="slider-label">Base Palette Range</p>
@@ -189,28 +177,30 @@
         </div>
       </div>
       <div class="field-grid field-grid-two">
-        <div>
-          <p class="slider-label">Palette Divisions X</p>
-          <Slider
-            value={store.palette.divisionsX}
-            min={0}
-            max={8}
-            step={1}
-            oninput={(value) => (store.palette.divisionsX = value)}
-            onchange={(value) => (store.palette.divisionsX = value)}
-          />
-        </div>
-        <div>
-          <p class="slider-label">Palette Divisions Y</p>
-          <Slider
-            value={store.palette.divisionsY}
-            min={0}
-            max={8}
-            step={1}
-            oninput={(value) => (store.palette.divisionsY = value)}
-            onchange={(value) => (store.palette.divisionsY = value)}
-          />
-        </div>
+        <Field label="Palette Divisions X" labelAs="span" headerValue={{ value: store.palette.divisionsX, decimals: 0 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.palette.divisionsX}
+              min={0}
+              max={8}
+              step={1}
+            />
+          {/snippet}
+        </Field>
+        <Field label="Palette Divisions Y" labelAs="span" headerValue={{ value: store.palette.divisionsY, decimals: 0 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.palette.divisionsY}
+              min={0}
+              max={8}
+              step={1}
+            />
+          {/snippet}
+        </Field>
       </div>
       <div class="field-grid field-grid-two">
         <div>
@@ -230,28 +220,30 @@
           />
         </div>
       </div>
-      <div>
-        <p class="slider-label">Palette Lightness Jitter</p>
-        <Slider
-          value={store.palette.lightnessJitter}
-          min={0}
-          max={0.4}
-          step={0.01}
-          oninput={(value) => (store.palette.lightnessJitter = value)}
-          onchange={(value) => (store.palette.lightnessJitter = value)}
-        />
-      </div>
-      <div>
-        <p class="slider-label">Palette Lightness Noise Scale</p>
-        <Slider
-          value={store.palette.lightnessNoiseScale}
-          min={1}
-          max={200}
-          step={1}
-          oninput={(value) => (store.palette.lightnessNoiseScale = value)}
-          onchange={(value) => (store.palette.lightnessNoiseScale = value)}
-        />
-      </div>
+      <Field label="Palette Lightness Jitter" labelAs="span" headerValue={{ value: store.palette.lightnessJitter, decimals: 2 }}>
+        {#snippet children(control)}
+          <Slider
+            id={control.id}
+            aria-labelledby={control.labelId}
+            bind:value={store.palette.lightnessJitter}
+            min={0}
+            max={0.4}
+            step={0.01}
+          />
+        {/snippet}
+      </Field>
+      <Field label="Palette Lightness Noise Scale" labelAs="span" headerValue={{ value: store.palette.lightnessNoiseScale, decimals: 0 }}>
+        {#snippet children(control)}
+          <Slider
+            id={control.id}
+            aria-labelledby={control.labelId}
+            bind:value={store.palette.lightnessNoiseScale}
+            min={1}
+            max={200}
+            step={1}
+          />
+        {/snippet}
+      </Field>
       <Select
         value={store.palette.labelLightnessOffsetsMode}
         options={labelOffsetOptions}
@@ -262,158 +254,197 @@
 
   <FieldGroup label="Structure" variant="section">
     <div class="field-stack">
-      <div>
-        <p class="slider-label">Grid Cell Size</p>
-        <Slider
-          value={store.structure.gridCellSize}
-          min={25}
-          max={150}
-          step={1}
-          oninput={(value) => (store.structure.gridCellSize = value)}
-          onchange={(value) => (store.structure.gridCellSize = value)}
-        />
+      <Field label="Grid Cell Size" labelAs="span" headerValue={{ value: store.structure.gridCellSize, decimals: 0 }}>
+        {#snippet children(control)}
+          <Slider
+            id={control.id}
+            aria-labelledby={control.labelId}
+            bind:value={store.structure.gridCellSize}
+            min={25}
+            max={150}
+            step={1}
+          />
+        {/snippet}
+      </Field>
+      <div class="field-grid field-grid-two">
+        <Field label="Max Shape Width" labelAs="span" headerValue={{ value: store.structure.maxShapeWidthCells, decimals: 0 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.structure.maxShapeWidthCells}
+              min={1}
+              max={8}
+              step={1}
+            />
+          {/snippet}
+        </Field>
+        <Field label="Max Shape Height" labelAs="span" headerValue={{ value: store.structure.maxShapeHeightCells, decimals: 0 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.structure.maxShapeHeightCells}
+              min={1}
+              max={8}
+              step={1}
+            />
+          {/snippet}
+        </Field>
       </div>
       <div class="field-grid field-grid-two">
-        <div>
-          <p class="slider-label">Max Shape Width</p>
-          <Slider
-            value={store.structure.maxShapeWidthCells}
-            min={1}
-            max={8}
-            step={1}
-            oninput={(value) => (store.structure.maxShapeWidthCells = value)}
-            onchange={(value) => (store.structure.maxShapeWidthCells = value)}
-          />
-        </div>
-        <div>
-          <p class="slider-label">Max Shape Height</p>
-          <Slider
-            value={store.structure.maxShapeHeightCells}
-            min={1}
-            max={8}
-            step={1}
-            oninput={(value) => (store.structure.maxShapeHeightCells = value)}
-            onchange={(value) => (store.structure.maxShapeHeightCells = value)}
-          />
-        </div>
+        <Field label="Width Variation" labelAs="span" headerValue={{ value: store.structure.widthNoiseScale, decimals: 0 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.structure.widthNoiseScale}
+              min={1}
+              max={1500}
+              step={1}
+            />
+          {/snippet}
+        </Field>
+        <Field label="Height Variation" labelAs="span" headerValue={{ value: store.structure.heightNoiseScale, decimals: 0 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.structure.heightNoiseScale}
+              min={1}
+              max={1500}
+              step={1}
+            />
+          {/snippet}
+        </Field>
       </div>
       <div class="field-grid field-grid-two">
-        <div>
-          <p class="slider-label">Max Step Count</p>
-          <Slider
-            value={store.structure.maxStepCount}
-            min={0}
-            max={8}
-            step={1}
-            oninput={(value) => (store.structure.maxStepCount = value)}
-            onchange={(value) => (store.structure.maxStepCount = value)}
-          />
-        </div>
-        <div>
-          <p class="slider-label">Extrusion Noise Scale</p>
-          <Slider
-            value={store.structure.extrusionNoiseScale}
-            min={1}
-            max={1000}
-            step={1}
-            oninput={(value) => (store.structure.extrusionNoiseScale = value)}
-            onchange={(value) => (store.structure.extrusionNoiseScale = value)}
-          />
-        </div>
+        <Field label="Max Step Count" labelAs="span" headerValue={{ value: store.structure.maxStepCount, decimals: 0 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.structure.maxStepCount}
+              min={0}
+              max={8}
+              step={1}
+            />
+          {/snippet}
+        </Field>
+        <Field label="Extrusion Noise Scale" labelAs="span" headerValue={{ value: store.structure.extrusionNoiseScale, decimals: 0 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.structure.extrusionNoiseScale}
+              min={1}
+              max={1000}
+              step={1}
+            />
+          {/snippet}
+        </Field>
       </div>
       <div class="field-grid field-grid-three">
-        <div>
-          <p class="slider-label">Box Weight</p>
-          <Slider
-            value={store.structure.boxShapeWeight}
-            min={0}
-            max={4}
-            step={0.25}
-            oninput={(value) => (store.structure.boxShapeWeight = value)}
-            onchange={(value) => (store.structure.boxShapeWeight = value)}
-          />
-        </div>
-        <div>
-          <p class="slider-label">Stepped Weight</p>
-          <Slider
-            value={store.structure.steppedShapeWeight}
-            min={0}
-            max={4}
-            step={0.25}
-            oninput={(value) => (store.structure.steppedShapeWeight = value)}
-            onchange={(value) => (store.structure.steppedShapeWeight = value)}
-          />
-        </div>
-        <div>
-          <p class="slider-label">Cut Corner Weight</p>
-          <Slider
-            value={store.structure.cutCornerShapeWeight}
-            min={0}
-            max={4}
-            step={0.25}
-            oninput={(value) => (store.structure.cutCornerShapeWeight = value)}
-            onchange={(value) => (store.structure.cutCornerShapeWeight = value)}
-          />
-        </div>
+        <Field label="Box Weight" labelAs="span" headerValue={{ value: store.structure.boxShapeWeight, decimals: 2 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.structure.boxShapeWeight}
+              min={0}
+              max={4}
+              step={0.25}
+            />
+          {/snippet}
+        </Field>
+        <Field label="Stepped Weight" labelAs="span" headerValue={{ value: store.structure.steppedShapeWeight, decimals: 2 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.structure.steppedShapeWeight}
+              min={0}
+              max={4}
+              step={0.25}
+            />
+          {/snippet}
+        </Field>
+        <Field label="Cut Corner Weight" labelAs="span" headerValue={{ value: store.structure.cutCornerShapeWeight, decimals: 2 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.structure.cutCornerShapeWeight}
+              min={0}
+              max={4}
+              step={0.25}
+            />
+          {/snippet}
+        </Field>
       </div>
-      <div>
-        <p class="slider-label">Fill Target</p>
-        <Slider
-          value={store.structure.targetFillPercent}
-          min={95}
-          max={100}
-          step={0.1}
-          oninput={(value) => (store.structure.targetFillPercent = value)}
-          onchange={(value) => (store.structure.targetFillPercent = value)}
-        />
-      </div>
+      <Field label="Fill Target" labelAs="span" headerValue={{ value: store.structure.targetFillPercent, decimals: 1 }}>
+        {#snippet children(control)}
+          <Slider
+            id={control.id}
+            aria-labelledby={control.labelId}
+            bind:value={store.structure.targetFillPercent}
+            min={95}
+            max={100}
+            step={0.1}
+          />
+        {/snippet}
+      </Field>
       <div class="field-grid field-grid-three">
-        <div>
-          <p class="slider-label">Group Skip Chance</p>
-          <Slider
-            value={store.structure.groupSkipChance}
-            min={0}
-            max={100}
-            step={1}
-            oninput={(value) => (store.structure.groupSkipChance = value)}
-            onchange={(value) => (store.structure.groupSkipChance = value)}
-          />
-        </div>
-        <div>
-          <p class="slider-label">Polygon Prune Chance</p>
-          <Slider
-            value={store.structure.polygonPruneChance}
-            min={0}
-            max={100}
-            step={1}
-            oninput={(value) => (store.structure.polygonPruneChance = value)}
-            onchange={(value) => (store.structure.polygonPruneChance = value)}
-          />
-        </div>
-        <div>
-          <p class="slider-label">Echo Copy Chance</p>
-          <Slider
-            value={store.structure.echoCopyChance}
-            min={0}
-            max={100}
-            step={1}
-            oninput={(value) => (store.structure.echoCopyChance = value)}
-            onchange={(value) => (store.structure.echoCopyChance = value)}
-          />
-        </div>
+        <Field label="Group Skip Chance" labelAs="span" headerValue={{ value: store.structure.groupSkipChance, decimals: 0 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.structure.groupSkipChance}
+              min={0}
+              max={100}
+              step={1}
+            />
+          {/snippet}
+        </Field>
+        <Field label="Polygon Prune Chance" labelAs="span" headerValue={{ value: store.structure.polygonPruneChance, decimals: 0 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.structure.polygonPruneChance}
+              min={0}
+              max={100}
+              step={1}
+            />
+          {/snippet}
+        </Field>
+        <Field label="Echo Copy Chance" labelAs="span" headerValue={{ value: store.structure.echoCopyChance, decimals: 0 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.structure.echoCopyChance}
+              min={0}
+              max={100}
+              step={1}
+            />
+          {/snippet}
+        </Field>
       </div>
       <div class="field-grid field-grid-two">
-        <div>
-          <p class="slider-label">Max Echo Copies</p>
-          <Slider
-            value={store.structure.maxEchoCopies}
-            min={0}
-            max={6}
-            step={1}
-            oninput={(value) => (store.structure.maxEchoCopies = value)}
-            onchange={(value) => (store.structure.maxEchoCopies = value)}
-          />
-        </div>
+        <Field label="Max Echo Copies" labelAs="span" headerValue={{ value: store.structure.maxEchoCopies, decimals: 0 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.structure.maxEchoCopies}
+              min={0}
+              max={6}
+              step={1}
+            />
+          {/snippet}
+        </Field>
         <div>
           <p class="slider-label">Allow Fractional Extrusions</p>
           <Select
@@ -482,157 +513,175 @@
         </div>
       </div>
       <div class="field-grid field-grid-three">
-        <div>
-          <p class="slider-label">Frame Threshold Px</p>
-          <Slider
-            value={store.structure.frameThresholdPx}
-            min={0}
-            max={200}
-            step={1}
-            oninput={(value) => (store.structure.frameThresholdPx = value)}
-            onchange={(value) => (store.structure.frameThresholdPx = value)}
-          />
-        </div>
-        <div>
-          <p class="slider-label">Frame Threshold Warp</p>
-          <Slider
-            value={store.structure.frameThresholdWarp}
-            min={0}
-            max={2}
-            step={0.05}
-            oninput={(value) => (store.structure.frameThresholdWarp = value)}
-            onchange={(value) => (store.structure.frameThresholdWarp = value)}
-          />
-        </div>
-        <div>
-          <p class="slider-label">Frame Noise Scale</p>
-          <Slider
-            value={store.structure.frameNoiseScale}
-            min={1}
-            max={200}
-            step={1}
-            oninput={(value) => (store.structure.frameNoiseScale = value)}
-            onchange={(value) => (store.structure.frameNoiseScale = value)}
-          />
-        </div>
+        <Field label="Frame Threshold Px" labelAs="span" headerValue={{ value: store.structure.frameThresholdPx, decimals: 0 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.structure.frameThresholdPx}
+              min={0}
+              max={200}
+              step={1}
+            />
+          {/snippet}
+        </Field>
+        <Field label="Frame Threshold Warp" labelAs="span" headerValue={{ value: store.structure.frameThresholdWarp, decimals: 2 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.structure.frameThresholdWarp}
+              min={0}
+              max={2}
+              step={0.05}
+            />
+          {/snippet}
+        </Field>
+        <Field label="Frame Noise Scale" labelAs="span" headerValue={{ value: store.structure.frameNoiseScale, decimals: 0 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.structure.frameNoiseScale}
+              min={1}
+              max={200}
+              step={1}
+            />
+          {/snippet}
+        </Field>
       </div>
-      <div class="field-grid field-grid-two">
-        <div>
-          <p class="slider-label">Detail Noise Threshold</p>
-          <Slider
-            value={store.structure.detailNoiseThreshold}
-            min={0}
-            max={1}
-            step={0.01}
-            oninput={(value) => (store.structure.detailNoiseThreshold = value)}
-            onchange={(value) => (store.structure.detailNoiseThreshold = value)}
-          />
-        </div>
-        <div>
-          <p class="slider-label">Detail Noise Scale</p>
-          <Slider
-            value={store.structure.detailNoiseScale}
-            min={0.1}
-            max={5}
-            step={0.1}
-            oninput={(value) => (store.structure.detailNoiseScale = value)}
-            onchange={(value) => (store.structure.detailNoiseScale = value)}
-          />
-        </div>
+      <div>
+        <p class="slider-label">Detail Pass</p>
+        <Select
+          value={store.structure.applyDetailPass ? 'on' : 'off'}
+          options={booleanOptions}
+          onchange={(value) => setBoolean(value as 'on' | 'off', (next) => (store.structure.applyDetailPass = next))}
+        />
       </div>
+      {#if store.structure.applyDetailPass}
+        <div class="field-grid field-grid-two">
+          <Field label="Detail Threshold" labelAs="span" headerValue={{ value: store.structure.detailNoiseThreshold, decimals: 2 }}>
+            {#snippet children(control)}
+              <Slider
+                id={control.id}
+                aria-labelledby={control.labelId}
+                bind:value={store.structure.detailNoiseThreshold}
+                min={0}
+                max={1}
+                step={0.01}
+              />
+            {/snippet}
+          </Field>
+          <Field label="Detail Scale" labelAs="span" headerValue={{ value: store.structure.detailNoiseScale, decimals: 1 }}>
+            {#snippet children(control)}
+              <Slider
+                id={control.id}
+                aria-labelledby={control.labelId}
+                bind:value={store.structure.detailNoiseScale}
+                min={0.1}
+                max={5}
+                step={0.1}
+              />
+            {/snippet}
+          </Field>
+        </div>
+      {/if}
     </div>
   </FieldGroup>
 
-  <FieldGroup label="Displacement" variant="section">
+  <FieldGroup label="Warp" variant="section">
+    <SegmentedControl
+      value={store.displacement.enableWarp ? 'on' : 'off'}
+      options={toggleOptions}
+      onchange={(v) => (store.displacement.enableWarp = v === 'on')}
+      size="sm"
+      fullWidth
+    />
+    {#if store.displacement.enableWarp}
+      <div class="field-stack toggle-detail">
+        <Field label="Spread" labelAs="span" headerValue={{ value: store.displacement.warpScale, decimals: 2 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.displacement.warpScale}
+              min={0}
+              max={5}
+              step={0.05}
+            />
+          {/snippet}
+        </Field>
+        <Field label="Strength" labelAs="span" headerValue={{ value: store.displacement.warpStrength, decimals: 2 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.displacement.warpStrength}
+              min={0}
+              max={2}
+              step={0.05}
+            />
+          {/snippet}
+        </Field>
+      </div>
+    {/if}
+  </FieldGroup>
+
+  <FieldGroup label="Spiralize" variant="section">
+    <SegmentedControl
+      value={store.displacement.enableSpiralize ? 'on' : 'off'}
+      options={toggleOptions}
+      onchange={(v) => (store.displacement.enableSpiralize = v === 'on')}
+      size="sm"
+      fullWidth
+    />
+    {#if store.displacement.enableSpiralize}
+      <div class="field-stack toggle-detail">
+        <Field label="Cluster Size" labelAs="span" headerValue={{ value: store.displacement.spiralMapScale, decimals: 0 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.displacement.spiralMapScale}
+              min={100}
+              max={1500}
+              step={10}
+            />
+          {/snippet}
+        </Field>
+        <Field label="Radius" labelAs="span" headerValue={{ value: store.displacement.spiralizeScale, decimals: 2 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.displacement.spiralizeScale}
+              min={0.25}
+              max={2}
+              step={0.05}
+            />
+          {/snippet}
+        </Field>
+        <Field label="Strength" labelAs="span" headerValue={{ value: store.displacement.spiralizeStrength, decimals: 2 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.displacement.spiralizeStrength}
+              min={0}
+              max={2.5}
+              step={0.05}
+            />
+          {/snippet}
+        </Field>
+      </div>
+    {/if}
+  </FieldGroup>
+
+  <FieldGroup label="Wave" variant="section">
     <div class="field-stack">
-      <div class="field-grid field-grid-two">
-        <div>
-          <p class="slider-label">Warp Layer</p>
-          <Select
-            value={store.displacement.enableWarp ? 'on' : 'off'}
-            options={booleanOptions}
-            onchange={(value) => setBoolean(value as 'on' | 'off', (next) => (store.displacement.enableWarp = next))}
-          />
-        </div>
-        <div>
-          <p class="slider-label">UV Spiralize</p>
-          <Select
-            value={store.displacement.enableSpiralize ? 'on' : 'off'}
-            options={booleanOptions}
-            onchange={(value) => setBoolean(value as 'on' | 'off', (next) => (store.displacement.enableSpiralize = next))}
-          />
-        </div>
-      </div>
-      <div class="field-grid field-grid-two">
-        <div>
-          <p class="slider-label">UV Warp Scale</p>
-          <Slider
-            value={store.displacement.warpScale}
-            min={0}
-            max={5}
-            step={0.05}
-            oninput={(value) => (store.displacement.warpScale = value)}
-            onchange={(value) => (store.displacement.warpScale = value)}
-          />
-        </div>
-        <div>
-          <p class="slider-label">UV Warp Strength</p>
-          <Slider
-            value={store.displacement.warpStrength}
-            min={0}
-            max={2}
-            step={0.05}
-            oninput={(value) => (store.displacement.warpStrength = value)}
-            onchange={(value) => (store.displacement.warpStrength = value)}
-          />
-        </div>
-      </div>
       <div class="field-grid field-grid-three">
         <div>
-          <p class="slider-label">Spiralize Scale</p>
-          <Slider
-            value={store.displacement.spiralizeScale}
-            min={0.25}
-            max={2}
-            step={0.05}
-            oninput={(value) => (store.displacement.spiralizeScale = value)}
-            onchange={(value) => (store.displacement.spiralizeScale = value)}
-          />
-        </div>
-        <div>
-          <p class="slider-label">Spiralize Strength</p>
-          <Slider
-            value={store.displacement.spiralizeStrength}
-            min={0}
-            max={2.5}
-            step={0.05}
-            oninput={(value) => (store.displacement.spiralizeStrength = value)}
-            onchange={(value) => (store.displacement.spiralizeStrength = value)}
-          />
-        </div>
-        <div>
-          <p class="slider-label">Spiral Map Scale</p>
-          <Slider
-            value={store.displacement.spiralMapScale}
-            min={100}
-            max={1500}
-            step={10}
-            oninput={(value) => (store.displacement.spiralMapScale = value)}
-            onchange={(value) => (store.displacement.spiralMapScale = value)}
-          />
-        </div>
-      </div>
-      <div class="field-grid field-grid-three">
-        <div>
-          <p class="slider-label">Wave Noise Map</p>
-          <Select
-            value={store.displacement.enableWaveNoiseMap ? 'on' : 'off'}
-            options={booleanOptions}
-            onchange={(value) => setBoolean(value as 'on' | 'off', (next) => (store.displacement.enableWaveNoiseMap = next))}
-          />
-        </div>
-        <div>
-          <p class="slider-label">Wave Warp X</p>
+          <p class="slider-label">Warp X</p>
           <Select
             value={store.displacement.enableWaveWarpX ? 'on' : 'off'}
             options={booleanOptions}
@@ -640,17 +689,25 @@
           />
         </div>
         <div>
-          <p class="slider-label">Wave Warp Y</p>
+          <p class="slider-label">Warp Y</p>
           <Select
             value={store.displacement.enableWaveWarpY ? 'on' : 'off'}
             options={booleanOptions}
             onchange={(value) => setBoolean(value as 'on' | 'off', (next) => (store.displacement.enableWaveWarpY = next))}
           />
         </div>
+        <div>
+          <p class="slider-label">Noise Map</p>
+          <Select
+            value={store.displacement.enableWaveNoiseMap ? 'on' : 'off'}
+            options={booleanOptions}
+            onchange={(value) => setBoolean(value as 'on' | 'off', (next) => (store.displacement.enableWaveNoiseMap = next))}
+          />
+        </div>
       </div>
       <div class="field-grid field-grid-two">
         <div>
-          <p class="slider-label">Off Axis X</p>
+          <p class="slider-label">Cross-axis X</p>
           <Select
             value={store.displacement.enableWaveOffAxisX ? 'on' : 'off'}
             options={booleanOptions}
@@ -658,7 +715,7 @@
           />
         </div>
         <div>
-          <p class="slider-label">Off Axis Y</p>
+          <p class="slider-label">Cross-axis Y</p>
           <Select
             value={store.displacement.enableWaveOffAxisY ? 'on' : 'off'}
             options={booleanOptions}
@@ -667,57 +724,123 @@
         </div>
       </div>
       <div class="field-grid field-grid-three">
-        <div>
-          <p class="slider-label">Wave X Multiplier</p>
-          <Slider
-            value={store.displacement.waveWarpXMultiplier}
-            min={0}
-            max={4}
-            step={0.1}
-            oninput={(value) => (store.displacement.waveWarpXMultiplier = value)}
-            onchange={(value) => (store.displacement.waveWarpXMultiplier = value)}
-          />
-        </div>
-        <div>
-          <p class="slider-label">Wave Y Multiplier</p>
-          <Slider
-            value={store.displacement.waveWarpYMultiplier}
-            min={0}
-            max={4}
-            step={0.1}
-            oninput={(value) => (store.displacement.waveWarpYMultiplier = value)}
-            onchange={(value) => (store.displacement.waveWarpYMultiplier = value)}
-          />
-        </div>
-        <div>
-          <p class="slider-label">Wave Divisor</p>
-          <Slider
-            value={store.displacement.waveWarpDivisor}
-            min={0.25}
-            max={4}
-            step={0.05}
-            oninput={(value) => (store.displacement.waveWarpDivisor = value)}
-            onchange={(value) => (store.displacement.waveWarpDivisor = value)}
-          />
-        </div>
+        <Field label="Frequency X" labelAs="span" headerValue={{ value: store.displacement.waveWarpXMultiplier, decimals: 1 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.displacement.waveWarpXMultiplier}
+              min={0}
+              max={4}
+              step={0.1}
+            />
+          {/snippet}
+        </Field>
+        <Field label="Frequency Y" labelAs="span" headerValue={{ value: store.displacement.waveWarpYMultiplier, decimals: 1 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.displacement.waveWarpYMultiplier}
+              min={0}
+              max={4}
+              step={0.1}
+            />
+          {/snippet}
+        </Field>
+        <Field label="Amplitude" labelAs="span" headerValue={{ value: store.displacement.waveWarpDivisor, decimals: 2 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.displacement.waveWarpDivisor}
+              min={0.25}
+              max={4}
+              step={0.05}
+            />
+          {/snippet}
+        </Field>
       </div>
     </div>
   </FieldGroup>
 
+  <FieldGroup label="Color Swap" variant="section">
+    <SegmentedControl
+      value={store.displacement.enablePaletteSwap ? 'on' : 'off'}
+      options={toggleOptions}
+      onchange={(v) => (store.displacement.enablePaletteSwap = v === 'on')}
+      size="sm"
+      fullWidth
+    />
+    {#if store.displacement.enablePaletteSwap}
+      <div class="field-stack toggle-detail">
+        <Field label="Scale" labelAs="span" headerValue={{ value: store.displacement.paletteSwapScale, decimals: 3 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.displacement.paletteSwapScale}
+              min={0}
+              max={0.1}
+              step={0.001}
+            />
+          {/snippet}
+        </Field>
+        <Field label="Width" labelAs="span" headerValue={{ value: store.displacement.paletteSwapWidth, decimals: 2 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.displacement.paletteSwapWidth}
+              min={0}
+              max={1}
+              step={0.01}
+            />
+          {/snippet}
+        </Field>
+        <Field label="Offset" labelAs="span" headerValue={{ value: store.displacement.paletteSwapOffset, decimals: 4 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.displacement.paletteSwapOffset}
+              min={0}
+              max={0.02}
+              step={0.0005}
+            />
+          {/snippet}
+        </Field>
+      </div>
+    {/if}
+  </FieldGroup>
+
   <FieldGroup label="Line / Shading" variant="section">
     <div class="field-stack">
-      <div class="field-grid field-grid-two">
-        <div>
-          <p class="slider-label">Outline Chance</p>
-          <Slider
-            value={store.line.outlineChance}
-            min={0}
-            max={100}
-            step={1}
-            oninput={(value) => (store.line.outlineChance = value)}
-            onchange={(value) => (store.line.outlineChance = value)}
-          />
-        </div>
+      <div class="field-grid field-grid-three">
+        <Field label="Outline Chance" labelAs="span" headerValue={{ value: store.line.outlineChance, decimals: 0 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.line.outlineChance}
+              min={0}
+              max={100}
+              step={1}
+            />
+          {/snippet}
+        </Field>
+        <Field label="Grid Bleed Through" labelAs="span" headerValue={{ value: store.overlay.gridBleedThroughChance, decimals: 0 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.overlay.gridBleedThroughChance}
+              min={0}
+              max={100}
+              step={1}
+            />
+          {/snippet}
+        </Field>
         <div>
           <p class="slider-label">Stroke Border</p>
           <Select
@@ -728,133 +851,82 @@
         </div>
       </div>
       <div class="field-grid field-grid-three">
-        <div>
-          <p class="slider-label">Line Thickness</p>
-          <Slider
-            value={store.line.lineThickness}
-            min={0}
-            max={3}
-            step={0.1}
-            oninput={(value) => (store.line.lineThickness = value)}
-            onchange={(value) => (store.line.lineThickness = value)}
-          />
-        </div>
-        <div>
-          <p class="slider-label">Line Contrast</p>
-          <Slider
-            value={store.line.lineContrast}
-            min={0}
-            max={1}
-            step={0.01}
-            oninput={(value) => (store.line.lineContrast = value)}
-            onchange={(value) => (store.line.lineContrast = value)}
-          />
-        </div>
-        <div>
-          <p class="slider-label">Shading Strength</p>
-          <Slider
-            value={store.line.shadingStrength}
-            min={0.1}
-            max={0.8}
-            step={0.01}
-            oninput={(value) => (store.line.shadingStrength = value)}
-            onchange={(value) => (store.line.shadingStrength = value)}
-          />
-        </div>
+        <Field label="Line Thickness" labelAs="span" headerValue={{ value: store.line.lineThickness, decimals: 1 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.line.lineThickness}
+              min={0}
+              max={3}
+              step={0.1}
+            />
+          {/snippet}
+        </Field>
+        <Field label="Line Contrast" labelAs="span" headerValue={{ value: store.line.lineContrast, decimals: 2 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.line.lineContrast}
+              min={0}
+              max={1}
+              step={0.01}
+            />
+          {/snippet}
+        </Field>
+        <Field label="Shading Strength" labelAs="span" headerValue={{ value: store.line.shadingStrength, decimals: 2 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.line.shadingStrength}
+              min={0.1}
+              max={0.8}
+              step={0.01}
+            />
+          {/snippet}
+        </Field>
       </div>
     </div>
   </FieldGroup>
 
-  <FieldGroup label="Overlay" variant="section">
-    <div class="field-stack">
-      <div class="field-grid field-grid-two">
-        <div>
-          <p class="slider-label">Draw Grid</p>
-          <Select
-            value={store.overlay.drawGrid ? 'on' : 'off'}
-            options={booleanOptions}
-            onchange={(value) => setBoolean(value as 'on' | 'off', (next) => (store.overlay.drawGrid = next))}
-          />
-        </div>
-        <div>
-          <p class="slider-label">Grid Divisions</p>
-          <Select
-            value={String(store.overlay.drawGridDivisions)}
-            options={drawGridDivisionOptions}
-            onchange={(value) => (store.overlay.drawGridDivisions = Number(value) as 1 | 2 | 3)}
-          />
-        </div>
+  <FieldGroup label="Grid" variant="section">
+    <SegmentedControl
+      value={store.overlay.drawGrid ? 'on' : 'off'}
+      options={toggleOptions}
+      onchange={(v) => (store.overlay.drawGrid = v === 'on')}
+      size="sm"
+      fullWidth
+    />
+    {#if store.overlay.drawGrid}
+      <div class="field-stack toggle-detail">
+        <Field label="Divisions" labelAs="span" headerValue={{ value: store.overlay.drawGridDivisions, decimals: 0 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.overlay.drawGridDivisions}
+              min={1}
+              max={3}
+              step={1}
+            />
+          {/snippet}
+        </Field>
+        <Field label="Line Weight" labelAs="span" headerValue={{ value: store.overlay.gridLineWeight, decimals: 2 }}>
+          {#snippet children(control)}
+            <Slider
+              id={control.id}
+              aria-labelledby={control.labelId}
+              bind:value={store.overlay.gridLineWeight}
+              min={0.25}
+              max={2}
+              step={0.05}
+            />
+          {/snippet}
+        </Field>
       </div>
-      <div class="field-grid field-grid-two">
-        <div>
-          <p class="slider-label">Grid Bleed Through</p>
-          <Slider
-            value={store.overlay.gridBleedThroughChance}
-            min={0}
-            max={100}
-            step={1}
-            oninput={(value) => (store.overlay.gridBleedThroughChance = value)}
-            onchange={(value) => (store.overlay.gridBleedThroughChance = value)}
-          />
-        </div>
-        <div>
-          <p class="slider-label">Grid Line Weight</p>
-          <Slider
-            value={store.overlay.gridLineWeight}
-            min={0.25}
-            max={2}
-            step={0.05}
-            oninput={(value) => (store.overlay.gridLineWeight = value)}
-            onchange={(value) => (store.overlay.gridLineWeight = value)}
-          />
-        </div>
-      </div>
-      <div class="field-grid field-grid-two">
-        <div>
-          <p class="slider-label">Palette Swap Warp</p>
-          <Select
-            value={store.displacement.enablePaletteSwap ? 'on' : 'off'}
-            options={booleanOptions}
-            onchange={(value) => setBoolean(value as 'on' | 'off', (next) => (store.displacement.enablePaletteSwap = next))}
-          />
-        </div>
-        <div>
-          <p class="slider-label">Swap Arm Width</p>
-          <Slider
-            value={store.displacement.paletteSwapWidth}
-            min={0}
-            max={1}
-            step={0.01}
-            oninput={(value) => (store.displacement.paletteSwapWidth = value)}
-            onchange={(value) => (store.displacement.paletteSwapWidth = value)}
-          />
-        </div>
-      </div>
-      <div class="field-grid field-grid-two">
-        <div>
-          <p class="slider-label">Swap Warp Scale</p>
-          <Slider
-            value={store.displacement.paletteSwapScale}
-            min={0}
-            max={0.1}
-            step={0.001}
-            oninput={(value) => (store.displacement.paletteSwapScale = value)}
-            onchange={(value) => (store.displacement.paletteSwapScale = value)}
-          />
-        </div>
-        <div>
-          <p class="slider-label">Swap Noise Offset</p>
-          <Slider
-            value={store.displacement.paletteSwapOffset}
-            min={0}
-            max={0.02}
-            step={0.0005}
-            oninput={(value) => (store.displacement.paletteSwapOffset = value)}
-            onchange={(value) => (store.displacement.paletteSwapOffset = value)}
-          />
-        </div>
-      </div>
-    </div>
+    {/if}
   </FieldGroup>
 
   {#if onExportPng}
@@ -875,6 +947,10 @@
     display: flex;
     flex-direction: column;
     gap: 1.2rem;
+  }
+
+  .toggle-detail {
+    margin-top: 0.8rem;
   }
 
   .field-grid {

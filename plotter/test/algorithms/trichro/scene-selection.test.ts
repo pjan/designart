@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildBoxFrontFace } from '../../../src/lib/algorithms/trichro/geometry.ts';
-import { createGridMetrics } from '../../../src/lib/algorithms/trichro/grid-math.ts';
 import {
+  buildBoxFrontFace,
   gridCellHasPolygonSample,
   rectHasPolygonSample,
-} from '../../../src/lib/algorithms/trichro/scene-selection.ts';
+} from '../../../src/lib/algorithms/trichro/geometry.ts';
+import { createGridMetrics } from '../../../src/lib/algorithms/trichro/grid-math.ts';
 
 describe('scene selection helpers', () => {
   it('detects when a polygon covers a sampled grid cell', () => {

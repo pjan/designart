@@ -5,14 +5,18 @@ import {
   type TrichroScene,
   type TrichroSceneGroup,
 } from './scene.ts';
-import { getNoiseStats, type NoiseStats, type ValueNoise3D } from './noise.ts';
+import { getNoiseStatsOverArea, type NoiseStats, type ValueNoise3D } from './noise.ts';
 import { hexToHsl, type HslColor } from './color-utils.ts';
 import type { TrichroPaletteState } from './params.ts';
+import type { DualHashRandom } from './prng.ts';
 
-export interface TrichroMaterialBuildContext {
-  paletteFieldCache: Map<string, string[]>;
-  paletteFieldNoiseStatsByTension: Map<number, NoiseStats>;
-  lightnessNoiseStatsByScale: Map<number, NoiseStats>;
+export interface MaterialNoiseCache {
+  byTension: Map<number, NoiseStats>;
+  byScale: Map<number, NoiseStats>;
+}
+
+export function createMaterialNoiseCache(): MaterialNoiseCache {
+  return { byTension: new Map(), byScale: new Map() };
 }
 
 const DEFAULT_LABEL_LIGHTNESS_OFFSETS: Readonly<Record<string, number>> = {
@@ -45,53 +49,26 @@ function easeInOutSine(t: number): number {
   return -(Math.cos(Math.PI * t) - 1) / 2;
 }
 
-export function createTrichroMaterialBuildContext(): TrichroMaterialBuildContext {
-  return {
-    paletteFieldCache: new Map(),
-    paletteFieldNoiseStatsByTension: new Map(),
-    lightnessNoiseStatsByScale: new Map(),
-  };
-}
-
 function pickPaletteColor(
   variant: string[],
   pos: [number, number],
   tension: number,
   noise: ValueNoise3D,
-  context: TrichroMaterialBuildContext,
+  cache: MaterialNoiseCache,
 ): string {
   if (variant.length <= 1) return variant[0] ?? '';
 
-  const divisionsX = TRICHRO_DESIGN_WIDTH / tension;
-  const divisionsY = TRICHRO_DESIGN_HEIGHT / tension;
-  const cellX = Math.floor(pos[0] / divisionsX);
-  const cellY = Math.floor(pos[1] / divisionsY);
-  const cacheKey = `${cellX}:${cellY}:${variant.join('|')}`;
-
-  let cached = context.paletteFieldCache.get(cacheKey);
-  if (!cached) {
-    cached = [...variant];
-    context.paletteFieldCache.set(cacheKey, cached);
-  }
-
-  let noiseStats = context.paletteFieldNoiseStatsByTension.get(tension);
+  let noiseStats = cache.byTension.get(tension);
   if (!noiseStats) {
-    noiseStats = getNoiseStats(
+    noiseStats = getNoiseStatsOverArea(
       noise,
-      {
-        cellSize: tension,
-        columns: Math.ceil(TRICHRO_DESIGN_WIDTH / tension),
-        rows: Math.ceil(TRICHRO_DESIGN_HEIGHT / tension),
-        marginX: 0,
-        marginY: 0,
-        cellWidthPx: tension,
-        cellHeightPx: tension,
-      },
+      TRICHRO_DESIGN_WIDTH,
+      TRICHRO_DESIGN_HEIGHT,
       tension,
       0,
       easeInOutSine,
     );
-    context.paletteFieldNoiseStatsByTension.set(tension, noiseStats);
+    cache.byTension.set(tension, noiseStats);
   }
 
   const rawNoise = easeInOutSine(noise.sample(pos[0] / tension, pos[1] / tension, 0));
@@ -100,16 +77,16 @@ function pickPaletteColor(
       Math.max(
         0,
         Math.min(
-          cached.length - 1,
+          variant.length - 1,
           noiseStats.max === noiseStats.min
             ? 0
             : ((rawNoise - noiseStats.min) / (noiseStats.max - noiseStats.min)) *
-                (cached.length - 1),
+                (variant.length - 1),
         ),
       ),
-    ) % cached.length;
+    ) % variant.length;
 
-  return cached[index] ?? cached[0] ?? '';
+  return variant[index] ?? variant[0] ?? '';
 }
 
 function resolveFrontColorAtPosition(
@@ -117,7 +94,7 @@ function resolveFrontColorAtPosition(
   group: TrichroSceneGroup,
   position: [number, number],
   config: Readonly<TrichroPaletteState>,
-  context: TrichroMaterialBuildContext,
+  cache: MaterialNoiseCache,
   useAlternateVariant = false,
 ): string {
   const useSecondary =
@@ -136,7 +113,7 @@ function resolveFrontColorAtPosition(
     group.paletteAnchor ?? position,
     tension,
     scene.noise,
-    context,
+    cache,
   );
   return color || fallback;
 }
@@ -146,7 +123,8 @@ export function resolvePolygonHsl(
   group: TrichroSceneGroup,
   scene: TrichroScene,
   config: Readonly<TrichroPaletteState>,
-  context: TrichroMaterialBuildContext,
+  cache: MaterialNoiseCache,
+  rng: DualHashRandom,
   useAlternateVariant = false,
 ): HslColor {
   const centroid = polygonCentroid(polygon.points);
@@ -155,17 +133,22 @@ export function resolvePolygonHsl(
     group,
     centroid,
     config,
-    context,
+    cache,
     useAlternateVariant,
   );
   const hsl = [...hexToHsl(baseColor)] as HslColor;
 
   const lightnessNoiseScale = config.lightnessNoiseScale;
   const lightnessJitter = config.lightnessJitter;
-  let noiseStats = context.lightnessNoiseStatsByScale.get(lightnessNoiseScale);
+  let noiseStats = cache.byScale.get(lightnessNoiseScale);
   if (!noiseStats) {
-    noiseStats = getNoiseStats(scene.noise, scene.grid, lightnessNoiseScale);
-    context.lightnessNoiseStatsByScale.set(lightnessNoiseScale, noiseStats);
+    noiseStats = getNoiseStatsOverArea(
+      scene.noise,
+      TRICHRO_DESIGN_WIDTH,
+      TRICHRO_DESIGN_HEIGHT,
+      lightnessNoiseScale,
+    );
+    cache.byScale.set(lightnessNoiseScale, noiseStats);
   }
   const [cx, cy] = group.centroid;
   const rawNoise = scene.noise.sample(cx / lightnessNoiseScale, cy / lightnessNoiseScale, 0);
@@ -178,14 +161,16 @@ export function resolvePolygonHsl(
           lightnessJitter;
   hsl[2] += jitter;
 
-  const offsets =
-    scene.useDiagonalLabelOffsets || config.labelLightnessOffsetsMode === 'diagonal'
-      ? DIAGONAL_LABEL_LIGHTNESS_OFFSETS
-      : DEFAULT_LABEL_LIGHTNESS_OFFSETS;
-  hsl[2] += offsets[polygon.label] ?? 0;
+  if (config.labelLightnessOffsetsMode !== 'zeroed') {
+    const offsets =
+      scene.useDiagonalLabelOffsets || config.labelLightnessOffsetsMode === 'diagonal'
+        ? DIAGONAL_LABEL_LIGHTNESS_OFFSETS
+        : DEFAULT_LABEL_LIGHTNESS_OFFSETS;
+    hsl[2] += offsets[polygon.label] ?? 0;
+  }
 
-  hsl[0] += scene.random.num(-0.01, 0.01);
-  hsl[2] += scene.random.num(-0.01, 0.01);
+  hsl[0] += rng.num(-0.01, 0.01);
+  hsl[2] += rng.num(-0.01, 0.01);
 
   hsl[0] = Math.max(0, Math.min(1, hsl[0]));
   hsl[1] = Math.max(0, Math.min(1, hsl[1]));

@@ -1,5 +1,5 @@
 import type { SerializedTrichroParams, TrichroParams } from './params.ts';
-import { buildRenderData, type TrichroRenderData } from './renderer.ts';
+import { buildRenderData, type TrichroRenderData } from './render-data.ts';
 import { generateScene } from './scene.ts';
 
 interface TrichroRenderWorkerRequest {

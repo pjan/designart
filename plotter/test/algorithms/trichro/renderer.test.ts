@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createTrichroParams } from '../../../src/lib/algorithms/trichro/params.ts';
-import { buildRenderData } from '../../../src/lib/algorithms/trichro/renderer.ts';
+import { buildRenderData } from '../../../src/lib/algorithms/trichro/render-data.ts';
 import { generateScene } from '../../../src/lib/algorithms/trichro/scene.ts';
 
 const RENDERER_TEST_TIMEOUT_MS = 20_000;
