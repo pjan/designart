@@ -99,8 +99,8 @@ describe('trichro targeted parity gaps', () => {
 
   it('keeps primary and alternate palette field variants independent per cell', () => {
     const params = createTrichroParams();
-    params.palette.paletteFieldTension = 100;
-    params.palette.paletteLightnessJitter = 0;
+    params.palette.fieldTension = 100;
+    params.palette.lightnessJitter = 0;
     params.palette.singlePaletteMode = false;
 
     const polygon: PolygonFace = {
@@ -131,8 +131,8 @@ describe('trichro targeted parity gaps', () => {
 
   it('resolves palette picks from each polygon centroid rather than the group centroid', () => {
     const params = createTrichroParams();
-    params.palette.paletteFieldTension = 100;
-    params.palette.paletteLightnessJitter = 0;
+    params.palette.fieldTension = 100;
+    params.palette.lightnessJitter = 0;
     params.palette.singlePaletteMode = true;
 
     const leftPolygon: PolygonFace = {

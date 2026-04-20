@@ -151,40 +151,40 @@
       <div>
         <p class="slider-label">Palette Field Tension</p>
         <Slider
-          value={store.palette.paletteFieldTension}
+          value={store.palette.fieldTension}
           min={10}
           max={200}
           step={1}
-          oninput={(value) => (store.palette.paletteFieldTension = value)}
-          onchange={(value) => (store.palette.paletteFieldTension = value)}
+          oninput={(value) => (store.palette.fieldTension = value)}
+          onchange={(value) => (store.palette.fieldTension = value)}
         />
       </div>
       <div>
         <p class="slider-label">Centroid Palette Chance</p>
         <Slider
-          value={store.palette.centroidPaletteChance}
+          value={store.structure.centroidChance}
           min={0}
           max={100}
           step={1}
-          oninput={(value) => (store.palette.centroidPaletteChance = value)}
-          onchange={(value) => (store.palette.centroidPaletteChance = value)}
+          oninput={(value) => (store.structure.centroidChance = value)}
+          onchange={(value) => (store.structure.centroidChance = value)}
         />
       </div>
       <div class="field-grid field-grid-two">
         <div>
           <p class="slider-label">Base Palette Range</p>
           <Select
-            value={String(store.palette.paletteVariantPercentBase)}
+            value={String(store.palette.variantRangeBase)}
             options={paletteRangeOptions}
-            onchange={(value) => (store.palette.paletteVariantPercentBase = Number(value) as 10 | 40 | 70 | 100)}
+            onchange={(value) => (store.palette.variantRangeBase = Number(value) as 10 | 40 | 70 | 100)}
           />
         </div>
         <div>
           <p class="slider-label">Alt Palette Range</p>
           <Select
-            value={String(store.palette.paletteVariantPercentAlt)}
+            value={String(store.palette.variantRangeAlt)}
             options={paletteRangeOptions}
-            onchange={(value) => (store.palette.paletteVariantPercentAlt = Number(value) as 10 | 40 | 70 | 100)}
+            onchange={(value) => (store.palette.variantRangeAlt = Number(value) as 10 | 40 | 70 | 100)}
           />
         </div>
       </div>
@@ -192,23 +192,23 @@
         <div>
           <p class="slider-label">Palette Divisions X</p>
           <Slider
-            value={store.palette.paletteDivisionsX}
+            value={store.palette.divisionsX}
             min={0}
             max={8}
             step={1}
-            oninput={(value) => (store.palette.paletteDivisionsX = value)}
-            onchange={(value) => (store.palette.paletteDivisionsX = value)}
+            oninput={(value) => (store.palette.divisionsX = value)}
+            onchange={(value) => (store.palette.divisionsX = value)}
           />
         </div>
         <div>
           <p class="slider-label">Palette Divisions Y</p>
           <Slider
-            value={store.palette.paletteDivisionsY}
+            value={store.palette.divisionsY}
             min={0}
             max={8}
             step={1}
-            oninput={(value) => (store.palette.paletteDivisionsY = value)}
-            onchange={(value) => (store.palette.paletteDivisionsY = value)}
+            oninput={(value) => (store.palette.divisionsY = value)}
+            onchange={(value) => (store.palette.divisionsY = value)}
           />
         </div>
       </div>
@@ -216,9 +216,9 @@
         <div>
           <p class="slider-label">Separate Variants</p>
           <Select
-            value={store.palette.separatePaletteVariants ? 'on' : 'off'}
+            value={store.structure.separatePaletteVariants ? 'on' : 'off'}
             options={booleanOptions}
-            onchange={(value) => setBoolean(value as 'on' | 'off', (next) => (store.palette.separatePaletteVariants = next))}
+            onchange={(value) => setBoolean(value as 'on' | 'off', (next) => (store.structure.separatePaletteVariants = next))}
           />
         </div>
         <div>
@@ -233,23 +233,23 @@
       <div>
         <p class="slider-label">Palette Lightness Jitter</p>
         <Slider
-          value={store.palette.paletteLightnessJitter}
+          value={store.palette.lightnessJitter}
           min={0}
           max={0.4}
           step={0.01}
-          oninput={(value) => (store.palette.paletteLightnessJitter = value)}
-          onchange={(value) => (store.palette.paletteLightnessJitter = value)}
+          oninput={(value) => (store.palette.lightnessJitter = value)}
+          onchange={(value) => (store.palette.lightnessJitter = value)}
         />
       </div>
       <div>
         <p class="slider-label">Palette Lightness Noise Scale</p>
         <Slider
-          value={store.palette.paletteLightnessNoiseScale}
+          value={store.palette.lightnessNoiseScale}
           min={1}
           max={200}
           step={1}
-          oninput={(value) => (store.palette.paletteLightnessNoiseScale = value)}
-          onchange={(value) => (store.palette.paletteLightnessNoiseScale = value)}
+          oninput={(value) => (store.palette.lightnessNoiseScale = value)}
+          onchange={(value) => (store.palette.lightnessNoiseScale = value)}
         />
       </div>
       <Select
@@ -549,17 +549,17 @@
         <div>
           <p class="slider-label">Warp Layer</p>
           <Select
-            value={store.displacement.enableWarpLayer ? 'on' : 'off'}
+            value={store.displacement.enableWarp ? 'on' : 'off'}
             options={booleanOptions}
-            onchange={(value) => setBoolean(value as 'on' | 'off', (next) => (store.displacement.enableWarpLayer = next))}
+            onchange={(value) => setBoolean(value as 'on' | 'off', (next) => (store.displacement.enableWarp = next))}
           />
         </div>
         <div>
           <p class="slider-label">UV Spiralize</p>
           <Select
-            value={store.displacement.enableUvSpiralize ? 'on' : 'off'}
+            value={store.displacement.enableSpiralize ? 'on' : 'off'}
             options={booleanOptions}
-            onchange={(value) => setBoolean(value as 'on' | 'off', (next) => (store.displacement.enableUvSpiralize = next))}
+            onchange={(value) => setBoolean(value as 'on' | 'off', (next) => (store.displacement.enableSpiralize = next))}
           />
         </div>
       </div>
@@ -567,23 +567,23 @@
         <div>
           <p class="slider-label">UV Warp Scale</p>
           <Slider
-            value={store.displacement.uvWarpScale}
+            value={store.displacement.warpScale}
             min={0}
             max={5}
             step={0.05}
-            oninput={(value) => (store.displacement.uvWarpScale = value)}
-            onchange={(value) => (store.displacement.uvWarpScale = value)}
+            oninput={(value) => (store.displacement.warpScale = value)}
+            onchange={(value) => (store.displacement.warpScale = value)}
           />
         </div>
         <div>
           <p class="slider-label">UV Warp Strength</p>
           <Slider
-            value={store.displacement.uvWarpStrength}
+            value={store.displacement.warpStrength}
             min={0}
             max={2}
             step={0.05}
-            oninput={(value) => (store.displacement.uvWarpStrength = value)}
-            onchange={(value) => (store.displacement.uvWarpStrength = value)}
+            oninput={(value) => (store.displacement.warpStrength = value)}
+            onchange={(value) => (store.displacement.warpStrength = value)}
           />
         </div>
       </div>
@@ -591,34 +591,34 @@
         <div>
           <p class="slider-label">Spiralize Scale</p>
           <Slider
-            value={store.displacement.uvSpiralizeScale}
+            value={store.displacement.spiralizeScale}
             min={0.25}
             max={2}
             step={0.05}
-            oninput={(value) => (store.displacement.uvSpiralizeScale = value)}
-            onchange={(value) => (store.displacement.uvSpiralizeScale = value)}
+            oninput={(value) => (store.displacement.spiralizeScale = value)}
+            onchange={(value) => (store.displacement.spiralizeScale = value)}
           />
         </div>
         <div>
           <p class="slider-label">Spiralize Strength</p>
           <Slider
-            value={store.displacement.uvSpiralizeStrength}
+            value={store.displacement.spiralizeStrength}
             min={0}
             max={2.5}
             step={0.05}
-            oninput={(value) => (store.displacement.uvSpiralizeStrength = value)}
-            onchange={(value) => (store.displacement.uvSpiralizeStrength = value)}
+            oninput={(value) => (store.displacement.spiralizeStrength = value)}
+            onchange={(value) => (store.displacement.spiralizeStrength = value)}
           />
         </div>
         <div>
           <p class="slider-label">Spiral Map Scale</p>
           <Slider
-            value={store.displacement.uvSpiralMapScale}
+            value={store.displacement.spiralMapScale}
             min={100}
             max={1500}
             step={10}
-            oninput={(value) => (store.displacement.uvSpiralMapScale = value)}
-            onchange={(value) => (store.displacement.uvSpiralMapScale = value)}
+            oninput={(value) => (store.displacement.spiralMapScale = value)}
+            onchange={(value) => (store.displacement.spiralMapScale = value)}
           />
         </div>
       </div>
@@ -813,20 +813,20 @@
         <div>
           <p class="slider-label">Palette Swap Warp</p>
           <Select
-            value={store.overlay.enablePaletteSwapWarp ? 'on' : 'off'}
+            value={store.displacement.enablePaletteSwap ? 'on' : 'off'}
             options={booleanOptions}
-            onchange={(value) => setBoolean(value as 'on' | 'off', (next) => (store.overlay.enablePaletteSwapWarp = next))}
+            onchange={(value) => setBoolean(value as 'on' | 'off', (next) => (store.displacement.enablePaletteSwap = next))}
           />
         </div>
         <div>
           <p class="slider-label">Swap Arm Width</p>
           <Slider
-            value={store.overlay.paletteSwapArmWidth}
+            value={store.displacement.paletteSwapWidth}
             min={0}
             max={1}
             step={0.01}
-            oninput={(value) => (store.overlay.paletteSwapArmWidth = value)}
-            onchange={(value) => (store.overlay.paletteSwapArmWidth = value)}
+            oninput={(value) => (store.displacement.paletteSwapWidth = value)}
+            onchange={(value) => (store.displacement.paletteSwapWidth = value)}
           />
         </div>
       </div>
@@ -834,23 +834,23 @@
         <div>
           <p class="slider-label">Swap Warp Scale</p>
           <Slider
-            value={store.overlay.paletteSwapWarpScale}
+            value={store.displacement.paletteSwapScale}
             min={0}
             max={0.1}
             step={0.001}
-            oninput={(value) => (store.overlay.paletteSwapWarpScale = value)}
-            onchange={(value) => (store.overlay.paletteSwapWarpScale = value)}
+            oninput={(value) => (store.displacement.paletteSwapScale = value)}
+            onchange={(value) => (store.displacement.paletteSwapScale = value)}
           />
         </div>
         <div>
           <p class="slider-label">Swap Noise Offset</p>
           <Slider
-            value={store.overlay.paletteSwapNoiseOffset}
+            value={store.displacement.paletteSwapOffset}
             min={0}
             max={0.02}
             step={0.0005}
-            oninput={(value) => (store.overlay.paletteSwapNoiseOffset = value)}
-            onchange={(value) => (store.overlay.paletteSwapNoiseOffset = value)}
+            oninput={(value) => (store.displacement.paletteSwapOffset = value)}
+            onchange={(value) => (store.displacement.paletteSwapOffset = value)}
           />
         </div>
       </div>

@@ -2,7 +2,7 @@ import type { TrichroPaletteMode, TrichroPaletteDefinition } from './params.ts';
 import { TRICHRO_PALETTES } from './params.ts';
 import type { DualHashRandom } from './prng.ts';
 import { grayscaleHex, hexToHsl, type HslColor } from './color-utils.ts';
-import type { ResolvedPaletteStateConfig } from './config-resolver.ts';
+import type { TrichroPaletteState } from './params.ts';
 
 const GENERATED_POOLS = [
   '#066278',
@@ -145,7 +145,7 @@ function buildPaletteVariant(
 }
 
 export function resolvePaletteState(
-  config: Readonly<ResolvedPaletteStateConfig>,
+  config: Readonly<TrichroPaletteState>,
   random: DualHashRandom,
 ): ResolvedPaletteState {
   const palette = pickPaletteByName(config.activePaletteName);
@@ -175,13 +175,13 @@ export function resolvePaletteState(
       random,
       palette,
       mode,
-      config.paletteVariantPercentBase,
+      config.variantRangeBase,
     ),
     secondaryVariant: buildPaletteVariant(
       random,
       palette,
       mode,
-      config.paletteVariantPercentAlt,
+      config.variantRangeAlt,
     ),
   };
 }

@@ -20,7 +20,7 @@ describe('createTrichroParams', () => {
     expect(typeof params.structure.seed).toBe('number');
     expect(typeof params.palette.activePaletteName).toBe('string');
     expect(typeof params.line.shadingStrength).toBe('number');
-    expect(typeof params.displacement.enableWarpLayer).toBe('boolean');
+    expect(typeof params.displacement.enableWarp).toBe('boolean');
     expect(typeof params.overlay.drawGrid).toBe('boolean');
     expect(params.exploreSeed).toBeNull();
   });

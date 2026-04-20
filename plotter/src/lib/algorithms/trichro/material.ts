@@ -7,7 +7,7 @@ import {
 } from './scene.ts';
 import { getNoiseStats, type NoiseStats, type ValueNoise3D } from './noise.ts';
 import { hexToHsl, type HslColor } from './color-utils.ts';
-import type { ResolvedMaterialConfig } from './config-resolver.ts';
+import type { TrichroPaletteState } from './params.ts';
 
 export interface TrichroMaterialBuildContext {
   paletteFieldCache: Map<string, string[]>;
@@ -116,7 +116,7 @@ function resolveFrontColorAtPosition(
   scene: TrichroScene,
   group: TrichroSceneGroup,
   position: [number, number],
-  config: Readonly<ResolvedMaterialConfig>,
+  config: Readonly<TrichroPaletteState>,
   context: TrichroMaterialBuildContext,
   useAlternateVariant = false,
 ): string {
@@ -130,7 +130,7 @@ function resolveFrontColorAtPosition(
     variant[0] ?? scene.paletteState.palette.base[0] ?? scene.paletteState.background;
   if (variant.length === 0) return fallback;
 
-  const tension = Math.max(1, config.paletteFieldTension);
+  const tension = Math.max(1, config.fieldTension);
   const color = pickPaletteColor(
     variant,
     group.paletteAnchor ?? position,
@@ -145,7 +145,7 @@ export function resolvePolygonHsl(
   polygon: PolygonFace,
   group: TrichroSceneGroup,
   scene: TrichroScene,
-  config: Readonly<ResolvedMaterialConfig>,
+  config: Readonly<TrichroPaletteState>,
   context: TrichroMaterialBuildContext,
   useAlternateVariant = false,
 ): HslColor {
@@ -160,8 +160,8 @@ export function resolvePolygonHsl(
   );
   const hsl = [...hexToHsl(baseColor)] as HslColor;
 
-  const lightnessNoiseScale = config.paletteLightnessNoiseScale;
-  const lightnessJitter = config.paletteLightnessJitter;
+  const lightnessNoiseScale = config.lightnessNoiseScale;
+  const lightnessJitter = config.lightnessJitter;
   let noiseStats = context.lightnessNoiseStatsByScale.get(lightnessNoiseScale);
   if (!noiseStats) {
     noiseStats = getNoiseStats(scene.noise, scene.grid, lightnessNoiseScale);

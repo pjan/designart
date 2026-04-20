@@ -363,40 +363,40 @@ function mapDisplacement(
   value: string,
 ): Pick<
   TrichroParams['displacement'],
-  'enableWarpLayer' | 'uvWarpScale' | 'uvWarpStrength' | 'uvSpiralizeScale' | 'uvSpiralizeStrength'
+  'enableWarp' | 'warpScale' | 'warpStrength' | 'spiralizeScale' | 'spiralizeStrength'
 > {
   switch (value) {
     case 'Imperfect':
       return {
-        enableWarpLayer: false,
-        uvWarpScale: 2.2,
-        uvWarpStrength: 0.6,
-        uvSpiralizeScale: 1,
-        uvSpiralizeStrength: 0.4,
+        enableWarp: false,
+        warpScale: 2.2,
+        warpStrength: 0.6,
+        spiralizeScale: 1,
+        spiralizeStrength: 0.4,
       };
     case 'Advections':
       return {
-        enableWarpLayer: true,
-        uvWarpScale: 3.1,
-        uvWarpStrength: 1,
-        uvSpiralizeScale: 1,
-        uvSpiralizeStrength: 0.9,
+        enableWarp: true,
+        warpScale: 3.1,
+        warpStrength: 1,
+        spiralizeScale: 1,
+        spiralizeStrength: 0.9,
       };
     case 'No Limits':
       return {
-        enableWarpLayer: true,
-        uvWarpScale: 3.8,
-        uvWarpStrength: 1.2,
-        uvSpiralizeScale: 1.15,
-        uvSpiralizeStrength: 1.1,
+        enableWarp: true,
+        warpScale: 3.8,
+        warpStrength: 1.2,
+        spiralizeScale: 1.15,
+        spiralizeStrength: 1.1,
       };
     default:
       return {
-        enableWarpLayer: true,
-        uvWarpScale: 2.6,
-        uvWarpStrength: 0.8,
-        uvSpiralizeScale: 1,
-        uvSpiralizeStrength: 0.6,
+        enableWarp: true,
+        warpScale: 2.6,
+        warpStrength: 0.8,
+        spiralizeScale: 1,
+        spiralizeStrength: 0.6,
       };
   }
 }
@@ -409,7 +409,7 @@ function mapAllowedCurvature(
   | 'enableWaveWarpY'
   | 'enableWaveOffAxisX'
   | 'enableWaveOffAxisY'
-  | 'enableUvSpiralize'
+  | 'enableSpiralize'
 > {
   switch (value) {
     case 'Rigid':
@@ -418,7 +418,7 @@ function mapAllowedCurvature(
         enableWaveWarpY: false,
         enableWaveOffAxisX: false,
         enableWaveOffAxisY: false,
-        enableUvSpiralize: false,
+        enableSpiralize: false,
       };
     case 'Oroborous':
       return {
@@ -426,7 +426,7 @@ function mapAllowedCurvature(
         enableWaveWarpY: true,
         enableWaveOffAxisX: true,
         enableWaveOffAxisY: true,
-        enableUvSpiralize: true,
+        enableSpiralize: true,
       };
     default:
       return {
@@ -434,7 +434,7 @@ function mapAllowedCurvature(
         enableWaveWarpY: true,
         enableWaveOffAxisX: false,
         enableWaveOffAxisY: false,
-        enableUvSpiralize: false,
+        enableSpiralize: false,
       };
   }
 }
@@ -485,77 +485,76 @@ function mapPackerBias(
   }
 }
 
-function mapColourUniformity(
-  value: string,
-): Pick<
-  TrichroParams['palette'],
-  | 'singlePaletteMode'
-  | 'paletteFieldTension'
-  | 'paletteDivisionsX'
-  | 'paletteDivisionsY'
-  | 'separatePaletteVariants'
-  | 'paletteLightnessJitter'
-> {
+function mapColourUniformity(value: string): {
+  palette: Pick<TrichroParams['palette'], 'singlePaletteMode' | 'fieldTension' | 'divisionsX' | 'divisionsY' | 'lightnessJitter'>;
+  structure: Pick<TrichroParams['structure'], 'separatePaletteVariants'>;
+} {
   switch (value) {
     case 'None':
       return {
-        singlePaletteMode: true,
-        paletteFieldTension: 50,
-        paletteDivisionsX: 0,
-        paletteDivisionsY: 0,
-        separatePaletteVariants: false,
-        paletteLightnessJitter: 0,
+        palette: {
+          singlePaletteMode: true,
+          fieldTension: 50,
+          divisionsX: 0,
+          divisionsY: 0,
+          lightnessJitter: 0,
+        },
+        structure: { separatePaletteVariants: false },
       };
     case 'High':
       return {
-        singlePaletteMode: false,
-        paletteFieldTension: 180,
-        paletteDivisionsX: 1,
-        paletteDivisionsY: 0,
-        separatePaletteVariants: false,
-        paletteLightnessJitter: 0.08,
+        palette: {
+          singlePaletteMode: false,
+          fieldTension: 180,
+          divisionsX: 1,
+          divisionsY: 0,
+          lightnessJitter: 0.08,
+        },
+        structure: { separatePaletteVariants: false },
       };
     default:
       return {
-        singlePaletteMode: false,
-        paletteFieldTension: 100,
-        paletteDivisionsX: 2,
-        paletteDivisionsY: 1,
-        separatePaletteVariants: true,
-        paletteLightnessJitter: 0.15,
+        palette: {
+          singlePaletteMode: false,
+          fieldTension: 100,
+          divisionsX: 2,
+          divisionsY: 1,
+          lightnessJitter: 0.15,
+        },
+        structure: { separatePaletteVariants: true },
       };
   }
 }
 
 function mapColourIntersectionRange(value: string): {
-  palette: Pick<TrichroParams['palette'], 'paletteVariantPercentAlt'>;
-  overlay: Pick<TrichroParams['overlay'], 'enablePaletteSwapWarp'>;
+  palette: Pick<TrichroParams['palette'], 'variantRangeAlt'>;
+  displacement: Pick<TrichroParams['displacement'], 'enablePaletteSwap'>;
 } {
   switch (value) {
     case 'Shuffle':
       return {
-        palette: { paletteVariantPercentAlt: 70 },
-        overlay: { enablePaletteSwapWarp: true },
+        palette: { variantRangeAlt: 70 },
+        displacement: { enablePaletteSwap: true },
       };
     case 'Low':
       return {
-        palette: { paletteVariantPercentAlt: 40 },
-        overlay: { enablePaletteSwapWarp: false },
+        palette: { variantRangeAlt: 40 },
+        displacement: { enablePaletteSwap: false },
       };
     case 'Medium':
       return {
-        palette: { paletteVariantPercentAlt: 70 },
-        overlay: { enablePaletteSwapWarp: false },
+        palette: { variantRangeAlt: 70 },
+        displacement: { enablePaletteSwap: false },
       };
     case 'High':
       return {
-        palette: { paletteVariantPercentAlt: 100 },
-        overlay: { enablePaletteSwapWarp: true },
+        palette: { variantRangeAlt: 100 },
+        displacement: { enablePaletteSwap: true },
       };
     default:
       return {
-        palette: { paletteVariantPercentAlt: 100 },
-        overlay: { enablePaletteSwapWarp: false },
+        palette: { variantRangeAlt: 100 },
+        displacement: { enablePaletteSwap: false },
       };
   }
 }
@@ -626,10 +625,10 @@ function applyProfileDefaults(
       params.structure.detailNoiseThreshold = rng.num(0.1, 0.17);
       params.structure.detailNoiseScale = rng.num(0.7, 1.5);
       // displacement
-      params.displacement.enableWarpLayer = rng.bool(cellSize <= 80 && cellSize >= 35 ? 20 : 5);
-      params.displacement.uvWarpScale = rng.num(2, 4);
-      params.displacement.uvWarpStrength = rng.num(0.8, 1.2);
-      params.displacement.enableUvSpiralize = false;
+      params.displacement.enableWarp = rng.bool(cellSize <= 80 && cellSize >= 35 ? 20 : 5);
+      params.displacement.warpScale = rng.num(2, 4);
+      params.displacement.warpStrength = rng.num(0.8, 1.2);
+      params.displacement.enableSpiralize = false;
       params.displacement.waveWarpDivisor = rng.weightedChoice([2, 1], [1, 2]);
       const waveMultA = rng.choice([0.5, 1] as const);
       params.displacement.waveWarpYMultiplier = waveMultA;
@@ -640,11 +639,11 @@ function applyProfileDefaults(
       params.overlay.gridBleedThroughChance = 30;
       params.overlay.gridLineWeight = rng.num(0.8, 1.0);
       // palette
-      params.palette.paletteFieldTension = rng.int(10, 180);
-      params.palette.centroidPaletteChance = rng.choice([0, 50, 70, 80] as const);
-      params.palette.separatePaletteVariants = false;
-      params.palette.paletteDivisionsX = rng.int(0, cellSize <= 35 ? 8 : 2);
-      params.palette.paletteDivisionsY = rng.int(0, cellSize <= 35 ? 8 : 2);
+      params.palette.fieldTension = rng.int(10, 180);
+      params.structure.centroidChance = rng.choice([0, 50, 70, 80] as const);
+      params.structure.separatePaletteVariants = false;
+      params.palette.divisionsX = rng.int(0, cellSize <= 35 ? 8 : 2);
+      params.palette.divisionsY = rng.int(0, cellSize <= 35 ? 8 : 2);
       // line
       params.line.shadingStrength = rng.num(0.1, 0.5);
       break;
@@ -691,18 +690,18 @@ function applyProfileDefaults(
       params.structure.widthNoiseScale = rng.int(600, 1200);
       params.structure.heightNoiseScale = rng.int(3, 12);
       // displacement
-      params.displacement.enableWarpLayer = rng.bool(15);
-      params.displacement.uvWarpScale = rng.num(1.8, 4);
-      params.displacement.uvWarpStrength = rng.num(0.3, 2);
-      // enableUvSpiralize: always consume draw even when enableWarpLayer short-circuits
+      params.displacement.enableWarp = rng.bool(15);
+      params.displacement.warpScale = rng.num(1.8, 4);
+      params.displacement.warpStrength = rng.num(0.3, 2);
+      // enableSpiralize: always consume draw even when enableWarp short-circuits
       const uvSpiralizeBDraw = rng.bool(20);
-      params.displacement.enableUvSpiralize =
-        !params.displacement.enableWarpLayer && uvSpiralizeBDraw;
+      params.displacement.enableSpiralize =
+        !params.displacement.enableWarp && uvSpiralizeBDraw;
       const uvStrBBool = rng.bool(5);
-      params.displacement.uvSpiralizeStrength = uvStrBBool ? rng.num(1.2, 1.6) : rng.num(0.6, 1.1);
-      // uvSpiralizeScale: always consume draw even when cellSize > 90 skips it
+      params.displacement.spiralizeStrength = uvStrBBool ? rng.num(1.2, 1.6) : rng.num(0.6, 1.1);
+      // spiralizeScale: always consume draw even when cellSize > 90 skips it
       const uvScaleBDraw = rng.num(0.7, 1.1);
-      params.displacement.uvSpiralizeScale = cellSize > 90 ? 0.7 : uvScaleBDraw;
+      params.displacement.spiralizeScale = cellSize > 90 ? 0.7 : uvScaleBDraw;
       params.displacement.enableWaveNoiseMap = rng.bool(50);
       params.displacement.enableWaveWarpY = rng.bool(80);
       // enableWaveWarpX: always consume draw even when enableWaveWarpY short-circuits
@@ -713,17 +712,17 @@ function applyProfileDefaults(
       params.overlay.drawGrid = rng.bool(70);
       params.overlay.gridBleedThroughChance = rng.int(0, 15);
       params.overlay.gridLineWeight = rng.num(0.9, 1.0);
-      params.overlay.enablePaletteSwapWarp = rng.bool(50);
-      params.overlay.paletteSwapWarpScale = rng.num(0.01, 0.04);
-      params.overlay.paletteSwapArmWidth = rng.num(0, 0.4);
-      params.overlay.paletteSwapNoiseOffset = rng.num(0, 0.01);
+      params.displacement.enablePaletteSwap = rng.bool(50);
+      params.displacement.paletteSwapScale = rng.num(0.01, 0.04);
+      params.displacement.paletteSwapWidth = rng.num(0, 0.4);
+      params.displacement.paletteSwapOffset = rng.num(0, 0.01);
       // palette
       params.palette.singlePaletteMode = rng.bool(35);
-      params.palette.paletteFieldTension = rng.choice([10, 50, 100] as const);
-      params.palette.centroidPaletteChance = rng.choice([0, 40, 65, 80] as const);
-      params.palette.separatePaletteVariants = rng.bool(cellSize > 100 ? 30 : 60);
-      params.palette.paletteDivisionsX = rng.weightedChoice([2, 0], [1, 3]);
-      params.palette.paletteDivisionsY = rng.weightedChoice([2, 0], [1, 3]);
+      params.palette.fieldTension = rng.choice([10, 50, 100] as const);
+      params.structure.centroidChance = rng.choice([0, 40, 65, 80] as const);
+      params.structure.separatePaletteVariants = rng.bool(cellSize > 100 ? 30 : 60);
+      params.palette.divisionsX = rng.weightedChoice([2, 0], [1, 3]);
+      params.palette.divisionsY = rng.weightedChoice([2, 0], [1, 3]);
       // line
       params.line.shadingStrength = rng.num(0.5, 0.8);
       break;
@@ -760,35 +759,35 @@ function applyProfileDefaults(
       params.structure.detailNoiseThreshold = cellSize > 120 ? 0 : cellSize > 90 ? 0.01 : 0.1;
       params.structure.detailNoiseScale = rng.num(0.7, 1.0);
       // displacement
-      params.displacement.enableUvSpiralize = rng.bool(t ? 55 : 40);
-      params.displacement.uvSpiralizeScale = t ? rng.num(1.0, 1.6) : rng.num(0.7, 1.1);
-      // uvSpiralizeStrength: always consume bool + num even when t short-circuits
+      params.displacement.enableSpiralize = rng.bool(t ? 55 : 40);
+      params.displacement.spiralizeScale = t ? rng.num(1.0, 1.6) : rng.num(0.7, 1.1);
+      // spiralizeStrength: always consume bool + num even when t short-circuits
       const spiralStrCBool = rng.bool(5);
       const spiralStrCNum = spiralStrCBool ? rng.num(1.2, 2.7) : rng.num(0.3, 1.0);
-      params.displacement.uvSpiralizeStrength = t ? 0.3 : spiralStrCNum;
-      params.displacement.enableWarpLayer = rng.bool(30);
-      params.displacement.uvWarpScale = cellSize < 90 ? rng.num(2, 3.2) : rng.num(3, 5);
-      params.displacement.uvWarpStrength = rng.num(0.4, 1.1);
+      params.displacement.spiralizeStrength = t ? 0.3 : spiralStrCNum;
+      params.displacement.enableWarp = rng.bool(30);
+      params.displacement.warpScale = cellSize < 90 ? rng.num(2, 3.2) : rng.num(3, 5);
+      params.displacement.warpStrength = rng.num(0.4, 1.1);
       params.displacement.enableWaveNoiseMap = rng.bool(50);
       params.displacement.enableWaveWarpY = rng.bool(85);
       params.displacement.enableWaveWarpX = rng.bool(60);
       // overlay
       params.overlay.gridBleedThroughChance = 20;
       params.overlay.gridLineWeight = rng.num(0.8, 1.1);
-      params.overlay.enablePaletteSwapWarp = rng.bool(30);
-      params.overlay.paletteSwapWarpScale = rng.num(0.01, 0.015);
-      params.overlay.paletteSwapArmWidth = rng.num(0, 0.4);
-      params.overlay.paletteSwapNoiseOffset = rng.num(0, 0.001);
+      params.displacement.enablePaletteSwap = rng.bool(30);
+      params.displacement.paletteSwapScale = rng.num(0.01, 0.015);
+      params.displacement.paletteSwapWidth = rng.num(0, 0.4);
+      params.displacement.paletteSwapOffset = rng.num(0, 0.001);
       // palette
       params.palette.singlePaletteMode = rng.bool(t ? 50 : 30);
-      params.palette.paletteFieldTension = rng.choice([10, 50, 100, 200] as const);
-      params.palette.centroidPaletteChance =
+      params.palette.fieldTension = rng.choice([10, 50, 100, 200] as const);
+      params.structure.centroidChance =
         cellSize > 100
           ? rng.choice([10, 30, 50, 60] as const)
           : rng.choice([10, 50, 70, 80] as const);
-      params.palette.separatePaletteVariants = rng.bool(50);
-      params.palette.paletteDivisionsX = rng.weightedChoice([2, 0], [1, 3]);
-      params.palette.paletteDivisionsY = rng.weightedChoice([2, 0], [1, 3]);
+      params.structure.separatePaletteVariants = rng.bool(50);
+      params.palette.divisionsX = rng.weightedChoice([2, 0], [1, 3]);
+      params.palette.divisionsY = rng.weightedChoice([2, 0], [1, 3]);
       // line
       const shadingCBool = rng.bool(70);
       params.line.shadingStrength = shadingCBool ? rng.num(0.6, 0.75) : rng.num(0.3, 0.6);
@@ -819,22 +818,22 @@ function applyProfileDefaults(
       params.structure.echoCopyChance = rng.choice([0, 30, 80] as const);
       params.structure.maxEchoCopies = rng.int(2, 5);
       // displacement
-      params.displacement.enableWarpLayer = rng.bool(65);
-      params.displacement.enableUvSpiralize = rng.bool(
-        params.displacement.enableWarpLayer ? 80 : 60,
+      params.displacement.enableWarp = rng.bool(65);
+      params.displacement.enableSpiralize = rng.bool(
+        params.displacement.enableWarp ? 80 : 60,
       );
-      params.displacement.uvSpiralizeScale = cellSize < 36 ? rng.num(0.8, 1.1) : rng.num(0.6, 1.0);
-      params.displacement.uvSpiralizeStrength = rng.num(0.3, 0.8);
-      params.displacement.uvSpiralMapScale =
+      params.displacement.spiralizeScale = cellSize < 36 ? rng.num(0.8, 1.1) : rng.num(0.6, 1.0);
+      params.displacement.spiralizeStrength = rng.num(0.3, 0.8);
+      params.displacement.spiralMapScale =
         cellSize < 36 ? TRICHRO_DESIGN_WIDTH / 4 : TRICHRO_DESIGN_WIDTH / 8;
-      // uvWarpScale: always consume all 3 draws
+      // warpScale: always consume all 3 draws
       const warpDBase = rng.num(1.65, 1.8);
       const warpDBool = rng.bool(25);
       const warpDExtra = rng.num(0.9, 1.1);
-      params.displacement.uvWarpScale = warpDBase * (warpDBool ? 1.5 : warpDExtra);
-      params.displacement.uvWarpStrength = 1;
+      params.displacement.warpScale = warpDBase * (warpDBool ? 1.5 : warpDExtra);
+      params.displacement.warpStrength = 1;
       const hasWarpEffect =
-        params.displacement.enableWarpLayer || params.displacement.enableUvSpiralize;
+        params.displacement.enableWarp || params.displacement.enableSpiralize;
       params.displacement.enableWaveWarpY = rng.bool(hasWarpEffect ? 90 : 40);
       // enableWaveWarpX: always consume draw even when enableWaveWarpY short-circuits
       const waveWarpXDDraw = rng.bool(40);
@@ -847,16 +846,16 @@ function applyProfileDefaults(
       // overlay
       params.overlay.gridBleedThroughChance = 30;
       params.overlay.gridLineWeight = rng.num(0.7, 1.0);
-      params.overlay.enablePaletteSwapWarp = rng.bool(50);
-      params.overlay.paletteSwapWarpScale = rng.num(0.01, 0.1);
-      params.overlay.paletteSwapArmWidth = rng.num(0, 0.8);
-      params.overlay.paletteSwapNoiseOffset = rng.num(0, 0.001);
+      params.displacement.enablePaletteSwap = rng.bool(50);
+      params.displacement.paletteSwapScale = rng.num(0.01, 0.1);
+      params.displacement.paletteSwapWidth = rng.num(0, 0.8);
+      params.displacement.paletteSwapOffset = rng.num(0, 0.001);
       // palette
-      params.palette.paletteFieldTension = rng.choice([10, 50, 100] as const);
-      params.palette.centroidPaletteChance = rng.choice([0, 50, 70, 80] as const);
-      params.palette.separatePaletteVariants = rng.bool(70);
-      params.palette.paletteDivisionsX = rng.int(0, cellSize <= 35 ? 8 : 4);
-      params.palette.paletteDivisionsY = rng.int(0, cellSize <= 35 ? 8 : 4);
+      params.palette.fieldTension = rng.choice([10, 50, 100] as const);
+      params.structure.centroidChance = rng.choice([0, 50, 70, 80] as const);
+      params.structure.separatePaletteVariants = rng.bool(70);
+      params.palette.divisionsX = rng.int(0, cellSize <= 35 ? 8 : 4);
+      params.palette.divisionsY = rng.int(0, cellSize <= 35 ? 8 : 4);
       // line
       const shadingDBool = rng.bool(80);
       params.line.shadingStrength = shadingDBool ? rng.num(0.65, 0.8) : rng.num(0.2, 0.65);
@@ -889,8 +888,8 @@ export function traitsToParams(
 
   // Trait overrides — each Object.assign overwrites the profile-derived values for
   // the specific fields that trait controls; profile values remain for everything else
-  params.palette.paletteVariantPercentBase = mapPaletteRange(normalizedTraits.paletteRange);
-  params.palette.paletteVariantPercentAlt = params.palette.paletteVariantPercentBase;
+  params.palette.variantRangeBase = mapPaletteRange(normalizedTraits.paletteRange);
+  params.palette.variantRangeAlt = params.palette.variantRangeBase;
   params.line.shadingStrength = mapShadingDepth(normalizedTraits.shadingDepth);
 
   if (normalizedTraits.palette === 'B&W') {
@@ -925,10 +924,12 @@ export function traitsToParams(
   Object.assign(params.displacement, mapDisplacement(normalizedTraits.displacement));
   Object.assign(params.displacement, mapAllowedCurvature(normalizedTraits.allowedCurvature));
   Object.assign(params.structure, mapPackerBias(normalizedTraits.packerBias));
-  Object.assign(params.palette, mapColourUniformity(normalizedTraits.colourUniformity));
+  const colourUniformity = mapColourUniformity(normalizedTraits.colourUniformity);
+  Object.assign(params.palette, colourUniformity.palette);
+  Object.assign(params.structure, colourUniformity.structure);
   const colourIntersection = mapColourIntersectionRange(normalizedTraits.colourIntersectionRange);
   Object.assign(params.palette, colourIntersection.palette);
-  Object.assign(params.overlay, colourIntersection.overlay);
+  Object.assign(params.displacement, colourIntersection.displacement);
 
   // Edge/border mode — final say on frame behavior, applied after all other trait mappings
   const gridColumns = Math.floor(TRICHRO_DESIGN_WIDTH / params.structure.gridCellSize);
@@ -942,7 +943,7 @@ export function traitsToParams(
   // Screenprint cross-cutting override
   if (normalizedTraits.shadingDepth === 'Screenprint') {
     params.palette.singlePaletteMode = true;
-    params.palette.paletteLightnessJitter = 0;
+    params.palette.lightnessJitter = 0;
     params.line.shadingStrength = 0.1;
   }
 

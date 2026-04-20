@@ -213,22 +213,22 @@ export interface TrichroStructureState {
   applyDetailPass: boolean;
   detailNoiseThreshold: number;
   detailNoiseScale: number;
+  separatePaletteVariants: boolean;
+  centroidChance: number;
 }
 
 export interface TrichroPaletteState {
   seed: number;
   activePaletteName: string;
   paletteMode: TrichroPaletteMode;
-  paletteFieldTension: number;
-  centroidPaletteChance: number;
-  paletteVariantPercentBase: TrichroPaletteRangeValue;
-  paletteVariantPercentAlt: TrichroPaletteRangeValue;
-  paletteDivisionsX: number;
-  paletteDivisionsY: number;
-  separatePaletteVariants: boolean;
+  fieldTension: number;
+  variantRangeBase: TrichroPaletteRangeValue;
+  variantRangeAlt: TrichroPaletteRangeValue;
+  divisionsX: number;
+  divisionsY: number;
   singlePaletteMode: boolean;
-  paletteLightnessJitter: number;
-  paletteLightnessNoiseScale: number;
+  lightnessJitter: number;
+  lightnessNoiseScale: number;
   labelLightnessOffsetsMode: TrichroLabelLightnessOffsetsMode;
 }
 
@@ -243,13 +243,13 @@ export interface TrichroLineState {
 
 export interface TrichroDisplacementState {
   seed: number;
-  enableWarpLayer: boolean;
-  uvWarpScale: number;
-  uvWarpStrength: number;
-  enableUvSpiralize: boolean;
-  uvSpiralizeScale: number;
-  uvSpiralizeStrength: number;
-  uvSpiralMapScale: number;
+  enableWarp: boolean;
+  warpScale: number;
+  warpStrength: number;
+  enableSpiralize: boolean;
+  spiralizeScale: number;
+  spiralizeStrength: number;
+  spiralMapScale: number;
   enableWaveNoiseMap: boolean;
   enableWaveWarpX: boolean;
   enableWaveWarpY: boolean;
@@ -258,6 +258,10 @@ export interface TrichroDisplacementState {
   waveWarpXMultiplier: number;
   waveWarpYMultiplier: number;
   waveWarpDivisor: number;
+  enablePaletteSwap: boolean;
+  paletteSwapScale: number;
+  paletteSwapWidth: number;
+  paletteSwapOffset: number;
 }
 
 export interface TrichroOverlayState {
@@ -266,10 +270,6 @@ export interface TrichroOverlayState {
   drawGridDivisions: 1 | 2 | 3;
   gridBleedThroughChance: number;
   gridLineWeight: number;
-  enablePaletteSwapWarp: boolean;
-  paletteSwapWarpScale: number;
-  paletteSwapArmWidth: number;
-  paletteSwapNoiseOffset: number;
 }
 
 export interface TrichroParams {
@@ -335,21 +335,21 @@ export function createDefaultTrichroDomains(
       applyDetailPass: true,
       detailNoiseThreshold: 0.14,
       detailNoiseScale: 1,
+      separatePaletteVariants: false,
+      centroidChance: 70,
     },
     palette: {
       seed,
       activePaletteName: 'Chalks',
       paletteMode: 'authored',
-      paletteFieldTension: 100,
-      centroidPaletteChance: 70,
-      paletteVariantPercentBase: 100,
-      paletteVariantPercentAlt: 100,
-      paletteDivisionsX: 2,
-      paletteDivisionsY: 0,
-      separatePaletteVariants: false,
+      fieldTension: 100,
+      variantRangeBase: 100,
+      variantRangeAlt: 100,
+      divisionsX: 2,
+      divisionsY: 0,
       singlePaletteMode: false,
-      paletteLightnessJitter: 0.15,
-      paletteLightnessNoiseScale: 50,
+      lightnessJitter: 0.15,
+      lightnessNoiseScale: 50,
       labelLightnessOffsetsMode: 'default',
     },
     line: {
@@ -362,13 +362,13 @@ export function createDefaultTrichroDomains(
     },
     displacement: {
       seed,
-      enableWarpLayer: false,
-      uvWarpScale: 2.5,
-      uvWarpStrength: 1,
-      enableUvSpiralize: false,
-      uvSpiralizeScale: 1,
-      uvSpiralizeStrength: 0.6,
-      uvSpiralMapScale: 1000,
+      enableWarp: false,
+      warpScale: 2.5,
+      warpStrength: 1,
+      enableSpiralize: false,
+      spiralizeScale: 1,
+      spiralizeStrength: 0.6,
+      spiralMapScale: 1000,
       enableWaveNoiseMap: true,
       enableWaveWarpX: false,
       enableWaveWarpY: true,
@@ -377,6 +377,10 @@ export function createDefaultTrichroDomains(
       waveWarpXMultiplier: 1,
       waveWarpYMultiplier: 1,
       waveWarpDivisor: 1,
+      enablePaletteSwap: false,
+      paletteSwapScale: 0.02,
+      paletteSwapWidth: 0.2,
+      paletteSwapOffset: 0.001,
     },
     overlay: {
       seed,
@@ -384,10 +388,6 @@ export function createDefaultTrichroDomains(
       drawGridDivisions: 2,
       gridBleedThroughChance: 18,
       gridLineWeight: 0.9,
-      enablePaletteSwapWarp: false,
-      paletteSwapWarpScale: 0.02,
-      paletteSwapArmWidth: 0.2,
-      paletteSwapNoiseOffset: 0.001,
     },
     exploreSeed: null,
   };
@@ -490,6 +490,14 @@ export function setAllTrichroSeeds(params: TrichroParams, seed: number): void {
   params.line.seed = seed;
   params.displacement.seed = seed;
   params.overlay.seed = seed;
+}
+
+export function getCombinedSeed(params: Readonly<TrichroParams>): number {
+  return params.structure.seed + params.palette.seed * 0.17 + params.line.seed * 0.031;
+}
+
+export function shouldDesaturate(params: Readonly<TrichroParams>): boolean {
+  return params.palette.paletteMode === 'bw';
 }
 
 export function getTrichroPalette(name: string): TrichroPaletteDefinition {

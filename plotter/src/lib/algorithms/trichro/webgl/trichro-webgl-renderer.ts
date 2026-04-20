@@ -1,7 +1,7 @@
 import type { TrichroParams } from '../params.ts';
+import { getCombinedSeed, shouldDesaturate } from '../params.ts';
 import type { TrichroRenderData, TrichroRenderLayer } from '../render-data.ts';
 import { QUAD_VERTEX_COUNT } from '../render-limits.ts';
-import { resolveTrichroConfig, type ResolvedWebGlConfig } from '../config-resolver.ts';
 import { createProgram } from './program.ts';
 
 export class TrichroWebGLRenderer {
@@ -151,7 +151,7 @@ export class TrichroWebGLRenderer {
     return uniform;
   }
 
-  #applySharedUniforms(data: TrichroRenderData, config: Readonly<ResolvedWebGlConfig>): void {
+  #applySharedUniforms(data: TrichroRenderData, params: Readonly<TrichroParams>): void {
     const gl = this.gl;
     gl.uniform2f(this.#resolutionUniform, this.canvas.width, this.canvas.height);
     gl.uniform3f(
@@ -173,37 +173,37 @@ export class TrichroWebGLRenderer {
       data.lineColor[2],
     );
     gl.uniform1i(this.#drawOutlinesUniform, 0); // overridden per-layer in #drawLayer
-    gl.uniform1i(this.#strokeBorderUniform, config.strokeBorder ? 1 : 0);
-    gl.uniform1i(this.#drawGridUniform, config.drawGrid ? 1 : 0);
-    gl.uniform1f(this.#seedUniform, config.combinedSeed);
-    gl.uniform1f(this.#shadingUniform, config.shadingStrength);
-    gl.uniform1f(this.#lineContrastUniform, config.lineContrast);
-    gl.uniform1f(this.#lineThicknessUniform, config.lineThickness);
+    gl.uniform1i(this.#strokeBorderUniform, params.line.strokeBorder ? 1 : 0);
+    gl.uniform1i(this.#drawGridUniform, params.overlay.drawGrid ? 1 : 0);
+    gl.uniform1f(this.#seedUniform, getCombinedSeed(params));
+    gl.uniform1f(this.#shadingUniform, params.line.shadingStrength);
+    gl.uniform1f(this.#lineContrastUniform, params.line.lineContrast);
+    gl.uniform1f(this.#lineThicknessUniform, params.line.lineThickness);
     gl.uniform1f(this.#gridWidthUniform, data.gridWidth);
     gl.uniform1f(this.#gridMarginXUniform, data.gridMarginX);
     gl.uniform1f(this.#gridMarginYUniform, data.gridMarginY);
-    gl.uniform1f(this.#gridLineWeightUniform, config.gridLineWeight);
-    gl.uniform1f(this.#gridDivisionsUniform, config.drawGridDivisions);
+    gl.uniform1f(this.#gridLineWeightUniform, params.overlay.gridLineWeight);
+    gl.uniform1f(this.#gridDivisionsUniform, params.overlay.drawGridDivisions);
     gl.uniform1f(this.#gridBleedThroughUniform, 0.0); // overridden per-layer in #drawLayer
-    gl.uniform1i(this.#enableWarpUniform, config.enableWarpLayer ? 1 : 0);
-    gl.uniform1f(this.#uvWarpScaleUniform, config.uvWarpScale);
-    gl.uniform1f(this.#uvWarpStrengthUniform, config.uvWarpStrength);
-    gl.uniform1i(this.#enableSpiralUniform, config.enableUvSpiralize ? 1 : 0);
-    gl.uniform1f(this.#spiralScaleUniform, config.uvSpiralizeScale);
-    gl.uniform1f(this.#spiralStrengthUniform, config.uvSpiralizeStrength);
-    gl.uniform1i(this.#enablePaletteSwapUniform, config.enablePaletteSwapWarp ? 1 : 0);
-    gl.uniform1f(this.#paletteSwapScaleUniform, config.paletteSwapWarpScale);
-    gl.uniform1f(this.#paletteSwapNoiseUniform, config.paletteSwapNoiseOffset);
-    gl.uniform1f(this.#paletteSwapArmUniform, config.paletteSwapArmWidth);
-    gl.uniform1i(this.#waveNoiseMapUniform, config.enableWaveNoiseMap ? 1 : 0);
-    gl.uniform1i(this.#waveWarpXUniform, config.enableWaveWarpX ? 1 : 0);
-    gl.uniform1i(this.#waveWarpYUniform, config.enableWaveWarpY ? 1 : 0);
-    gl.uniform1i(this.#waveOffAxisYUniform, config.enableWaveOffAxisY ? 1 : 0);
-    gl.uniform1i(this.#waveOffAxisXUniform, config.enableWaveOffAxisX ? 1 : 0);
-    gl.uniform1f(this.#waveWarpXMultUniform, config.waveWarpXMultiplier);
-    gl.uniform1f(this.#waveWarpYMultUniform, config.waveWarpYMultiplier);
-    gl.uniform1f(this.#waveWarpDivisorUniform, config.waveWarpDivisor);
-    gl.uniform1i(this.#desaturateUniform, config.desaturate ? 1 : 0);
+    gl.uniform1i(this.#enableWarpUniform, params.displacement.enableWarp ? 1 : 0);
+    gl.uniform1f(this.#uvWarpScaleUniform, params.displacement.warpScale);
+    gl.uniform1f(this.#uvWarpStrengthUniform, params.displacement.warpStrength);
+    gl.uniform1i(this.#enableSpiralUniform, params.displacement.enableSpiralize ? 1 : 0);
+    gl.uniform1f(this.#spiralScaleUniform, params.displacement.spiralizeScale);
+    gl.uniform1f(this.#spiralStrengthUniform, params.displacement.spiralizeStrength);
+    gl.uniform1i(this.#enablePaletteSwapUniform, params.displacement.enablePaletteSwap ? 1 : 0);
+    gl.uniform1f(this.#paletteSwapScaleUniform, params.displacement.paletteSwapScale);
+    gl.uniform1f(this.#paletteSwapNoiseUniform, params.displacement.paletteSwapOffset);
+    gl.uniform1f(this.#paletteSwapArmUniform, params.displacement.paletteSwapWidth);
+    gl.uniform1i(this.#waveNoiseMapUniform, params.displacement.enableWaveNoiseMap ? 1 : 0);
+    gl.uniform1i(this.#waveWarpXUniform, params.displacement.enableWaveWarpX ? 1 : 0);
+    gl.uniform1i(this.#waveWarpYUniform, params.displacement.enableWaveWarpY ? 1 : 0);
+    gl.uniform1i(this.#waveOffAxisYUniform, params.displacement.enableWaveOffAxisY ? 1 : 0);
+    gl.uniform1i(this.#waveOffAxisXUniform, params.displacement.enableWaveOffAxisX ? 1 : 0);
+    gl.uniform1f(this.#waveWarpXMultUniform, params.displacement.waveWarpXMultiplier);
+    gl.uniform1f(this.#waveWarpYMultUniform, params.displacement.waveWarpYMultiplier);
+    gl.uniform1f(this.#waveWarpDivisorUniform, params.displacement.waveWarpDivisor);
+    gl.uniform1i(this.#desaturateUniform, shouldDesaturate(params) ? 1 : 0);
     gl.uniform1fv(this.#randomValuesUniform, data.randomValues);
     gl.uniform1fv(this.#uvSpiralMapUniform, data.uvSpiralMap);
     gl.uniform1f(this.#marginUniform, data.frameMargin);
@@ -211,14 +211,14 @@ export class TrichroWebGLRenderer {
 
   #drawLayer(
     layer: TrichroRenderLayer,
-    config: Readonly<ResolvedWebGlConfig>,
+    params: Readonly<TrichroParams>,
     data: TrichroRenderData,
   ): void {
     const gl = this.gl;
     gl.useProgram(this.#program);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.#buffer);
     gl.bufferData(gl.ARRAY_BUFFER, layer.quadVertices, gl.STATIC_DRAW);
-    this.#applySharedUniforms(data, config);
+    this.#applySharedUniforms(data, params);
     gl.uniform1i(this.#numPolygonsUniform, layer.polygonCount);
     gl.uniform2fv(this.#polyVerticesUniform, layer.polygonVertices);
     gl.uniform2iv(this.#polyIndexDataUniform, layer.polygonIndexData);
@@ -227,7 +227,7 @@ export class TrichroWebGLRenderer {
     gl.uniform1i(this.#isBackgroundUniform, layer.isBackground ? 1 : 0);
     gl.uniform1i(
       this.#drawOutlinesUniform,
-      layer.drawOutlines && config.lineThickness > 0 ? 1 : 0,
+      layer.drawOutlines && params.line.lineThickness > 0 ? 1 : 0,
     );
     gl.uniform1f(this.#gridBleedThroughUniform, layer.gridBleedThrough ? 1.0 : 0.0);
     gl.uniform1iv(this.#polyDetailDataUniform, layer.polygonDetailData);
@@ -238,7 +238,6 @@ export class TrichroWebGLRenderer {
   }
 
   render(data: TrichroRenderData, params: Readonly<TrichroParams>): void {
-    const config = resolveTrichroConfig(params);
     const gl = this.gl;
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(
@@ -250,7 +249,7 @@ export class TrichroWebGLRenderer {
     gl.clear(gl.COLOR_BUFFER_BIT);
 
     for (const layer of data.layers) {
-      this.#drawLayer(layer, config.webgl, data);
+      this.#drawLayer(layer, params, data);
     }
   }
 

@@ -1,4 +1,4 @@
-import type { TrichroParams } from './params.ts';
+import type { TrichroParams, TrichroStructureState } from './params.ts';
 import {
   createGridMetrics,
   gridHeightToPx,
@@ -10,7 +10,6 @@ import {
 import { getNoiseStats } from './noise.ts';
 import { DualHashRandom } from './prng.ts';
 import { resolvePaletteState, type ResolvedPaletteState } from './palettes.ts';
-import { resolveTrichroConfig, type ResolvedSceneConfig } from './config-resolver.ts';
 import {
   ALL_DIRECTIONS,
   buildBoxFrontFace,
@@ -115,7 +114,7 @@ export function sampleShapeDimensionNoise(
 
 function chooseShapeType(
   random: DualHashRandom,
-  config: Readonly<ResolvedSceneConfig>,
+  config: Readonly<TrichroStructureState>,
 ): ShapeConfig['shapeType'] {
   return random.weightedChoice(
     [config.boxShapeWeight, 'box'],
@@ -161,7 +160,7 @@ function groupTouchesBackgroundFrame(group: TrichroSceneGroup, grid: GridMetrics
 
 function shouldSkipGroupAtFrame(
   group: TrichroSceneGroup,
-  config: Readonly<ResolvedSceneConfig>,
+  config: Readonly<TrichroStructureState>,
   noise: ValueNoise3D,
   grid: GridMetrics,
   random: DualHashRandom,
@@ -211,7 +210,7 @@ function shouldSkipGroupAtFrame(
 
 function replicateGroups(
   groups: readonly TrichroSceneGroup[],
-  config: Readonly<ResolvedSceneConfig>,
+  config: Readonly<TrichroStructureState>,
   grid: GridMetrics,
   random: DualHashRandom,
 ): TrichroSceneGroup[] {
@@ -310,7 +309,7 @@ function buildShapePolygons(
 function createGroup(
   polygons: PolygonFace[],
   random: DualHashRandom,
-  config: Readonly<ResolvedSceneConfig>,
+  config: Readonly<TrichroStructureState>,
 ): TrichroSceneGroup {
   const centroid = polygonCentroid(polygons.flatMap((polygon) => polygon.points));
   return {
@@ -318,7 +317,7 @@ function createGroup(
     centroid,
     depthSort: centroid[1],
     useSecondaryPalette: config.separatePaletteVariants && random.bool(50),
-    paletteAnchor: random.bool(config.centroidPaletteChance) ? centroid : null,
+    paletteAnchor: random.bool(config.centroidChance) ? centroid : null,
   };
 }
 
@@ -340,7 +339,7 @@ function cloneGroup(group: TrichroSceneGroup, offset: [number, number]): Trichro
 }
 
 function createSceneBuildContext(
-  config: Readonly<ResolvedSceneConfig>,
+  config: Readonly<TrichroStructureState>,
   random: DualHashRandom,
   noise: ValueNoise3D,
   grid: GridMetrics,
@@ -388,7 +387,7 @@ function selectFrontierCell(
 }
 
 function resolveExtrusionDirection(
-  config: Readonly<ResolvedSceneConfig>,
+  config: Readonly<TrichroStructureState>,
   noise: ValueNoise3D,
   grid: GridMetrics,
   context: SceneBuildContext,
@@ -419,7 +418,7 @@ function resolveExtrusionDirection(
 }
 
 function createShapeConfigAtFrontier(
-  config: Readonly<ResolvedSceneConfig>,
+  config: Readonly<TrichroStructureState>,
   random: DualHashRandom,
   noise: ValueNoise3D,
   grid: GridMetrics,
@@ -502,7 +501,7 @@ function createShapeConfigAtFrontier(
 
 function createGeneratedGroups(
   primaryGroup: TrichroSceneGroup,
-  config: Readonly<ResolvedSceneConfig>,
+  config: Readonly<TrichroStructureState>,
   random: DualHashRandom,
   candidateDirections: readonly DirectionName[],
   grid: GridMetrics,
@@ -525,7 +524,7 @@ function appendPrunedGroups(
   groups: TrichroSceneGroup[],
   primaryGroup: TrichroSceneGroup,
   generatedGroups: TrichroSceneGroup[],
-  config: Readonly<ResolvedSceneConfig>,
+  config: Readonly<TrichroStructureState>,
   random: DualHashRandom,
 ): void {
   for (const group of [primaryGroup, ...generatedGroups.reverse()]) {
@@ -544,7 +543,7 @@ function appendPrunedGroups(
 
 function finalizeSceneGroups(
   groups: TrichroSceneGroup[],
-  config: Readonly<ResolvedSceneConfig>,
+  config: Readonly<TrichroStructureState>,
   random: DualHashRandom,
   noise: ValueNoise3D,
   grid: GridMetrics,
@@ -575,7 +574,7 @@ function resolveUseDiagonalLabelOffsets(directionHistogram: Partial<Record<strin
 }
 
 function buildSceneGroups(
-  config: Readonly<ResolvedSceneConfig>,
+  config: Readonly<TrichroStructureState>,
   random: DualHashRandom,
   noise: ValueNoise3D,
   grid: GridMetrics,
@@ -634,7 +633,7 @@ function buildSceneGroups(
 
 function assignDetailPass(
   groups: TrichroSceneGroup[],
-  config: Readonly<ResolvedSceneConfig>,
+  config: Readonly<TrichroStructureState>,
   noise: ValueNoise3D,
   grid: GridMetrics,
 ): void {
@@ -665,17 +664,16 @@ function assignDetailPass(
 }
 
 export function generateScene(params: Readonly<TrichroParams>): TrichroScene {
-  const config = resolveTrichroConfig(params);
-  const random = DualHashRandom.fromSeed(config.scene.seed);
+  const random = DualHashRandom.fromSeed(params.structure.seed);
   const noise = new ValueNoise3D(random);
   const grid = createGridMetrics(
     TRICHRO_DESIGN_WIDTH,
     TRICHRO_DESIGN_HEIGHT,
-    config.scene.gridCellSize,
+    params.structure.gridCellSize,
   );
-  const paletteState = resolvePaletteState(config.paletteState, random);
-  const { groups, useDiagonalLabelOffsets } = buildSceneGroups(config.scene, random, noise, grid);
-  assignDetailPass(groups, config.scene, noise, grid);
+  const paletteState = resolvePaletteState(params.palette, random);
+  const { groups, useDiagonalLabelOffsets } = buildSceneGroups(params.structure, random, noise, grid);
+  assignDetailPass(groups, params.structure, noise, grid);
 
   return {
     grid,

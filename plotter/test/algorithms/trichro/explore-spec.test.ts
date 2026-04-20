@@ -135,7 +135,7 @@ describe('traitsToParams', () => {
   it('maps exact line work and palette range rules', () => {
     const noLines = traitsToParams({ ...baseTraits, lineWork: 'No', paletteRange: 'Tiny', entropy: 0 });
     expect(noLines.line?.lineThickness).toBe(0);
-    expect(noLines.palette?.paletteVariantPercentBase).toBe(40);
+    expect(noLines.palette?.variantRangeBase).toBe(40);
 
     const yesLines = traitsToParams({
       ...baseTraits,
@@ -144,14 +144,14 @@ describe('traitsToParams', () => {
       entropy: 0,
     });
     expect(yesLines.line?.lineThickness).toBeGreaterThan(0);
-    expect(yesLines.palette?.paletteVariantPercentBase).toBe(70);
+    expect(yesLines.palette?.variantRangeBase).toBe(70);
   });
 
   it('maps Screenprint to single-palette shading behavior', () => {
     const params = traitsToParams({ ...baseTraits, shadingDepth: 'Screenprint', entropy: 0 });
     expect(params.line?.shadingStrength).toBe(0.1);
     expect(params.palette?.singlePaletteMode).toBe(true);
-    expect(params.palette?.paletteLightnessJitter).toBe(0);
+    expect(params.palette?.lightnessJitter).toBe(0);
   });
 });
 
@@ -177,7 +177,7 @@ describe('profile defaults', () => {
     const a = traitsToParams({ ...baseTraits, genomeBase: 'Complex & Warped', entropy: 42 });
     const b = traitsToParams({ ...baseTraits, genomeBase: 'Complex & Warped', entropy: 42 });
     expect(a.structure?.widthNoiseScale).toBe(b.structure?.widthNoiseScale);
-    expect(a.displacement?.uvWarpScale).toBe(b.displacement?.uvWarpScale);
+    expect(a.displacement?.warpScale).toBe(b.displacement?.warpScale);
   });
 
   it('different entropy produces different profile-derived values', () => {
