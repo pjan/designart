@@ -54,13 +54,6 @@
 {/snippet}
 
 <div class="explore-stack">
-  <ButtonGroup variant="spaced">
-    <Button onclick={onNewSeed}>Generate</Button>
-    {#if onExportPng}
-      <Button onclick={onExportPng}>Export PNG</Button>
-    {/if}
-  </ButtonGroup>
-
   <FieldGroup label="Explore Seed" variant="section">
     <NumberInput
       value={currentExploreSeed}
@@ -99,6 +92,12 @@
       </ShuffleField>
     {/each}
   </FieldGroup>
+
+  {#if onExportPng}
+    <ButtonGroup fullWidth>
+      <Button onclick={onExportPng}>Export PNG</Button>
+    </ButtonGroup>
+  {/if}
 </div>
 
 <style>

@@ -333,7 +333,6 @@
 </script>
 
 <div class="expert-stack">
-  <Button variant="full" onclick={onRegenerate}>Update canvas</Button>
   <!-- ─── Shape ──────────────────────────────────────────────────────────── -->
   <div class="shape-stack">
     <FieldGroup label="Variation" variant="section">

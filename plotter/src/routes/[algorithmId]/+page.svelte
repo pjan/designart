@@ -8,6 +8,8 @@
   import { isExploreHash, decodeExploreHash, encodeExploreHash } from '$lib/core/url-state.ts';
   import ParameterPanel from '$lib/components/app/ParameterPanel.svelte';
   import SketchCanvas from '$lib/components/app/SketchCanvas.svelte';
+  import Button from '$lib/components/primitives/Button.svelte';
+  import ButtonGroup from '$lib/components/primitives/ButtonGroup.svelte';
   import SegmentedControl from '$lib/components/primitives/SegmentedControl.svelte';
   import { downloadPng } from '$lib/core/export.ts';
 
@@ -272,6 +274,10 @@
 
   // ── Expert mode handlers ──────────────────────────────────────────────────
 
+  function handleRender(): void {
+    canvasRef?.generate();
+  }
+
   function handleRegenerate(): void {
     const a = algo;
     if (!a) return;
@@ -309,6 +315,16 @@
               fullWidth
             />
           </div>
+        {/if}
+      {/snippet}
+      {#snippet toolbar()}
+        {#if currentMode === 'explore' && supportsExplore}
+          <ButtonGroup fullWidth>
+            <Button onclick={handleNewSeed}>Generate</Button>
+            <Button onclick={handleRender}>Render</Button>
+          </ButtonGroup>
+        {:else}
+          <Button variant="full" onclick={handleRender}>Render</Button>
         {/if}
       {/snippet}
       {#if currentMode === 'explore' && supportsExplore}

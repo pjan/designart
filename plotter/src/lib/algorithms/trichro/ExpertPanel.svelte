@@ -113,11 +113,7 @@
 
 <div class="expert-stack">
   <ButtonGroup variant="spaced">
-    <Button onclick={onRegenerate}>Regenerate</Button>
     <Button onclick={randomizeSeed}>Randomize Seed</Button>
-    {#if onExportPng}
-      <Button onclick={onExportPng}>Export PNG</Button>
-    {/if}
     {#if onSwitchToExplore}
       <Button onclick={onSwitchToExplore}>Back to Explore</Button>
     {/if}
@@ -860,6 +856,12 @@
       </div>
     </div>
   </FieldGroup>
+
+  {#if onExportPng}
+    <ButtonGroup fullWidth>
+      <Button onclick={onExportPng}>Export PNG</Button>
+    </ButtonGroup>
+  {/if}
 </div>
 
 <style>

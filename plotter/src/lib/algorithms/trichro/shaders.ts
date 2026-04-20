@@ -601,7 +601,7 @@ float randomNonDet(vec2 st) {
 void main() {
   const vec2 H2 = vec2(0.56984029, 0.75487767);
   vec2 screenUv = v_positionPx;
-  const float samples = 6.0;
+  const float samples = 4.0;
   vec4 sumColor = vec4(0.0);
   vec2 d0 = vec2(randomNonDet(screenUv), randomNonDet(screenUv + 1.0));
 
@@ -627,12 +627,12 @@ void main() {
 // ── Compose fragment shader ───────────────────────────────
 
 export const FRAGMENT_SHADER_SOURCE = [
-	FRAG_PREAMBLE,
-	GLSL_MATH,
-	GLSL_COLOR,
-	GLSL_NOISE,
-	GLSL_GEOMETRY,
-	GLSL_UV_WARP,
-	GLSL_SURFACE,
-	GLSL_MAIN,
+  FRAG_PREAMBLE,
+  GLSL_MATH,
+  GLSL_COLOR,
+  GLSL_NOISE,
+  GLSL_GEOMETRY,
+  GLSL_UV_WARP,
+  GLSL_SURFACE,
+  GLSL_MAIN,
 ].join('\n');

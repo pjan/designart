@@ -183,8 +183,6 @@
 {/snippet}
 
 <div class="explore-stack">
-  <Button onclick={onNewSeed}>Generate</Button>
-
   <!-- ─── Traits ──────────────────────────────────────────────────────────── -->
   <FieldGroup variant="section">
     {#each groupedTopTraits as traitKey (traitKey)}
