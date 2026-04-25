@@ -1,4 +1,10 @@
-export type { FieldType, FieldLayer, FieldLayerMeta, NumericMeta } from './layers.ts';
-export { FIELD_TYPES, FIELD_TYPE_SCHEMA, createDefaultLayer } from './layers.ts';
+export type { FieldType, FieldLayer, FieldLayerMeta, NumericMeta, FieldTypeFlags } from './layers.ts';
+export { FIELD_TYPES, FIELD_TYPE_SCHEMA, FIELD_TYPE_FLAGS, createDefaultLayer } from './layers.ts';
 export type { FormulaPreset, FormulaCategory } from './formula.ts';
 export { FORMULA_CATEGORIES, compileFormula, evalFormula } from './formula.ts';
+export type { FieldSample, FieldEvalContext, ComputedField } from './evaluate.ts';
+export { evaluateLayer, buildLayeredFn, buildField, sampleField, fieldDivergence } from './evaluate.ts';
+export type { IntegrationModifiers } from './integration.ts';
+export { defaultIntegrationModifiers, applyIntegrationModifiers } from './integration.ts';
+export type { SymmetryMode } from './symmetry.ts';
+export { applySymmetry } from './symmetry.ts';

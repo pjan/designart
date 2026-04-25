@@ -14,8 +14,26 @@ import {
   type TextureType,
 } from './params.ts';
 import type { SketchInstance } from '$algorithms/types.ts';
-import { evalFormula } from '$lib/flowfield/formula.ts';
-import { getPalette as coreGetPalette, type Palette } from '$lib/core/palettes.ts';
+import {
+  buildLayeredFn,
+  buildField,
+  sampleField,
+  applySymmetry,
+  FIELD_TYPE_FLAGS,
+  applyIntegrationModifiers,
+  defaultIntegrationModifiers,
+  type FieldEvalContext,
+  type ComputedField,
+  type SymmetryMode,
+} from '$lib/flowfield';
+import {
+  getFidenzaPalette,
+  buildLuxeDerivedPalette,
+  pickPaletteColor,
+  hslToCss,
+  type FidenzaPalette,
+  type FidenzaHslColor,
+} from './palettes.ts';
 
 // ═══════════════════════════════════════════════════════════════════════
 // FIDENZA - Flow Field Generative Art (p5.js instance-mode TypeScript port)
@@ -56,35 +74,6 @@ interface Point {
   y: number;
 }
 
-interface FieldParams {
-  canvasW: number;
-  canvasH: number;
-  noiseScale: number;
-  angleMultiplier: number;
-  angle: number;
-  spiralRamp: number;
-  frequency: number;
-  phaseOffset: number;
-  centerX: number;
-  centerY: number;
-  centerX2: number;
-  centerY2: number;
-  warpAmount?: number;
-  obstacleRadius?: number;
-  formula?: string;
-}
-
-interface FieldDef {
-  name: string;
-  usesNoiseScale: boolean;
-  usesAngleMultiplier: boolean;
-  usesCenter: boolean;
-  usesCenter2?: boolean;
-  usesWarpAmount?: boolean;
-  usesObstacleRadius?: boolean;
-  noSingularities?: boolean;
-  fn: (x: number, y: number, fp: FieldParams) => number;
-}
 
 interface EngineRuntimeParams {
   seed: number;
@@ -92,6 +81,7 @@ interface EngineRuntimeParams {
   canvasHeight: number;
   borderWidth: number;
   fieldLayers: FieldLayer[];
+  symmetryMode: SymmetryMode;
   stepLength: number;
   maxSteps: number;
   minCurveLength: number;
@@ -107,6 +97,7 @@ interface EngineRuntimeParams {
   boilAmount: number;
   texture: TextureType;
   paletteKey: string;
+  scalePreset: FidenzaParams['shape']['scalePreset'];
   sortByWidth: boolean;
   segmentMode: FidenzaParams['segmentation']['segmentMode'];
   segmentCountPerSide: number;
@@ -477,32 +468,30 @@ export function createSquareSegmentRanges(params: {
   return segments;
 }
 
-export function captureColorSamples(palette: Palette, rnd: () => number): number[] {
-  if (!palette.pickColorFn) return [rnd()];
-
-  const samples: number[] = [];
-  palette.pickColorFn(() => {
-    const value = rnd();
-    samples.push(value);
-    return value;
-  });
-  return samples;
+export function captureColorSamples(palette: FidenzaPalette, rnd: () => number): number[] {
+  if (palette.pickColorFn) {
+    // Generative palettes (e.g. partyTime) draw multiple randoms per colour.
+    // Capture all of them by intercepting the rnd calls.
+    const samples: number[] = [];
+    palette.pickColorFn(() => { const v = rnd(); samples.push(v); return v; });
+    return samples;
+  }
+  // Standard weighted palette: one random per colour pick.
+  return [rnd()];
 }
 
-export function resolveColorFromSamples(palette: Palette, samples: readonly number[]): string {
-  if (palette.pickColorFn) {
-    let index = 0;
-    return palette.pickColorFn(() => samples[index++] ?? 0);
-  }
-
-  let totalWeight = 0;
-  for (const c of palette.colors) totalWeight += c.weight;
-  let pick = (samples[0] ?? 0) * totalWeight;
-  for (const c of palette.colors) {
-    pick -= c.weight;
-    if (pick < 0) return c.hex;
-  }
-  return palette.colors[0]?.hex ?? '#000000';
+export function resolveColorFromSamples(
+  palette: FidenzaPalette,
+  samples: readonly number[],
+  bgHsl: FidenzaHslColor | null = null,
+  curveWidthPx = 0,
+  outlined = false,
+): string {
+  // Replay the captured randoms through a deterministic rnd.
+  let index = 0;
+  const replayRnd = () => samples[index++] ?? 0;
+  const hsl = pickPaletteColor(palette, replayRnd, bgHsl, curveWidthPx, outlined);
+  return hslToCss(hsl);
 }
 
 function deterministicUnit(seed: number): number {
@@ -595,6 +584,7 @@ function normalizeEngineParams(params: Readonly<FidenzaParams>): EngineRuntimePa
     canvasHeight: params.shape.canvasHeight,
     borderWidth: params.shape.borderWidth,
     fieldLayers: params.shape.fieldLayers,
+    symmetryMode: params.shape.symmetryMode,
     stepLength: params.shape.stepLength,
     maxSteps: params.shape.maxSteps,
     minCurveLength: params.shape.minCurveLength,
@@ -610,6 +600,7 @@ function normalizeEngineParams(params: Readonly<FidenzaParams>): EngineRuntimePa
     boilAmount: params.rendering.boilAmount,
     texture: params.appearance.texture,
     paletteKey: params.appearance.paletteKey,
+    scalePreset: params.shape.scalePreset,
     sortByWidth: params.segmentation.sortByWidth,
     segmentMode: params.segmentation.segmentMode,
     segmentCountPerSide: params.segmentation.segmentCountPerSide,
@@ -647,242 +638,32 @@ export function createSketch(
 
   const sketch = (p: p5): void => {
     // --- Module-level state (closured) ---
-    let currentPalette: Palette | null = null;
-    let flowField: number[] = [];
-    let flowCols = 0;
-    let flowRows = 0;
+    let currentPalette: FidenzaPalette | null = null;
+    let currentBgHsl: FidenzaHslColor | null = null;
+    let computedField: ComputedField | null = null;
     const flowCellSize = 5;
     let curves: Curve[] = [];
     let spatialHash: SpatialHash | null = null;
 
-    // lerpAngle implemented locally — p5 doesn't expose this as an instance method
-    const lerpAngle = (a: number, b: number, t: number): number => {
-      let diff = b - a;
-      while (diff > p.PI) diff -= p.TWO_PI;
-      while (diff < -p.PI) diff += p.TWO_PI;
-      return a + diff * t;
-    };
-
-    // --- FIELD_DEFS must be defined inside the sketch closure to access `p` ---
-    const FIELD_DEFS: Record<FieldType, FieldDef> = {
-      perlin: {
-        name: 'Perlin Noise',
-        usesNoiseScale: true,
-        usesAngleMultiplier: true,
-        usesCenter: false,
-        fn: (x, y, fp) =>
-          p.noise(x * fp.noiseScale, y * fp.noiseScale) * p.PI * fp.angleMultiplier,
-      },
-      curl: {
-        name: 'Curl Noise',
-        usesNoiseScale: true,
-        usesAngleMultiplier: false,
-        usesCenter: false,
-        fn: (x, y, fp) => {
-          const s = fp.noiseScale;
-          const e = Math.max(5, Math.min(100, 0.05 / s));
-          const dPdy =
-            (p.noise(x * s, (y + e) * s) - p.noise(x * s, (y - e) * s)) /
-            (2 * e * s);
-          const dPdx =
-            (p.noise((x + e) * s, y * s) - p.noise((x - e) * s, y * s)) /
-            (2 * e * s);
-          const mag = Math.sqrt(dPdx * dPdx + dPdy * dPdy);
-          if (mag < 0.0005) return 0;
-          return p.atan2(-dPdx, dPdy);
-        },
-      },
-      vortex: {
-        name: 'Vortex',
-        usesNoiseScale: false,
-        usesAngleMultiplier: false,
-        usesCenter: true,
-        fn: (x, y, fp) => {
-          const cx = (fp.centerX ?? 0.5) * fp.canvasW;
-          const cy = (fp.centerY ?? 0.5) * fp.canvasH;
-          return p.atan2(y - cy, x - cx) + p.HALF_PI;
-        },
-      },
-      spiral: {
-        name: 'Spiral',
-        usesNoiseScale: false,
-        usesAngleMultiplier: false,
-        usesCenter: true,
-        noSingularities: true,
-        fn: (x, y, fp) => {
-          const cx = (fp.centerX ?? 0.5) * fp.canvasW;
-          const cy = (fp.centerY ?? 0.5) * fp.canvasH;
-          const ramp = fp.spiralRamp ?? fp.noiseScale ?? 0.001;
-          return p.atan2(y - cy, x - cx) + p.HALF_PI + p.dist(x, y, cx, cy) * ramp;
-        },
-      },
-      sinusoidal: {
-        name: 'Sinusoidal',
-        usesNoiseScale: false,
-        usesAngleMultiplier: false,
-        usesCenter: false,
-        fn: (x, y, fp) => {
-          const freq = (fp.frequency ?? fp.noiseScale ?? 0.001) * 10;
-          const phase = fp.phaseOffset ?? (fp.angleMultiplier ?? 0) * p.HALF_PI;
-          return p.atan2(
-            p.sin(x * freq + phase),
-            p.cos(y * freq * 0.8),
-          );
-        },
-      },
-      dipole: {
-        name: 'Dipole',
-        usesNoiseScale: false,
-        usesAngleMultiplier: false,
-        usesCenter: true,
-        usesCenter2: true,
-        fn: (x, y, fp) => {
-          const p1x = (fp.centerX ?? 0.33) * fp.canvasW;
-          const p1y = (fp.centerY ?? 0.5) * fp.canvasH;
-          const p2x = (fp.centerX2 ?? 0.67) * fp.canvasW;
-          const p2y = (fp.centerY2 ?? 0.5) * fp.canvasH;
-          const a1 = p.atan2(y - p1y, x - p1x);
-          const r1 = p.dist(x, y, p1x, p1y);
-          const a2 = p.atan2(y - p2y, x - p2x);
-          const r2 = p.dist(x, y, p2x, p2y);
-          const vx = p.cos(a1) / (r1 + 1) - p.cos(a2) / (r2 + 1);
-          const vy = p.sin(a1) / (r1 + 1) - p.sin(a2) / (r2 + 1);
-          return p.atan2(vy, vx);
-        },
-      },
-      perlinVortex: {
-        name: 'Perlin + Vortex',
-        usesNoiseScale: true,
-        usesAngleMultiplier: true,
-        usesCenter: true,
-        fn: (x, y, fp) => {
-          const cx = (fp.centerX ?? 0.5) * fp.canvasW;
-          const cy = (fp.centerY ?? 0.5) * fp.canvasH;
-          const noiseAngle =
-            p.noise(x * fp.noiseScale, y * fp.noiseScale) * p.PI * fp.angleMultiplier;
-          const vortexAngle = p.atan2(y - cy, x - cx) + p.HALF_PI;
-          const d =
-            p.dist(x, y, cx, cy) / (Math.min(fp.canvasW, fp.canvasH) * 0.5);
-          const blend = p.constrain(d, 0, 1);
-          const vx =
-            p.cos(vortexAngle) * (1 - blend) + p.cos(noiseAngle) * blend;
-          const vy =
-            p.sin(vortexAngle) * (1 - blend) + p.sin(noiseAngle) * blend;
-          return p.atan2(vy, vx);
-        },
-      },
-      domainWarp: {
-        name: 'Domain Warp',
-        usesNoiseScale: true,
-        usesAngleMultiplier: true,
-        usesCenter: false,
-        usesWarpAmount: true,
-        fn: (x, y, fp) => {
-          const s = fp.noiseScale;
-          const w = fp.warpAmount ?? 200;
-          const wx = p.noise(x * s + 1000, y * s) * w;
-          const wy = p.noise(x * s, y * s + 1000) * w;
-          return p.noise((x + wx) * s, (y + wy) * s) * p.PI * fp.angleMultiplier;
-        },
-      },
-      streamFunction: {
-        name: 'Stream Function',
-        usesNoiseScale: true,
-        usesAngleMultiplier: false,
-        usesCenter: false,
-        fn: (x, y, fp) => {
-          const s = fp.noiseScale;
-          const vx = -p.sin(x * s) * p.sin(y * s);
-          const vy = -p.cos(x * s) * p.cos(y * s);
-          if (Math.abs(vx) < 0.001 && Math.abs(vy) < 0.001) return 0;
-          return p.atan2(vy, vx);
-        },
-      },
-      ridged: {
-        name: 'Ridged Noise',
-        usesNoiseScale: true,
-        usesAngleMultiplier: true,
-        usesCenter: false,
-        fn: (x, y, fp) => {
-          const ridge =
-            1 -
-            Math.abs(
-              p.noise(x * fp.noiseScale, y * fp.noiseScale) * 2 - 1,
-            );
-          return ridge * p.PI * fp.angleMultiplier;
-        },
-      },
-      cylinder: {
-        name: 'Cylinder Flow',
-        usesNoiseScale: false,
-        usesAngleMultiplier: false,
-        usesCenter: true,
-        usesObstacleRadius: true,
-        fn: (x, y, fp) => {
-          const cx = (fp.centerX ?? 0.5) * fp.canvasW;
-          const cy = (fp.centerY ?? 0.5) * fp.canvasH;
-          const R = (fp.obstacleRadius ?? 0.15) * Math.min(fp.canvasW, fp.canvasH);
-          const dx = x - cx;
-          const dy = y - cy;
-          const r2 = dx * dx + dy * dy;
-          const R2 = R * R;
-          if (r2 < R2 * 1.02) return p.atan2(dy, dx) + p.HALF_PI;
-          const r4 = r2 * r2;
-          const factor = R2 / r4;
-          const vx = 1 - factor * (dx * dx - dy * dy);
-          const vy = factor * 2 * dx * dy;
-          return p.atan2(vy, vx);
-        },
-      },
-      beltrami: {
-        name: 'Beltrami',
-        usesNoiseScale: true,
-        usesAngleMultiplier: true,
-        usesCenter: false,
-        fn: (x, y, fp) => {
-          const s = fp.noiseScale;
-          const B = fp.angleMultiplier;
-          const vx = p.cos(x * s) + B * p.sin(y * s);
-          const vy = B * p.sin(x * s) + B * p.cos(y * s);
-          if (Math.abs(vx) < 0.001 && Math.abs(vy) < 0.001) return 0;
-          return p.atan2(vy, vx);
-        },
-      },
-      custom: {
-        name: 'Custom Formula',
-        usesNoiseScale: false,
-        usesAngleMultiplier: false,
-        usesCenter: false,
-        fn: (x, y, fp) => {
-          if (!fp.formula) return 0;
-          return evalFormula(
-            fp.formula,
-            x, y,
-            (nx, ny, nz) => p.noise(nx, ny ?? 0, nz ?? 0),
-            (x1, y1, x2, y2) => p.dist(x1, y1, x2, y2),
-          );
-        },
-      },
-      constant: {
-        name: 'Constant Angle',
-        usesNoiseScale: false,
-        usesAngleMultiplier: false,
-        usesCenter: false,
-        noSingularities: true,
-        fn: (_x, _y, fp) => fp.angle ?? 0,
-      },
-    };
+    // FieldEvalContext — wraps p5 noise/dist for the shared flowfield module
+    const makeFieldCtx = (): FieldEvalContext => ({
+      canvasW: ps.canvasWidth,
+      canvasH: ps.canvasHeight,
+      noise: (x, y, z) => p.noise(x, y ?? 0, z ?? 0),
+      dist: (x1, y1, x2, y2) => p.dist(x1, y1, x2, y2),
+    });
 
     // --- Color helpers ---
 
-    function getPalette(key: string): Palette {
-      return coreGetPalette(key);
+    function getPalette(key: string): FidenzaPalette {
+      if (key === 'luxeDerived') return buildLuxeDerivedPalette(() => p.random());
+      return getFidenzaPalette(key);
     }
 
-    function resolveBackground(palette: Palette): string {
-      return palette.pickBackgroundFn
-        ? palette.pickBackgroundFn(ps.seed)
-        : palette.background;
+    function resolveBackground(palette: FidenzaPalette): string {
+      const hsl = palette.pickBackground(ps.scalePreset ?? 'medium', () => p.random());
+      currentBgHsl = hsl;
+      return hslToCss(hsl);
     }
 
     function assignSegmentRanges(curve: Curve): void {
@@ -911,103 +692,32 @@ export function createSketch(
     }
 
     function buildRenderChunks(curve: Curve): RenderChunk[] {
+      const outlined = ps.renderMode === 'outline';
       return curve.segmentRanges.map((range, index) => ({
         ...range,
         color: resolveColorFromSamples(
           currentPalette!,
           curve.segmentColorSamples[index] ?? [],
+          currentBgHsl,
+          curve.width,
+          outlined,
         ),
       }));
     }
 
     // --- Flow Field ---
 
-    function buildLayeredFunction(): (x: number, y: number) => number {
-      const layers = ps.fieldLayers;
-      if (!layers || layers.length === 0) {
-        return (_x, _y) => 0;
-      }
-      return (x: number, y: number) => {
-        let vx = 0;
-        let vy = 0;
-        for (const layer of layers) {
-          const fieldDef = FIELD_DEFS[layer.type as FieldType];
-          if (!fieldDef) continue;
-          const fp: FieldParams = {
-            canvasW: ps.canvasWidth,
-            canvasH: ps.canvasHeight,
-            noiseScale: layer.noiseScale || 0.001,
-            angleMultiplier: layer.angleMultiplier || 2,
-            angle: layer.angle ?? 0,
-            spiralRamp: layer.spiralRamp ?? 0.001,
-            frequency: layer.frequency ?? 0.001,
-            phaseOffset: layer.phaseOffset ?? 0,
-            centerX: layer.centerX ?? 0.5,
-            centerY: layer.centerY ?? 0.5,
-            centerX2: layer.centerX2 ?? 0.67,
-            centerY2: layer.centerY2 ?? 0.5,
-            warpAmount: layer.warpAmount,
-            obstacleRadius: layer.obstacleRadius,
-            formula: layer.formula,
-          };
-          const angle = fieldDef.fn(x, y, fp);
-          vx += p.cos(angle) * layer.weight;
-          vy += p.sin(angle) * layer.weight;
-        }
-        return p.atan2(vy, vx);
-      };
-    }
-
     function computeFlowField(): void {
-      flowCols = Math.ceil(ps.canvasWidth / flowCellSize) + 1;
-      flowRows = Math.ceil(ps.canvasHeight / flowCellSize) + 1;
-      flowField = new Array(flowCols * flowRows) as number[];
-
-      const fieldFn = buildLayeredFunction();
-
-      for (let row = 0; row < flowRows; row++) {
-        for (let col = 0; col < flowCols; col++) {
-          const x = col * flowCellSize;
-          const y = row * flowCellSize;
-          let angle = fieldFn(x, y);
-          if (!isFinite(angle)) angle = 0;
-          flowField[col + row * flowCols] = angle;
-        }
-      }
+      const layeredFn = buildLayeredFn(ps.fieldLayers, makeFieldCtx());
+      computedField = buildField(layeredFn, ps.canvasWidth, ps.canvasHeight, flowCellSize);
+      if (ps.symmetryMode !== 'none') applySymmetry(computedField, ps.symmetryMode);
     }
 
     function getFlowAngle(x: number, y: number): number {
-      const gx = x / flowCellSize;
-      const gy = y / flowCellSize;
-
-      let col0 = p.floor(gx);
-      let row0 = p.floor(gy);
-      let col1 = col0 + 1;
-      let row1 = row0 + 1;
-
-      col0 = Math.max(0, Math.min(col0, flowCols - 1));
-      col1 = Math.max(0, Math.min(col1, flowCols - 1));
-      row0 = Math.max(0, Math.min(row0, flowRows - 1));
-      row1 = Math.max(0, Math.min(row1, flowRows - 1));
-
-      const fx = gx - Math.floor(gx);
-      const fy = gy - Math.floor(gy);
-
-      const a00 = flowField[col0 + row0 * flowCols] ?? 0;
-      const a10 = flowField[col1 + row0 * flowCols] ?? 0;
-      const a01 = flowField[col0 + row1 * flowCols] ?? 0;
-      const a11 = flowField[col1 + row1 * flowCols] ?? 0;
-
-      const top = lerpAngle(a00, a10, fx);
-      const bottom = lerpAngle(a01, a11, fx);
-      let angle = lerpAngle(top, bottom, fy);
-
-      if (ps.angleDivisor > 0) {
-        const quantum = p.PI / ps.angleDivisor;
-        angle = Math.round(angle / quantum) * quantum;
-      }
-
-      return angle;
+      if (!computedField) return 0;
+      const { angle: sampledAngle, speed } = sampleField(computedField, x, y);
+      const modifiers = { ...defaultIntegrationModifiers(), quantizeSteps: ps.angleDivisor };
+      return applyIntegrationModifiers(sampledAngle, speed, ps.stepLength, modifiers, 0).angle;
     }
 
     // --- Debug Visualization ---
@@ -2205,9 +1915,7 @@ export function createSketch(
 
     function fieldHasNoSingularities(): boolean {
       return ps.fieldLayers.every(
-        (l: FieldLayer) =>
-          FIELD_DEFS[l.type as FieldType] &&
-          FIELD_DEFS[l.type as FieldType]!.noSingularities === true,
+        (l: FieldLayer) => FIELD_TYPE_FLAGS[l.type as FieldType]?.noSingularities === true,
       );
     }
 

@@ -25,7 +25,6 @@ const baseTraits: FidenzaTraits = {
   angles: 'curved',
   rendering: 'standard',
   spiral: 'no',
-  density: 'medium',
   margin: 'no',
   collision: 'noOverlap',
   palette: 'luxe',
@@ -51,7 +50,6 @@ describe('encodeSeed / decodeSeed', () => {
     expect(decoded.angles).toBe('curved');
     expect(decoded.rendering).toBe('standard');
     expect(decoded.spiral).toBe('no');
-    expect(decoded.density).toBe('medium');
     expect(decoded.margin).toBe('no');
     expect(decoded.collision).toBe('noOverlap');
     expect(decoded.palette).toBe('luxe');
@@ -66,7 +64,6 @@ describe('encodeSeed / decodeSeed', () => {
       angles: 'sharp',
       rendering: 'outlined',
       spiral: 'yes',
-      density: 'highAF',
       margin: 'yes',
       collision: 'anywhereGoes',
       palette: 'darkLifestyle',
@@ -79,7 +76,6 @@ describe('encodeSeed / decodeSeed', () => {
     expect(decoded.angles).toBe('sharp');
     expect(decoded.rendering).toBe('outlined');
     expect(decoded.spiral).toBe('yes');
-    expect(decoded.density).toBe('highAF');
     expect(decoded.margin).toBe('yes');
     expect(decoded.collision).toBe('anywhereGoes');
     expect(decoded.palette).toBe('darkLifestyle');
@@ -89,7 +85,7 @@ describe('encodeSeed / decodeSeed', () => {
 
   it('produces a known bit pattern for specific traits', () => {
     // scale=small(000), turbulence=low(00), angles=curved(0), rendering=standard(00),
-    // spiral=no(0), density=low(00), margin=no(0), collision=noOverlap(00),
+    // spiral=no(0), margin=no(0), collision=noOverlap(00),
     // palette=luxe(00000), entropy=0
     const traits: FidenzaTraits = {
       scale: 'small',
@@ -97,7 +93,6 @@ describe('encodeSeed / decodeSeed', () => {
       angles: 'curved',
       rendering: 'standard',
       spiral: 'no',
-      density: 'low',
       margin: 'no',
       collision: 'noOverlap',
       palette: 'luxe',
@@ -143,7 +138,8 @@ describe('entropy helpers', () => {
   it('replaceEntropy changes only entropy bits', () => {
     const original = encodeSeed(baseTraits, 0);
     const replaced = replaceEntropy(original, 1);
-    const traitMask = ((1 << 19) - 1) | (0x3 << 30);
+    // Trait bits: 0–16; entropy bits: 17–27; version bits: 28–29
+    const traitMask = ((1 << 17) - 1) | (0x3 << 28);
 
     expect(replaced & traitMask).toBe(original & traitMask);
     expect(extractEntropy(replaced)).toBe(1);
@@ -154,15 +150,15 @@ describe('entropy helpers', () => {
 
 describe('decodeSeed edge cases', () => {
   it('palette slots 14-31 decode as luxe', () => {
-    // Manually set palette bits 18-14 to 14 (01110)
-    const seed = 14 << 14; // all other bits 0 = scale:small, turb:low, etc.
+    // Palette bits are now at 12–16; slot 14 = 01110 shifted to bit 12
+    const seed = 14 << 12;
     const decoded = decodeSeed(seed);
     expect(decoded.palette).toBe('luxe');
   });
 
   it('collision bit pattern 11 decodes as noOverlap', () => {
-    // Set collision bits 13-12 to 11 (=3)
-    const seed = 3 << 12;
+    // Collision bits are now at 10–11; pattern 11 (=3) → noOverlap alias
+    const seed = 3 << 10;
     const decoded = decodeSeed(seed);
     expect(decoded.collision).toBe('noOverlap');
   });
@@ -176,21 +172,10 @@ describe('decodeSeed edge cases', () => {
 });
 
 describe('normalizeTraits', () => {
-  it('forces sharp angles for superBlocks', () => {
-    expect(
-      normalizeTraits({
-        ...baseTraits,
-        rendering: 'superBlocks',
-        angles: 'curved',
-        entropy: 321,
-        version: 0,
-      }),
-    ).toMatchObject({
-      rendering: 'superBlocks',
-      angles: 'sharp',
-      entropy: 321,
-      version: 0,
-    });
+  it('is a pass-through — no cross-trait overrides', () => {
+    // superBlocks no longer forces sharp angles (collection data disproves coupling)
+    const input = { ...baseTraits, rendering: 'superBlocks', angles: 'curved', entropy: 321, version: 0 };
+    expect(normalizeTraits(input)).toEqual(input);
   });
 });
 
@@ -272,19 +257,17 @@ describe('traitsToParams', () => {
     expect(params.shape?.fieldLayers[0]!.type).toBe('spiral');
   });
 
-  it('superBlocks forces sharp angles and super-block segmentation', () => {
+  it('superBlocks uses singleBody segmentation (monoChunk) without forcing sharp angles', () => {
+    // On-chain "Super Blocks" = original monoChunk (singleBody). Does NOT force sharp.
     const params = traitsToParams({
       ...baseTraits,
       rendering: 'superBlocks',
       angles: 'curved',
       entropy: 0,
     });
-    expect(params.rendering?.angleDivisor).toBe(5);
-    expect(params.shape?.shapeAngles).toBe('sharp');
-    expect(params.segmentation?.segmentMode).toBe('superBlocks');
-    expect(params.segmentation?.segmentCountPerSide).toBe(2);
-    expect(params.segmentation?.centerBodyBias).toBeCloseTo(0.8);
-    expect(params.segmentation?.segmentSymmetry).toBeCloseTo(0.85);
+    expect(params.rendering?.angleDivisor).toBe(0);      // curved → no quantisation
+    expect(params.shape?.shapeAngles).toBe('curved');    // not forced sharp
+    expect(params.segmentation?.segmentMode).toBe('singleBody');
   });
 
   it('standard rendering uses solid render mode with standard segmentation', () => {
@@ -309,12 +292,15 @@ describe('traitsToParams', () => {
     expect(params.rendering?.brushBoil).toBeCloseTo(0.2);
   });
 
-  it('maps density correctly', () => {
-    const low = traitsToParams({ ...baseTraits, density: 'low', entropy: 0 });
-    expect(low.shape?.maxSpawnAttempts).toBe(1000);
+  it('scale drives density — jumbo uses high spawn attempts, microUniform uses highAF', () => {
+    const jumbo = traitsToParams({ ...baseTraits, scale: 'jumbo', entropy: 0 });
+    expect(jumbo.shape?.maxSpawnAttempts).toBe(8000);
 
-    const highAF = traitsToParams({ ...baseTraits, density: 'highAF', entropy: 0 });
-    expect(highAF.shape?.maxSpawnAttempts).toBe(20000);
+    const micro = traitsToParams({ ...baseTraits, scale: 'microUniform', entropy: 0 });
+    expect(micro.shape?.maxSpawnAttempts).toBe(20000);
+
+    const medium = traitsToParams({ ...baseTraits, scale: 'medium', entropy: 0 });
+    expect(medium.shape?.maxSpawnAttempts).toBe(4000);
   });
 
   it('maps margin=yes to borderWidth 75', () => {
@@ -357,7 +343,8 @@ describe('traitsToParams', () => {
     expect(curved.shape?.shapeAngles).toBe('curved');
     expect(sharp.shape?.shapeAngles).toBe('sharp');
     expect(curved.rendering?.angleDivisor).toBe(0);
-    expect(sharp.rendering?.angleDivisor).toBe(5);
+    // Original quantises to pi(0.2) = 36° steps → angleDivisor = 10
+    expect(sharp.rendering?.angleDivisor).toBe(10);
     expect(withoutSeed(curved.segmentation)).toEqual(withoutSeed(sharp.segmentation));
     expect(withoutSeed(curved.appearance)).toEqual(withoutSeed(sharp.appearance));
     expect(curved.shape?.fieldLayers).toEqual(sharp.shape?.fieldLayers);
@@ -389,7 +376,6 @@ describe('traitsToParams', () => {
       scale: 'large',
       rendering: 'standard',
       spiral: 'yes',
-      density: 'high',
       margin: 'yes',
       palette: 'rad',
       entropy: 0,
@@ -401,7 +387,6 @@ describe('traitsToParams', () => {
         scale: 'large',
         rendering: 'standard',
         spiral: 'yes',
-        density: 'high',
         margin: 'yes',
         palette: 'rad',
       },
@@ -425,7 +410,7 @@ describe('round-trip seed preservation', () => {
       baseTraits,
       { ...baseTraits, scale: 'jumbo', turbulence: 'high', palette: 'partyTime' },
       { ...baseTraits, rendering: 'superBlocks', collision: 'relaxed', margin: 'yes' },
-      { ...baseTraits, scale: 'uniform', density: 'highAF', spiral: 'yes' },
+      { ...baseTraits, scale: 'uniform', spiral: 'yes' },
     ];
     const testEntropies = [0, 1, 1024, 2047];
     for (const traits of testTraits) {
@@ -493,13 +478,12 @@ describe('EXPLORE_WEIGHTS', () => {
     'angles',
     'rendering',
     'spiral',
-    'density',
     'margin',
     'collision',
     'palette',
   ];
 
-  it('has all 9 trait keys', () => {
+  it('has all 8 trait keys', () => {
     for (const key of TRAIT_KEYS) {
       expect(EXPLORE_WEIGHTS).toHaveProperty(key);
     }
@@ -531,13 +515,12 @@ describe('EXPLORE_TRAIT_META', () => {
     'angles',
     'rendering',
     'spiral',
-    'density',
     'margin',
     'collision',
     'palette',
   ];
 
-  it('has all 9 trait keys', () => {
+  it('has all 8 trait keys', () => {
     for (const key of TRAIT_KEYS) {
       expect(EXPLORE_TRAIT_META).toHaveProperty(key);
     }

@@ -13,6 +13,7 @@
     type FidenzaParams,
     type FidenzaRenderMode,
     type FieldLayer,
+    type SymmetryMode,
     FIELD_TYPES,
     FIELD_TYPE_SCHEMA,
     FIDENZA_PARAM_SCHEMA,
@@ -107,20 +108,28 @@
 
   function fieldTypeLabel(type: (typeof FIELD_TYPES)[number]): string {
     const labels: Record<(typeof FIELD_TYPES)[number], string> = {
-      perlin: 'Perlin Noise',
-      curl: 'Curl Noise',
-      vortex: 'Vortex',
-      spiral: 'Spiral',
-      sinusoidal: 'Sinusoidal',
-      dipole: 'Dipole',
-      perlinVortex: 'Perlin + Vortex',
-      domainWarp: 'Domain Warp',
-      streamFunction: 'Stream Function',
-      ridged: 'Ridged Noise',
-      cylinder: 'Cylinder Flow',
-      beltrami: 'Beltrami',
-      custom: 'Custom Formula',
-      constant: 'Constant Angle',
+      constant:          'Constant Angle',
+      perlin:            'Perlin Noise',
+      curl:              'Curl Noise',
+      vortex:            'Vortex',
+      spiral:            'Spiral',
+      sinusoidal:        'Sinusoidal',
+      dipole:            'Dipole',
+      perlinVortex:      'Perlin + Vortex',
+      domainWarp:        'Domain Warp',
+      streamFunction:    'Stream Function',
+      ridged:            'Ridged Noise',
+      cylinder:          'Cylinder Flow',
+      beltrami:          'Beltrami',
+      custom:            'Custom Formula',
+      fbm:               'fBM (Fractal)',
+      concentricRipples: 'Concentric Ripples',
+      julia:             'Julia / Mandelbrot',
+      nFoldLattice:      'N-Fold Lattice',
+      gravitationalLens: 'Gravitational Lens',
+      harmonicSeries:    'Harmonic Series',
+      phaseField:        'Phase Field',
+      phasePortrait:     'Phase Portrait',
     };
     return labels[type];
   }
@@ -422,6 +431,46 @@
             </Field>
           {/each}
 
+          {#if layer.type === 'julia'}
+            <Field label="Set type" labelAs="span">
+              {#snippet children(control)}
+                <SegmentedControl
+                  aria-labelledby={control.labelId}
+                  aria-describedby={control.describedBy}
+                  value={layer.variant || 'julia'}
+                  options={[
+                    { value: 'julia', label: 'Julia' },
+                    { value: 'mandelbrot', label: 'Mandelbrot' },
+                  ]}
+                  fullWidth
+                  onchange={(v) => {
+                    layer.variant = v;
+                  }}
+                />
+              {/snippet}
+            </Field>
+          {:else if layer.type === 'phasePortrait'}
+            <Field label="Variant" labelAs="span">
+              {#snippet children(control)}
+                <Select
+                  id={control.id}
+                  aria-labelledby={control.labelId}
+                  aria-describedby={control.describedBy}
+                  invalid={control.invalid}
+                  value={layer.variant || 'vanDerPol'}
+                  options={[
+                    { value: 'vanDerPol', label: 'Van der Pol' },
+                    { value: 'lorenz2d', label: 'Lorenz 2D' },
+                    { value: 'lotkaVolterra', label: 'Lotka-Volterra' },
+                  ]}
+                  onchange={(v) => {
+                    layer.variant = v;
+                  }}
+                />
+              {/snippet}
+            </Field>
+          {/if}
+
           {#if layer.type === 'custom'}
             <Field
               label="Formula"
@@ -483,6 +532,30 @@
               min={FIDENZA_PARAM_SCHEMA.angleDivisor.min}
               max={FIDENZA_PARAM_SCHEMA.angleDivisor.max}
               step={FIDENZA_PARAM_SCHEMA.angleDivisor.step}
+            />
+          {/snippet}
+        </Field>
+      </FieldGroup>
+
+      <FieldGroup label="Symmetry" variant="section">
+        <Field label="Mode" labelAs="span">
+          {#snippet children(control)}
+            <Select
+              id={control.id}
+              aria-labelledby={control.labelId}
+              aria-describedby={control.describedBy}
+              invalid={control.invalid}
+              value={store.shape.symmetryMode}
+              options={[
+                { value: 'none', label: 'None' },
+                { value: 'mirrorH', label: 'Mirror horizontal' },
+                { value: 'mirrorV', label: 'Mirror vertical' },
+                { value: 'radial4', label: 'Radial 4-fold' },
+                { value: 'rotational180', label: 'Rotational 180°' },
+              ] satisfies { value: SymmetryMode; label: string }[]}
+              onchange={(v) => {
+                store.shape.symmetryMode = v as SymmetryMode;
+              }}
             />
           {/snippet}
         </Field>

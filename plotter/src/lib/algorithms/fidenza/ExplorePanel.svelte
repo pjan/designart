@@ -27,7 +27,6 @@
     angles: 'Angles',
     rendering: 'Rendering',
     spiral: 'Spiral',
-    density: 'Density',
     margin: 'Margin',
     collision: 'Collision',
     palette: 'Palette',
@@ -94,7 +93,6 @@
     angles: 2,
     rendering: 2,
     spiral: 2,
-    density: 4,
     margin: 2,
     collision: 3,
     palette: 3,
@@ -104,7 +102,6 @@
     'palette',
     'rendering',
     'scale',
-    'density',
     'collision',
     'spiral',
     'turbulence',
@@ -112,7 +109,7 @@
     'margin',
   ];
   const groupedTopTraits: (keyof FidenzaTraits)[] = ['palette', 'rendering'];
-  const groupedMiddleTraits: (keyof FidenzaTraits)[] = ['scale', 'density', 'collision'];
+  const groupedMiddleTraits: (keyof FidenzaTraits)[] = ['scale', 'collision'];
   const groupedFlowTraits: (keyof FidenzaTraits)[] = ['spiral', 'turbulence', 'angles'];
   const groupedBottomTraits = traitOrder.filter(
     (traitKey) =>

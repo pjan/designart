@@ -1,11 +1,13 @@
 import LZString from 'lz-string';
 import type { FieldType, FieldLayer, FieldLayerMeta, NumericMeta } from '$lib/flowfield/layers.ts';
 import { FIELD_TYPES, FIELD_TYPE_SCHEMA, createDefaultLayer } from '$lib/flowfield/layers.ts';
+import type { SymmetryMode } from '$lib/flowfield/symmetry.ts';
 import { decodeSeed, normalizeTraits, traitsToParams } from './explore-spec.ts';
 
 // Re-export so all existing consumers (tests, engine, ExpertPanel) continue to work
 export type { FieldType, FieldLayer, FieldLayerMeta, NumericMeta };
 export { FIELD_TYPES, FIELD_TYPE_SCHEMA, createDefaultLayer };
+export type { SymmetryMode };
 
 // ─── Fidenza-specific types ───────────────────────────────────────────────────
 
@@ -41,6 +43,7 @@ export type TextureType =
 export interface FidenzaShapeState {
   seed: number;
   fieldLayers: FieldLayer[];
+  symmetryMode: SymmetryMode;
 
   scalePreset: FidenzaScalePreset;
   widthBucketValue: number;
@@ -236,6 +239,7 @@ export function createDefaultFidenzaDomains(
     shape: {
       seed,
       fieldLayers: [createDefaultFidenzaLayer('perlin')],
+      symmetryMode: 'none',
       scalePreset: 'medium',
       widthBucketValue: 30,
       turbulence: 'med',

@@ -21,24 +21,9 @@ export const FORMULA_CATEGORIES: FormulaCategory[] = [
     category: 'Classic',
     presets: [
       {
-        name: 'Perlin Flow',
-        formula: 'noise(x * 0.005, y * 0.005) * PI * 4',
-        description: 'Classic Perlin noise flow field. Smooth, organic curves with natural-looking turbulence.',
-      },
-      {
         name: 'Wave Interference',
         formula: 'sin(x * 0.01) + cos(y * 0.008)',
         description: 'Two perpendicular sine waves create a rippling interference pattern with diagonal flow channels.',
-      },
-      {
-        name: 'Vortex',
-        formula: 'atan2(y - 750, x - 750) + HALF_PI',
-        description: 'Pure rotation around the canvas centre. Curves flow in concentric circles.',
-      },
-      {
-        name: 'Spiral',
-        formula: 'atan2(y - 750, x - 750) + HALF_PI + dist(x, y, 750, 750) * 0.005',
-        description: 'Vortex with radial pull — curves spiral inward or outward.',
       },
       {
         name: 'Concentric Ripples',
@@ -100,11 +85,6 @@ export const FORMULA_CATEGORIES: FormulaCategory[] = [
         formula: '(function(){var ny=y-750,shear=ny>0?1:-1;return shear*HALF_PI+sin(x*0.008+abs(ny)*0.002)*cos(ny*0.015)*PI;}())',
         description: 'Two opposing flows with a rolling vortex chain along the boundary. The classic fluid instability seen in clouds.',
       },
-      {
-        name: 'Curl Noise',
-        formula: '(function(){var e=5,n1=noise((x+e)*0.003,y*0.003),n2=noise((x-e)*0.003,y*0.003),n3=noise(x*0.003,(y+e)*0.003),n4=noise(x*0.003,(y-e)*0.003);return atan2(-(n1-n2),n3-n4);}())',
-        description: 'Divergence-free field from Perlin noise finite differences. Perfectly uniform curve density.',
-      },
     ],
   },
   {
@@ -113,7 +93,7 @@ export const FORMULA_CATEGORIES: FormulaCategory[] = [
       {
         name: 'Phyllotaxis',
         formula: 'atan2(y - 750, x - 750) + dist(x, y, 750, 750) * 0.00618',
-        description: 'Golden-angle spiral like sunflower seeds. Fibonacci spiral families emerge at different radii.',
+        description: 'Golden-angle spiral like sunflower seeds. Fibonacci spiral families emerge at different radii. Equivalent to the "spiral" field type with spiralRamp = 0.00618.',
       },
       {
         name: 'Reaction-Diffusion',
