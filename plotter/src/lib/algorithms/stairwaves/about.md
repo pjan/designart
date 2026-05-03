@@ -6,10 +6,10 @@ Stairwaves builds an image from stacked horizontal bands. Each band shares one c
 
 The pipeline is:
 
-1. Resolve trait-derived parameters, exact structural counts, palette data, and independent random domains.
+1. Resolve trait-derived parameters, target structural counts, palette data, and independent random domains.
 2. Build band boundaries from the bottom of the canvas upward.
 3. Assign each band a fill color and optional outline color.
-4. Generate hatch marks inside each band.
+4. Generate open hatch strokes inside each band.
 5. Generate shadow shapes anchored to the shared lower boundary of each band.
 6. Render the scene from a precomputed scene object to canvas or SVG.
 7. Add a frame and optional raster grain.
@@ -39,7 +39,7 @@ Stairwaves stores parameters in named domains. Those domains separate structural
 
 | Trait / Parameter Area | Domain | Role |
 | --- | --- | --- |
-| `waveCount`, `exactWaveCount`, `topMarginRatio`, `bottomMarginRatio` | `structure` | Sets the vertical stack. `exactWaveCount` is rounded and clamped to `2..21`; margins define the usable vertical range. |
+| `waveCount`, `targetWaveCount`, `topMarginRatio`, `bottomMarginRatio` | `structure` | Sets the vertical stack. `targetWaveCount` is rounded and clamped to `2..21`; margins define the usable vertical range. |
 | `turbulence`, `controlPointCount`, `noiseScale`, `noiseAmplitude`, `repairStrength` | `contour` | Controls how many x samples shape each contour and how strongly Perlin noise moves the next boundary upward. The `turbulence` trait initializes contour defaults; generation uses the numeric contour fields. |
 | `activePaletteName`, `sequenceOffset`, `preserveSandSeaSpecialCase` | `palette` | Selects the repeated color sequence, shifts band colors, chooses the frame color, and optionally applies the Sand & Sea low-count color shift. |
 | `enabled`, `weight` | `outline` | Adds a shared outline color around bands and redraws upper outlines after surface passes. |
@@ -47,7 +47,7 @@ Stairwaves stores parameters in named domains. Those domains separate structural
 | `frameThickness`, `grainAmount`, `grainBias`, `pixelDensity`, `background` | `material` | Controls the canvas background, frame stroke, raster pixel density, and final grain pass. |
 | `width`, `height` | `canvas` | Defines the coordinate space for all geometry. Defaults are based on a 1000 by 1000 design size. |
 
-The `waveCount` and `turbulence` labels are trait-level categories. In the scene generator, the effective values are `structure.exactWaveCount` and `contour.controlPointCount`.
+The `waveCount` and `turbulence` labels are trait-level categories. In the scene generator, the effective values are `structure.targetWaveCount` and `contour.controlPointCount`.
 
 ## Randomness In Brief
 
@@ -66,9 +66,9 @@ There is intentional coupling between wave count and surface density. Hatch and 
 
 ## 1. Resolving Counts, Colors, And Domains
 
-`generateStairwavesScene` starts by resolving palette colors, wave count, and control point count.
+`generateStairwavesScene` starts by resolving palette colors, target wave count, and control point count.
 
-`resolveWaveCount` rounds `structure.exactWaveCount` and clamps it to `2..21`. This value drives vertical spacing, repair behavior, hatch density, and shadow density. The older categorical `waveCount` value remains as trait metadata and as an initializer for exact counts, but it is not the value used by scene generation.
+`resolveTargetWaveCount` rounds `structure.targetWaveCount` and clamps it to `2..21`. This value drives vertical spacing, repair behavior, hatch density, and shadow density. The older categorical `waveCount` value remains as trait metadata and as an initializer for target counts, but it is not the value used by scene generation. The final rendered band array can include an extra top-coverage band, so this is a structural target rather than an exact output length.
 
 `resolveControlPointCount` rounds `contour.controlPointCount` and clamps it to `1..6`. This controls the number of x samples used for band boundaries and surface polygons. More control points create more frequent lateral changes; fewer control points produce broader, simpler steps.
 
@@ -93,6 +93,8 @@ The key output is an array of `StairwavesBand` objects:
 The first band uses the bottom of the canvas as its lower edge. Every later band copies the previous upper boundary, sorts it by x, and uses it as the lower edge. The generator avoids mutating earlier bands when it reverses boundary order for the next construction step.
 
 `xSamples` spreads points from `0` to `width * 1.05` in `width / controlPointCount` increments. The slight overrun gives curved paths enough information past the right edge, and duplicated edge points at `x = 0` and near the right side help the filled shape close cleanly.
+
+Band boundaries are read through sorted boundary samplers. That keeps interpolation stable even when construction temporarily reverses a previous boundary before using it as the next lower edge.
 
 ## 3. Generating Noisy Upper Contours
 
@@ -125,19 +127,22 @@ When outlines are enabled, one outline color is selected from the active palette
 
 ## 5. Generating Hatches
 
-`generateHatches` creates stroked surface polygons for every band except the bottom band. It samples between the band's `upper` and `lower` contours at the same x positions used by the main structure.
+`generateHatches` creates open stroked contours for every band except the bottom band. It samples between the band's `upper` and `lower` contours on a denser x-grid than the main band geometry, so hatch strokes can stay smooth even when the structural contours use only a few control points.
 
 For each hatch pass:
 
 1. Sample the top and bottom y values of the band at each x.
-2. Choose two random y positions inside the middle 80 percent of that vertical span.
-3. Use the smaller y value as the top contour and the larger y value as the bottom contour.
-4. Close the two contours into one polygon-like path.
-5. Stroke the path with a color mixed from the outline color and the band fill.
+2. Choose a base relative position inside the band.
+3. Add a small per-stroke slope, so the line can drift upward or downward across the band.
+4. Add low-frequency Perlin drift to that relative position, giving the stroke a slow hand-drawn wander.
+5. Convert each relative position back to a point between the band's upper and lower boundaries.
+6. Smooth the contour with a Gaussian path smoother.
+7. Warp the y coordinate with a scalar-field noise sampler for small stroke irregularity.
+8. Clip the result to the band span and emit open stroke segments.
 
 The hatch count is based on `hatchDensity / waveCount`, with a small random density variation per band. That keeps texture proportional to the number of layers.
 
-Hatches are stored as `StairwavesSurfacePolygon` records with `stroke`, `alpha`, and `strokeWeight`. They do not fill the band; they add thin internal surface marks.
+Hatches are stored as `StairwavesSurfacePolygon` records with `closed: false`, `stroke`, `alpha`, and `strokeWeight`. They do not fill the band; they add thin internal surface marks that follow the wave contours while drifting enough to overlap and feel less mechanically parallel.
 
 ## 6. Generating Shadows
 
@@ -156,7 +161,7 @@ The scene stores `background`, `frameColor`, `frameThickness`, `grainAmount`, `g
 
 The frame is drawn last as a rectangle stroke around the canvas. Its color comes from the active palette's border colors, while its thickness comes from the material domain. This means the border can change without recomputing the underlying bands.
 
-The canvas renderer applies grain after all vector drawing. It reads pixel data, samples the `material.grain` stream, and shifts each pixel channel by:
+The canvas renderer applies grain after all vector drawing. It reads pixel data into the shared raster buffer format, samples the `material.grain` stream, clamps each channel through shared raster utilities, and shifts each pixel channel by:
 
 ```ts
 shift = grainAmount * random() + grainBias
@@ -175,10 +180,10 @@ Generation produces a `StairwavesScene` intermediate representation before anyth
 | `frameColor`, `frameThickness` | Final border stroke. |
 | `grainAmount`, `grainBias`, `pixelDensity` | Canvas raster material settings. |
 | `bands` | Filled stair-wave polygons with color and optional outline data. |
-| `hatches` | Stroked surface polygons associated with a band index. |
+| `hatches` | Open stroked hatch contours associated with a band index. |
 | `shadows` | Filled shadow polygons associated with a band index. |
 
-Canvas and SVG rendering use the same scene data. Curves are converted to cubic Bezier paths with a Catmull-Rom-style segment calculation, so the point-based contours render as smooth continuous bands.
+Canvas and SVG rendering use the same scene data and the same path-command pipeline. Curves are converted to cubic Bezier paths with a Catmull-Rom-style segment calculation, so the point-based contours render as smooth continuous bands in both outputs.
 
 The draw order is band-local:
 
@@ -202,7 +207,7 @@ Stairwaves stays coherent because every visual layer refers back to the same sha
 | Perlin-offset contours | Each layer has organic variation while preserving a clear horizontal stack. |
 | Repair near the top edge | The stack covers the canvas without obvious holes or stray caps. |
 | Palette sequence by band index | Color changes follow the same vertical rhythm as the geometry. |
-| Hatch sampling between band boundaries | Surface marks stay inside the layer they describe. |
+| Hatch sampling between band boundaries | Surface marks stay inside the layer they describe while following the same wave language. |
 | Shadow anchoring on lower boundaries | Ledges and steps read from the actual band geometry. |
 | Final frame and grain | The vector construction receives a consistent material finish. |
 

@@ -79,6 +79,7 @@ export type ModuleLabColorRamp = 'grayscale' | 'blueRed' | 'terrain' | 'ink';
 export type ModuleLabMathCurve = MathCurveKind;
 export type ModuleLabGeometryMode =
   | 'vec2'
+  | 'vec3'
   | 'angle'
   | 'bezier'
   | 'boolean'

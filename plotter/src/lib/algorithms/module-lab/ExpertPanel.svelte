@@ -461,6 +461,7 @@
     description?: string;
   }> = [
     { value: 'vec2', label: 'Vec2', description: 'Object-based 2D vector helpers' },
+    { value: 'vec3', label: 'Vec3', description: '3D vectors, bases, planes, bounds, and intersections' },
     {
       value: 'angle',
       label: 'Angle',
@@ -2396,7 +2397,7 @@
           {/snippet}
         </Field>
 
-        {#if store.geometry.mode === 'vec2'}
+        {#if store.geometry.mode === 'vec2' || store.geometry.mode === 'vec3'}
           <Field
             label="Vector A x"
             description="X component for the primary input vector."
@@ -2482,7 +2483,7 @@
           </Field>
         {/if}
 
-        {#if store.geometry.mode === 'vec2' || store.geometry.mode === 'angle'}
+        {#if store.geometry.mode === 'vec2' || store.geometry.mode === 'vec3' || store.geometry.mode === 'angle'}
           <Field
             label="Origin x"
             description="Normalized horizontal placement of the preview origin."
@@ -3123,7 +3124,7 @@
       variant="section"
     >
       <ChipSelectorControlGroup chipSize={96}>
-        {#if store.geometry.mode === 'vec2' || store.geometry.mode === 'angle'}
+        {#if store.geometry.mode === 'vec2' || store.geometry.mode === 'vec3' || store.geometry.mode === 'angle'}
           <ChipSelectorControl bind:checked={store.geometry.showBasis} label="Basis vectors" />
         {/if}
         {#if store.geometry.mode === 'vec2'}

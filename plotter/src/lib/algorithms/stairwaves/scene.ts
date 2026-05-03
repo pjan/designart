@@ -1,5 +1,10 @@
-import { createPerlinNoise } from '$lib/scalarfield';
+import { createPerlinNoise, createScalarField, warpPolyline } from '$lib/scalarfield';
 import { createRandomRoot } from '$lib/random';
+import { hexToRgb255, interpolateHex, normalizeHex as normalizeColorHex } from '$lib/color';
+import type { HexColor } from '$lib/color';
+import { clipPolylineToFillRegion } from '$lib/fills';
+import type { FillRegion } from '$lib/fills';
+import { smoothPolyline } from '$lib/paths';
 import type { StairwavesParams } from './params.ts';
 import { cloneStairwavesPalette } from './palettes.ts';
 import { STAIRWAVES_RANDOM_STREAMS } from './random-streams.ts';
@@ -10,7 +15,26 @@ export interface Point {
 }
 
 interface BoundaryPoint extends Point {
-  adjust: number;
+  repairCount: number;
+}
+
+interface BoundarySampler<TPoint extends Point> {
+  readonly points: TPoint[];
+  exactPointAt(x: number): TPoint | null;
+  yAt(x: number): number | null;
+}
+
+interface ContourRepairInput {
+  y: number;
+  x: number;
+  lastGeneratedY: number;
+  previousRepairCount: number;
+  bandIndex: number;
+  waveCount: number;
+  width: number;
+  height: number;
+  controlPointCount: number;
+  repairStrength: number;
 }
 
 export interface StairwavesBand {
@@ -30,6 +54,7 @@ export interface StairwavesSurfacePolygon {
   stroke?: string;
   alpha: number;
   strokeWeight?: number;
+  closed?: boolean;
 }
 
 export interface StairwavesScene {
@@ -58,67 +83,207 @@ function modulo(index: number, length: number): number {
   return ((index % length) + length) % length;
 }
 
-function normalizeHex(hex: string): string {
-  return hex.startsWith('#') ? hex : `#${hex}`;
-}
-
-function hexToRgb(hex: string): { r: number; g: number; b: number } {
-  const clean = normalizeHex(hex).replace('#', '');
-  const full =
-    clean.length === 3
-      ? clean
-          .split('')
-          .map((part) => `${part}${part}`)
-          .join('')
-      : clean.slice(0, 6).padEnd(6, '0');
-  return {
-    r: Number.parseInt(full.slice(0, 2), 16),
-    g: Number.parseInt(full.slice(2, 4), 16),
-    b: Number.parseInt(full.slice(4, 6), 16),
-  };
+function normalizeHex(hex: string): HexColor {
+  return normalizeColorHex(hex) ?? '#ffffff';
 }
 
 export function rgba(hex: string, alpha: number): string {
-  const { r, g, b } = hexToRgb(hex);
+  const [r, g, b] = hexToRgb255(hex) ?? [255, 255, 255];
   return `rgba(${r}, ${g}, ${b}, ${clamp(alpha, 0, 255) / 255})`;
 }
 
 export function mixHex(start: string, end: string, t: number): string {
-  const a = hexToRgb(start);
-  const b = hexToRgb(end);
-  const toHex = (value: number) =>
-    Math.round(clamp(value, 0, 255))
-      .toString(16)
-      .padStart(2, '0');
-  return `#${toHex(lerp(a.r, b.r, t))}${toHex(lerp(a.g, b.g, t))}${toHex(lerp(a.b, b.b, t))}`;
+  return interpolateHex(normalizeHex(start), normalizeHex(end), t, { space: 'srgb' });
 }
 
-function yAtBoundary(boundary: readonly Point[], x: number): number | null {
-  if (boundary.length === 0) return null;
-  const exact = boundary.find((point) => Math.abs(point.x - x) < 0.001);
-  if (exact) return exact.y;
-  const sorted = [...boundary].sort((a, b) => a.x - b.x);
-  for (let index = 0; index < sorted.length - 1; index += 1) {
-    const a = sorted[index];
-    const b = sorted[index + 1];
-    if (!a || !b) continue;
-    if (x >= a.x && x <= b.x) {
-      const span = b.x - a.x || 1;
-      return lerp(a.y, b.y, (x - a.x) / span);
+function createBoundarySampler<TPoint extends Point>(
+  boundary: readonly TPoint[],
+): BoundarySampler<TPoint> {
+  const points = [...boundary].sort((a, b) => a.x - b.x);
+  return {
+    points,
+    exactPointAt(x: number): TPoint | null {
+      return points.find((point) => Math.abs(point.x - x) < 0.001) ?? null;
+    },
+    yAt(x: number): number | null {
+      if (points.length === 0) return null;
+      const exact = this.exactPointAt(x);
+      if (exact) return exact.y;
+      for (let index = 0; index < points.length - 1; index += 1) {
+        const a = points[index];
+        const b = points[index + 1];
+        if (!a || !b) continue;
+        if (x >= a.x && x <= b.x) {
+          const span = b.x - a.x || 1;
+          return lerp(a.y, b.y, (x - a.x) / span);
+        }
+      }
+      const first = points[0];
+      const last = points[points.length - 1];
+      if (!first || !last) return null;
+      return x < first.x ? first.y : last.y;
+    },
+  };
+}
+
+function sortedBoundary<TPoint extends Point>(boundary: readonly TPoint[]): TPoint[] {
+  return createBoundarySampler(boundary).points;
+}
+
+function sampleBandY(
+  samplers: { top: BoundarySampler<Point>; bottom: BoundarySampler<Point> },
+  x: number,
+  location: 'top' | 'bottom',
+): number {
+  return samplers[location].yAt(x) ?? 0;
+}
+
+function pointBounds(points: readonly Point[]): {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+} {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const point of points) {
+    minX = Math.min(minX, point.x);
+    minY = Math.min(minY, point.y);
+    maxX = Math.max(maxX, point.x);
+    maxY = Math.max(maxY, point.y);
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+function bandClipRegion(band: StairwavesBand): FillRegion {
+  const bounds = pointBounds(band.polygon);
+  return {
+    kind: 'aabb',
+    bounds: {
+      minX: bounds.minX,
+      minY: bounds.minY,
+      maxX: bounds.maxX,
+      maxY: bounds.maxY,
+    },
+  };
+}
+
+function isInsideBandSpan(
+  samplers: { top: BoundarySampler<Point>; bottom: BoundarySampler<Point> },
+  point: Point,
+  tolerance: number,
+): boolean {
+  const top = sampleBandY(samplers, point.x, 'top');
+  const bottom = sampleBandY(samplers, point.x, 'bottom');
+  return (
+    point.y >= Math.min(top, bottom) - tolerance &&
+    point.y <= Math.max(top, bottom) + tolerance
+  );
+}
+
+function mergeClippedLines(
+  lines: readonly { readonly points: readonly Point[]; readonly width?: number }[],
+  tolerance: number,
+): Array<{ points: Point[]; width?: number }> {
+  const merged: Array<{ points: Point[]; width?: number }> = [];
+  for (const line of lines) {
+    if (line.points.length === 0) continue;
+    const first = line.points[0];
+    if (!first) continue;
+    const current = merged[merged.length - 1];
+    const last = current?.points[current.points.length - 1];
+    if (current && last && Math.hypot(last.x - first.x, last.y - first.y) <= tolerance) {
+      current.points.push(...line.points.slice(1).map((point) => ({ x: point.x, y: point.y })));
+    } else {
+      merged.push({
+        points: line.points.map((point) => ({ x: point.x, y: point.y })),
+        width: line.width,
+      });
     }
   }
-  const first = sorted[0];
-  const last = sorted[sorted.length - 1];
-  if (!first || !last) return null;
-  return x < first.x ? first.y : last.y;
+  return merged;
 }
 
-function boundaryPointAt(boundary: readonly BoundaryPoint[], x: number): BoundaryPoint | null {
-  return boundary.find((point) => Math.abs(point.x - x) < 0.001) ?? null;
+function clampPointsToBandSpan(
+  samplers: { top: BoundarySampler<Point>; bottom: BoundarySampler<Point> },
+  points: readonly Point[],
+): Point[] {
+  return points.map((point) => {
+    const top = sampleBandY(samplers, point.x, 'top');
+    const bottom = sampleBandY(samplers, point.x, 'bottom');
+    return {
+      x: point.x,
+      y: clamp(point.y, Math.min(top, bottom), Math.max(top, bottom)),
+    };
+  });
 }
 
-function sampleBandY(band: StairwavesBand, x: number, location: 'top' | 'bottom'): number {
-  return yAtBoundary(location === 'top' ? band.upper : band.lower, x) ?? 0;
+function handDrawnHatchContour(
+  contour: readonly Point[],
+  seed: number,
+  amount: number,
+  scale: number,
+): Point[] {
+  const zeroField = createScalarField({ type: 'constant', value: 0 });
+  const yNoise = createScalarField({
+    type: 'noise',
+    noiseType: 'perlin',
+    seed,
+    outputRange: 'signedUnit',
+  });
+  return warpPolyline(contour, zeroField, {
+    axis: 'xy',
+    ySampler: yNoise,
+    amount,
+    scale,
+    preserveEndpoints: true,
+  }).map((point) => ({ x: point.x, y: point.y }));
+}
+
+function createBandBoundarySamplers(band: StairwavesBand): {
+  top: BoundarySampler<Point>;
+  bottom: BoundarySampler<Point>;
+} {
+  return {
+    top: createBoundarySampler(band.upper),
+    bottom: createBoundarySampler(band.lower),
+  };
+}
+
+export function sampleStairwavesBoundaryY(boundary: readonly Point[], x: number): number | null {
+  return createBoundarySampler(boundary).yAt(x);
+}
+
+function assertFiniteBoundary(boundary: readonly Point[], label: string): void {
+  for (const [index, point] of boundary.entries()) {
+    if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) {
+      throw new Error(`${label} contains a non-finite point at index ${index}`);
+    }
+  }
+}
+
+function assertFiniteSurface(surface: readonly Point[], label: string): void {
+  for (const [index, point] of surface.entries()) {
+    if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) {
+      throw new Error(`${label} contains a non-finite point at index ${index}`);
+    }
+  }
+}
+
+function assertFiniteSceneGeometry(scene: Pick<StairwavesScene, 'bands' | 'hatches' | 'shadows'>): void {
+  for (const band of scene.bands) {
+    assertFiniteBoundary(band.upper, `band ${band.index} upper boundary`);
+    assertFiniteBoundary(band.lower, `band ${band.index} lower boundary`);
+    assertFiniteBoundary(band.polygon, `band ${band.index} polygon`);
+  }
+  for (const [index, hatch] of scene.hatches.entries()) {
+    assertFiniteSurface(hatch.points, `hatch ${index}`);
+  }
+  for (const [index, shadow] of scene.shadows.entries()) {
+    assertFiniteSurface(shadow.points, `shadow ${index}`);
+  }
 }
 
 function xSamples(width: number, controlPointCount: number): number[] {
@@ -129,8 +294,54 @@ function xSamples(width: number, controlPointCount: number): number[] {
   return samples;
 }
 
+function hatchXSamples(width: number, controlPointCount: number): number[] {
+  const count = Math.max(48, controlPointCount * 16);
+  const maxX = width * 1.05;
+  return Array.from({ length: count }, (_, index) => (maxX * index) / Math.max(1, count - 1));
+}
+
 function bandFillColor(colors: readonly string[], index: number, offset: number): string {
   return normalizeHex(colors[modulo(index + offset, colors.length)] ?? '#ffffff');
+}
+
+function applyContourRepair(input: ContourRepairInput): { y: number; repairCount: number } {
+  const repairInfluence = clamp(input.repairStrength, 0, 1);
+  const repairReach = clamp(input.repairStrength, 0, 2);
+  if (input.previousRepairCount !== 0 || repairReach <= 0) {
+    return { y: input.y, repairCount: 0 };
+  }
+
+  const unit = input.height / 30;
+  const sideRepairX = input.x === 0 || input.x > input.width - (input.width / input.controlPointCount) * 1.05;
+  let y = input.y;
+  let repairCount = 0;
+  const repairTo = (target: number): void => {
+    y = lerp(y, target, repairInfluence);
+    repairCount += 1;
+  };
+
+  if (y >= input.lastGeneratedY) {
+    if (y > unit * 0.2 && y < unit * 2.5 * repairReach && sideRepairX) {
+      repairTo(input.waveCount < 8 ? unit * -1 : 0);
+    }
+
+    const repairThresholdMultiplier = (input.waveCount < 11 ? 2 : 1.5) * repairReach;
+    if (y > unit * 0.2 && y < repairThresholdMultiplier * unit) {
+      repairTo(input.waveCount > 7 ? unit * -0.1 : unit * -1);
+    }
+  } else if (input.waveCount < 8) {
+    if (y > 0 && y < unit * 1.5 * repairReach) {
+      repairTo(unit * 2);
+    }
+  } else if (input.waveCount < 17 && y > 0 && y < unit * 1.1 * repairReach) {
+    repairTo(unit * 1.2);
+  }
+
+  if (input.bandIndex === input.waveCount && y > 0) {
+    repairTo(-0.2 * input.height);
+  }
+
+  return { y, repairCount };
 }
 
 function generateUpperBoundary(params: {
@@ -150,13 +361,10 @@ function generateUpperBoundary(params: {
   const noise = createPerlinNoise(params.noiseSeed);
   const points: BoundaryPoint[] = [];
   const xs = xSamples(params.width, params.controlPointCount);
+  const lowerSampler = createBoundarySampler(params.lowerBoundary);
   const bandHeight = Math.max(1, params.maxY - params.minY);
   const scale = params.width / 1000;
   let lastGeneratedY = 0;
-  const repairInfluence = clamp(params.repairStrength, 0, 1);
-  const repairReach = clamp(params.repairStrength, 0, 2);
-  const repairTo = (current: number, target: number): number =>
-    lerp(current, target, repairInfluence);
 
   for (const x of xs) {
     const sampleX = (x / Math.max(1, scale)) * 0.025 * params.noiseScale;
@@ -165,60 +373,38 @@ function generateUpperBoundary(params: {
         noise.sample(sampleX * 2.13 + 19.7, params.bandIndex * 0.71 + 4.3) * 0.55) /
       1.55;
     const sample = clamp(0.5 + (rawSample - 0.5) * 1.9, 0, 1);
-    const matchedPrevious = boundaryPointAt(params.lowerBoundary, x);
+    const matchedPrevious = lowerSampler.exactPointAt(x);
     const scheduledY = lerp(params.minY, params.maxY, sample);
     let y = scheduledY;
-    let adjust = 0;
+    let repairCount = 0;
 
     if (matchedPrevious) {
       const maxOffset = (2.5 * params.height) / params.waveCount;
       y = matchedPrevious.y - sample * maxOffset * params.noiseAmplitude;
 
-      if (matchedPrevious.adjust === 0 && repairReach > 0) {
-        const repairThresholdMultiplier = (params.waveCount < 11 ? 2 : 1.5) * repairReach;
-        if (y >= lastGeneratedY) {
-          if (
-            y > (params.height / 30) * 0.2 &&
-            y < (params.height / 30) * 2.5 * repairReach &&
-            (x === 0 || x > params.width - (params.width / params.controlPointCount) * 1.05)
-          ) {
-            y = repairTo(y, params.waveCount < 8 ? (params.height / 30) * -1 : 0);
-            adjust += 1;
-          }
-          if (
-            y > (params.height / 30) * 0.2 &&
-            y < repairThresholdMultiplier * (params.height / 30)
-          ) {
-            y = repairTo(
-              y,
-              params.waveCount > 7 ? (params.height / 30) * -0.1 : (params.height / 30) * -1,
-            );
-            adjust += 1;
-          }
-        } else if (params.waveCount < 8) {
-          if (y > 0 && y < (params.height / 30) * 1.5 * repairReach) {
-            y = repairTo(y, (params.height / 30) * 2);
-            adjust += 1;
-          }
-        } else if (params.waveCount < 17 && y > 0 && y < (params.height / 30) * 1.1 * repairReach) {
-          y = repairTo(y, (params.height / 30) * 1.2);
-          adjust += 1;
-        }
-
-        if (params.bandIndex === params.waveCount && y > 0) {
-          y = repairTo(y, -0.2 * params.height);
-          adjust += 1;
-        }
-      }
+      const repaired = applyContourRepair({
+        y,
+        x,
+        lastGeneratedY,
+        previousRepairCount: matchedPrevious.repairCount,
+        bandIndex: params.bandIndex,
+        waveCount: params.waveCount,
+        width: params.width,
+        height: params.height,
+        controlPointCount: params.controlPointCount,
+        repairStrength: params.repairStrength,
+      });
+      y = repaired.y;
+      repairCount = repaired.repairCount;
     } else {
       y = clamp(y, params.minY - bandHeight * 0.2, params.maxY);
     }
 
     lastGeneratedY = y;
-    points.push({ x, y, adjust });
+    points.push({ x, y, repairCount });
 
     if (x === 0 || x > 0.95 * params.width) {
-      points.push({ x, y, adjust });
+      points.push({ x, y, repairCount });
     }
   }
 
@@ -274,7 +460,7 @@ function generateBands(
     });
     const lower =
       lowerBoundary.length > 0
-        ? [...lowerBoundary].sort((a, b) => a.x - b.x)
+        ? sortedBoundary(lowerBoundary)
         : [
             { x: 0, y: height },
             { x: width, y: height },
@@ -316,39 +502,75 @@ function generateHatches(
   );
   const hatches: StairwavesSurfacePolygon[] = [];
   for (const band of bands.slice(1)) {
+    const samplers = createBandBoundarySamplers(band);
     const sourceDensity = rng.float(
       Math.max(0, params.surface.hatchDensity - 80),
       Math.max(0, params.surface.hatchDensity + 120),
     );
     const count = Math.max(0, Math.ceil(sourceDensity / Math.max(1, waveCount)));
+    if (count === 0) continue;
+    const stroke = mixHex(band.outline ?? '#ffffff', band.fill, 0.8);
+    const region = bandClipRegion(band);
+    const xs = hatchXSamples(params.canvas.width, controlPointCount);
+
     for (let pass = 0; pass < count; pass += 1) {
-      const topContour: Point[] = [];
-      const bottomContour: Point[] = [];
-      const xs = xSamples(params.canvas.width, controlPointCount);
+      const contour: Point[] = [];
+      const t = (pass + rng.float(0.15, 0.85)) / Math.max(1, count);
+      const localJitter = rng.float(-0.035, 0.035);
+      const baseInsetT = clamp(0.08 + (t + localJitter) * 0.84, 0.08, 0.92);
+      const driftSlope = rng.float(-0.14, 0.14);
+      const driftNoise = createScalarField({
+        type: 'noise',
+        noiseType: 'perlin',
+        seed: rng.int(0, 0x7fffffff),
+        frequency: rng.float(0.004, 0.01),
+        outputRange: 'signedUnit',
+      });
+      const driftNoiseAmount = rng.float(0.012, 0.045);
       for (const x of xs) {
-        const top = sampleBandY(band, x, 'top');
-        const bottom = sampleBandY(band, x, 'bottom');
+        const top = sampleBandY(samplers, x, 'top');
+        const bottom = sampleBandY(samplers, x, 'bottom');
         const minY = Math.min(top, bottom);
         const maxY = Math.max(top, bottom);
-        const span = Math.abs(bottom - top);
-        const y1 = rng.float(minY + 0.1 * span, maxY - 0.1 * span);
-        const y2 = rng.float(minY + 0.1 * span, maxY - 0.1 * span);
-        const hatchTop = Math.min(y1, y2);
-        const hatchBottom = Math.max(y1, y2);
-        topContour.push({ x, y: hatchTop });
-        bottomContour.push({ x, y: hatchBottom });
-        if (x === 0) {
-          topContour.push({ x, y: hatchTop });
-          bottomContour.push({ x, y: hatchBottom });
-        }
+        const centeredX = x / Math.max(1, params.canvas.width) - 0.5;
+        const insetT = clamp(
+          baseInsetT + driftSlope * centeredX + driftNoise.sample(x, pass * 31.7) * driftNoiseAmount,
+          0.06,
+          0.94,
+        );
+        contour.push({ x, y: lerp(minY, maxY, insetT) });
       }
-      hatches.push({
-        bandIndex: band.index,
-        points: [...topContour, ...bottomContour.reverse()],
-        stroke: mixHex(band.outline ?? '#ffffff', band.fill, 0.8),
-        alpha: params.surface.hatchAlpha,
-        strokeWeight: 0.12 * (params.canvas.width / 1000),
+      const smoothedContour = smoothPolyline(contour, {
+        kernel: 'gaussian',
+        gaussianSigma: 1.25,
+        iterations: 2,
       });
+      const handDrawnContour = handDrawnHatchContour(
+        smoothedContour,
+        rng.int(0, 0x7fffffff),
+        rng.float(0.85, 2.4) * (params.canvas.width / 1000),
+        rng.float(0.012, 0.026),
+      );
+
+      const clipped = clipPolylineToFillRegion(handDrawnContour, region, {
+        step: Math.max(1, params.canvas.width / 220),
+        minSegmentLength: params.canvas.width * 0.01,
+        shortenBy: params.canvas.width * 0.001,
+        accept: (point) => isInsideBandSpan(samplers, point, params.canvas.width * 0.01),
+        role: 'stairwaves-hatch',
+        width: 0.12 * (params.canvas.width / 1000),
+      });
+      const merged = mergeClippedLines(clipped, params.canvas.width / 180);
+      for (const line of merged) {
+        hatches.push({
+          bandIndex: band.index,
+          points: clampPointsToBandSpan(samplers, line.points),
+          stroke,
+          alpha: params.surface.hatchAlpha,
+          strokeWeight: line.width ?? 0.12 * (params.canvas.width / 1000),
+          closed: false,
+        });
+      }
     }
   }
   return hatches;
@@ -369,6 +591,7 @@ function generateShadows(
   const alphaMin = Math.min(params.surface.shadowAlphaMin, params.surface.shadowAlphaMax);
   const alphaMax = Math.max(params.surface.shadowAlphaMin, params.surface.shadowAlphaMax);
   for (const band of bands.slice(1)) {
+    const samplers = createBandBoundarySamplers(band);
     const count = Math.max(0, Math.ceil(params.surface.shadowDensity / Math.max(1, waveCount)));
     for (let pass = 0; pass < count; pass += 1) {
       rng.float(alphaMin, alphaMax + 5);
@@ -378,8 +601,8 @@ function generateShadows(
       const bottomContour: Point[] = [];
       const xs = xSamples(params.canvas.width, controlPointCount);
       for (const x of xs) {
-        const anchor = sampleBandY(band, x, 'bottom');
-        const upper = sampleBandY(band, x, 'top');
+        const anchor = sampleBandY(samplers, x, 'bottom');
+        const upper = sampleBandY(samplers, x, 'top');
         const span = Math.abs(anchor - upper);
         const shadowBottom = unevenSurface
           ? rng.float(anchor, anchor + 0.15 * span)
@@ -407,10 +630,9 @@ function generateShadows(
   return shadows;
 }
 
-function resolveWaveCount(params: Readonly<StairwavesParams>, paletteName: string): number {
-  void paletteName;
-  const exact = Math.max(1, Math.round(params.structure.exactWaveCount));
-  return clamp(exact, 2, 21);
+function resolveTargetWaveCount(params: Readonly<StairwavesParams>): number {
+  const target = Math.max(1, Math.round(params.structure.targetWaveCount));
+  return clamp(target, 2, 21);
 }
 
 function resolveControlPointCount(params: Readonly<StairwavesParams>): number {
@@ -432,7 +654,7 @@ function resolvePaletteColors(params: Readonly<StairwavesParams>): {
   if (
     palette.name === 'Sand & Sea' &&
     params.palette.preserveSandSeaSpecialCase &&
-    resolveWaveCount(params, palette.name) <= 7
+    resolveTargetWaveCount(params) <= 7
   ) {
     palette.colors = palette.colors.map(
       (_, index) => palette.colors[index + 1] ?? palette.colors[0] ?? '#ffffff',
@@ -449,11 +671,11 @@ function resolvePaletteColors(params: Readonly<StairwavesParams>): {
 
 export function generateStairwavesScene(params: Readonly<StairwavesParams>): StairwavesScene {
   const palette = resolvePaletteColors(params);
-  const waveCount = resolveWaveCount(params, String(params.palette.activePaletteName));
+  const waveCount = resolveTargetWaveCount(params);
   const controlPointCount = resolveControlPointCount(params);
   const bands = generateBands(params, waveCount, controlPointCount, palette.colors);
   const unevenSurface = resolveUnevenSurface(params, waveCount);
-  return {
+  const scene = {
     width: params.canvas.width,
     height: params.canvas.height,
     background: params.material.background,
@@ -466,4 +688,6 @@ export function generateStairwavesScene(params: Readonly<StairwavesParams>): Sta
     hatches: generateHatches(params, bands, waveCount, controlPointCount),
     shadows: generateShadows(params, bands, unevenSurface, waveCount, controlPointCount),
   };
+  assertFiniteSceneGeometry(scene);
+  return scene;
 }

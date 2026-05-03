@@ -1,4 +1,5 @@
 import LZString from 'lz-string';
+import { clamp, clampInt } from '$lib/math';
 import { KEEPSAKES_PALETTE_NAMES, type KeepsakesPalette } from './palettes.ts';
 
 export const KEEPSAKES_SHAPES = [
@@ -9,6 +10,7 @@ export const KEEPSAKES_SHAPES = [
   'Uncut',
   'Cut',
   'Sculpted',
+  'Crystal',
 ] as const;
 export type KeepsakesShape = (typeof KEEPSAKES_SHAPES)[number];
 
@@ -254,20 +256,102 @@ function isValidPayload(value: unknown): value is SerializedPayload {
   );
 }
 
+function oneOf<T extends readonly string[]>(value: unknown, values: T, fallback: T[number]): T[number] {
+  return typeof value === 'string' && (values as readonly string[]).includes(value) ? value as T[number] : fallback;
+}
+
+function finiteNumber(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
+function finiteBoolean(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback;
+}
+
+function seedValue(value: unknown, fallback: number): number {
+  return clampInt(finiteNumber(value, fallback), 0, 0xffff_ffff);
+}
+
+function numberValue(value: unknown, fallback: number, min: number, max: number): number {
+  return clamp(finiteNumber(value, fallback), min, max);
+}
+
+function integerValue(value: unknown, fallback: number, min: number, max: number): number {
+  return clampInt(finiteNumber(value, fallback), min, max);
+}
+
+function paletteNameValue(value: unknown, fallback: string): string {
+  return typeof value === 'string' && KEEPSAKES_PALETTE_NAMES.includes(value) ? value : fallback;
+}
+
 function mergeWithDefaults(raw: unknown): SerializedKeepsakesParams {
   const baseline = createDefaultKeepsakesDomains();
   if (!isPlainObject(raw)) return baseline;
+  const structure = isPlainObject(raw['structure']) ? raw['structure'] : {};
+  const condition = isPlainObject(raw['condition']) ? raw['condition'] : {};
+  const essence = isPlainObject(raw['essence']) ? raw['essence'] : {};
+  const palette = isPlainObject(raw['palette']) ? raw['palette'] : {};
+  const residue = isPlainObject(raw['residue']) ? raw['residue'] : {};
+  const material = isPlainObject(raw['material']) ? raw['material'] : {};
+  const canvas = isPlainObject(raw['canvas']) ? raw['canvas'] : {};
+  const strokeWeightMin = numberValue(material['strokeWeightMin'], baseline.material.strokeWeightMin, 0, 4);
+  const strokeWeightMax = Math.max(
+    strokeWeightMin,
+    numberValue(material['strokeWeightMax'], baseline.material.strokeWeightMax, 0, 6),
+  );
   return {
-    structure: { ...baseline.structure, ...(isPlainObject(raw['structure']) ? raw['structure'] : {}) },
-    condition: { ...baseline.condition, ...(isPlainObject(raw['condition']) ? raw['condition'] : {}) },
-    essence: { ...baseline.essence, ...(isPlainObject(raw['essence']) ? raw['essence'] : {}) },
-    palette: { ...baseline.palette, ...(isPlainObject(raw['palette']) ? raw['palette'] : {}) },
-    residue: { ...baseline.residue, ...(isPlainObject(raw['residue']) ? raw['residue'] : {}) },
-    material: { ...baseline.material, ...(isPlainObject(raw['material']) ? raw['material'] : {}) },
-    canvas: { ...baseline.canvas, ...(isPlainObject(raw['canvas']) ? raw['canvas'] : {}) },
+    structure: {
+      seed: seedValue(structure['seed'], baseline.structure.seed),
+      shape: oneOf(structure['shape'], KEEPSAKES_SHAPES, baseline.structure.shape),
+      gridSize: integerValue(structure['gridSize'], baseline.structure.gridSize, 8, 120),
+      cellSize: numberValue(structure['cellSize'], baseline.structure.cellSize, 1, 100),
+      cameraRotateX: numberValue(structure['cameraRotateX'], baseline.structure.cameraRotateX, -360, 360),
+      cameraRotateY: numberValue(structure['cameraRotateY'], baseline.structure.cameraRotateY, -360, 360),
+      cameraRotateZ: numberValue(structure['cameraRotateZ'], baseline.structure.cameraRotateZ, -360, 360),
+      drawFromZPlane: finiteBoolean(structure['drawFromZPlane'], baseline.structure.drawFromZPlane),
+    },
+    condition: {
+      seed: seedValue(condition['seed'], baseline.condition.seed),
+      mode: oneOf(condition['mode'], KEEPSAKES_CONDITIONS, baseline.condition.mode),
+      erosionThreshold: numberValue(condition['erosionThreshold'], baseline.condition.erosionThreshold, 0, 1),
+      excavationCount: integerValue(condition['excavationCount'], baseline.condition.excavationCount, 0, 8),
+    },
+    essence: {
+      seed: seedValue(essence['seed'], baseline.essence.seed),
+      style: oneOf(essence['style'], KEEPSAKES_ESSENCES, baseline.essence.style),
+      distribution: oneOf(essence['distribution'], KEEPSAKES_DISTRIBUTIONS, baseline.essence.distribution),
+      layerScale: numberValue(essence['layerScale'], baseline.essence.layerScale, 0.05, 4),
+      noiseAmount: numberValue(essence['noiseAmount'], baseline.essence.noiseAmount, 0, 1_000),
+      normalJitter: numberValue(essence['normalJitter'], baseline.essence.normalJitter, 0, 1),
+    },
+    palette: {
+      seed: seedValue(palette['seed'], baseline.palette.seed),
+      activePaletteName: paletteNameValue(palette['activePaletteName'], baseline.palette.activePaletteName),
+      reverseAccents: finiteBoolean(palette['reverseAccents'], baseline.palette.reverseAccents),
+    },
+    residue: {
+      seed: seedValue(residue['seed'], baseline.residue.seed),
+      density: oneOf(residue['density'], KEEPSAKES_DENSITIES, baseline.residue.density),
+      intensity: oneOf(residue['intensity'], KEEPSAKES_INTENSITIES, baseline.residue.intensity),
+      radiation: oneOf(residue['radiation'], KEEPSAKES_RADIATIONS, baseline.residue.radiation),
+      enabled: finiteBoolean(residue['enabled'], baseline.residue.enabled),
+    },
+    material: {
+      seed: seedValue(material['seed'], baseline.material.seed),
+      strokeBlend: numberValue(material['strokeBlend'], baseline.material.strokeBlend, 0, 1),
+      strokeWeightMin,
+      strokeWeightMax,
+      surfaceGrain: numberValue(material['surfaceGrain'], baseline.material.surfaceGrain, 0, 1),
+    },
+    canvas: {
+      width: integerValue(canvas['width'], baseline.canvas.width, 1, 8_000),
+      height: integerValue(canvas['height'], baseline.canvas.height, 1, 8_000),
+      border: numberValue(canvas['border'], baseline.canvas.border, 0, 1_000),
+      pixelDensity: numberValue(canvas['pixelDensity'], baseline.canvas.pixelDensity, 1, 4),
+    },
     exploreSeed:
-      typeof raw['exploreSeed'] === 'number' || raw['exploreSeed'] === null
-        ? raw['exploreSeed']
+      (typeof raw['exploreSeed'] === 'number' && Number.isFinite(raw['exploreSeed'])) || raw['exploreSeed'] === null
+        ? raw['exploreSeed'] === null ? null : Math.max(0, Math.floor(raw['exploreSeed']))
         : baseline.exploreSeed,
   };
 }

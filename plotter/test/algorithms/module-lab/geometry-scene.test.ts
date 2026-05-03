@@ -7,7 +7,7 @@ import { buildGeometryScene } from '../../../src/lib/algorithms/module-lab/scene
 import { polygonSetArea, triangleMeshArea } from '../../../src/lib/geometry';
 
 describe('module-lab geometry scene', () => {
-  it.each<ModuleLabGeometryMode>(['vec2', 'angle', 'bezier', 'boolean', 'triangulation'])(
+  it.each<ModuleLabGeometryMode>(['vec2', 'vec3', 'angle', 'bezier', 'boolean', 'triangulation'])(
     'builds scene data for %s mode',
     (mode) => {
       const params = createModuleLabParams();
@@ -21,6 +21,19 @@ describe('module-lab geometry scene', () => {
       expect(scene.stats[0]).toBe(`mode: ${mode}`);
     },
   );
+
+  it('uses public 3D geometry functions for vec3 mode fixtures', () => {
+    const params = createModuleLabParams();
+    params.scene = 'geometry';
+    params.geometry.mode = 'vec3';
+
+    const scene = buildGeometryScene(params);
+
+    expect(scene.vec3?.basis.right).toBeDefined();
+    expect(scene.vec3?.boxPlanes).toHaveLength(6);
+    expect(scene.vec3?.rayBox.points.length).toBeGreaterThan(0);
+    expect(scene.rows.some((row) => row.label === 'rayAABB3 hits')).toBe(true);
+  });
 
   it('uses public polygon boolean functions for boolean mode fixtures', () => {
     const params = createModuleLabParams();

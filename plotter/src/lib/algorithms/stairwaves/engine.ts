@@ -3,7 +3,14 @@ import type { Point, StairwavesScene, StairwavesSurfacePolygon } from './scene.t
 import { generateStairwavesScene, rgba } from './scene.ts';
 import type { StairwavesParams } from './params.ts';
 import { createRandomRoot } from '$lib/random';
+import { clampByte, rgbaBufferFromImageData, rgbaBufferToImageData } from '$lib/rasterfx';
 import { STAIRWAVES_RANDOM_STREAMS } from './random-streams.ts';
+
+type StairwavesPathCommand =
+  | { kind: 'moveTo'; point: Point }
+  | { kind: 'lineTo'; point: Point }
+  | { kind: 'bezierCurveTo'; c1: Point; c2: Point; point: Point }
+  | { kind: 'closePath' };
 
 function escapeAttr(value: string): string {
   return value
@@ -17,12 +24,11 @@ function lineToPoint(point: Point): string {
   return `L ${point.x.toFixed(3)} ${point.y.toFixed(3)}`;
 }
 
-function catmullPathSegment(points: readonly Point[]): string[] {
-  if (points.length === 0) return [];
-  const first = points[0];
-  if (!first) return [];
-  if (points.length === 1) return [lineToPoint(first)];
-  const commands: string[] = [];
+function appendCatmullPathCommands(
+  commands: StairwavesPathCommand[],
+  points: readonly Point[],
+): void {
+  if (points.length < 2) return;
   for (let index = 0; index < points.length - 1; index += 1) {
     const p0 = points[Math.max(0, index - 1)];
     const p1 = points[index];
@@ -37,82 +43,90 @@ function catmullPathSegment(points: readonly Point[]): string[] {
       x: p2.x - (p3.x - p1.x) / 6,
       y: p2.y - (p3.y - p1.y) / 6,
     };
-    commands.push(
-      `C ${c1.x.toFixed(3)} ${c1.y.toFixed(3)} ${c2.x.toFixed(3)} ${c2.y.toFixed(3)} ${p2.x.toFixed(3)} ${p2.y.toFixed(3)}`,
-    );
+    commands.push({ kind: 'bezierCurveTo', c1, c2, point: p2 });
   }
+}
+
+function curvePathCommands(points: readonly Point[], close = true): StairwavesPathCommand[] {
+  if (points.length === 0) return [];
+  const first = points[0];
+  if (!first) return [];
+  const commands: StairwavesPathCommand[] = [{ kind: 'moveTo', point: first }];
+  appendCatmullPathCommands(commands, points);
+  if (close && points.length > 1) commands.push({ kind: 'closePath' });
   return commands;
 }
 
-function curvePath(points: readonly Point[], close = true): string {
-  if (points.length === 0) return '';
-  const first = points[0];
-  if (!first) return '';
-  if (points.length === 1) return `M ${first.x.toFixed(3)} ${first.y.toFixed(3)}`;
-  const parts = [`M ${first.x.toFixed(3)} ${first.y.toFixed(3)}`];
-  parts.push(...catmullPathSegment(points));
-  if (close) parts.push('Z');
-  return parts.join(' ');
-}
-
-function drawCurveSegment(ctx: CanvasRenderingContext2D, points: readonly Point[]): void {
-  if (points.length < 2) return;
-  for (let index = 0; index < points.length - 1; index += 1) {
-    const p0 = points[Math.max(0, index - 1)];
-    const p1 = points[index];
-    const p2 = points[index + 1];
-    const p3 = points[Math.min(points.length - 1, index + 2)];
-    if (!p0 || !p1 || !p2 || !p3) continue;
-    ctx.bezierCurveTo(
-      p1.x + (p2.x - p0.x) / 6,
-      p1.y + (p2.y - p0.y) / 6,
-      p2.x - (p3.x - p1.x) / 6,
-      p2.y - (p3.y - p1.y) / 6,
-      p2.x,
-      p2.y,
-    );
-  }
-}
-
-function drawPath(ctx: CanvasRenderingContext2D, points: readonly Point[], close = true): void {
-  if (points.length === 0) return;
-  const first = points[0];
-  if (!first) return;
-  ctx.beginPath();
-  ctx.moveTo(first.x, first.y);
-  drawCurveSegment(ctx, points);
-  if (close) ctx.closePath();
-}
-
-function bandPathParts(upper: readonly Point[], lower: readonly Point[]): string {
+function bandPathCommands(upper: readonly Point[], lower: readonly Point[]): StairwavesPathCommand[] {
   const start = upper[0];
   const upperEnd = upper[upper.length - 1];
   const lowerRight = lower[lower.length - 1];
   const lowerLeft = lower[0];
-  if (!start || !upperEnd || !lowerRight || !lowerLeft) return '';
-  return [
-    `M ${start.x.toFixed(3)} ${start.y.toFixed(3)}`,
-    ...catmullPathSegment(upper),
-    lineToPoint(lowerRight),
-    ...catmullPathSegment([...lower].reverse()),
-    'Z',
-  ].join(' ');
+  if (!start || !upperEnd || !lowerRight || !lowerLeft) return [];
+  const commands: StairwavesPathCommand[] = [{ kind: 'moveTo', point: start }];
+  appendCatmullPathCommands(commands, upper);
+  commands.push({ kind: 'lineTo', point: lowerRight });
+  appendCatmullPathCommands(commands, [...lower].reverse());
+  commands.push({ kind: 'closePath' });
+  return commands;
+}
+
+function pathCommandsToSvg(commands: readonly StairwavesPathCommand[]): string {
+  return commands
+    .map((command) => {
+      if (command.kind === 'moveTo') {
+        return `M ${command.point.x.toFixed(3)} ${command.point.y.toFixed(3)}`;
+      }
+      if (command.kind === 'lineTo') return lineToPoint(command.point);
+      if (command.kind === 'bezierCurveTo') {
+        return `C ${command.c1.x.toFixed(3)} ${command.c1.y.toFixed(3)} ${command.c2.x.toFixed(3)} ${command.c2.y.toFixed(3)} ${command.point.x.toFixed(3)} ${command.point.y.toFixed(3)}`;
+      }
+      return 'Z';
+    })
+    .join(' ');
+}
+
+function drawPathCommands(ctx: CanvasRenderingContext2D, commands: readonly StairwavesPathCommand[]): void {
+  if (commands.length === 0) return;
+  ctx.beginPath();
+  for (const command of commands) {
+    if (command.kind === 'moveTo') {
+      ctx.moveTo(command.point.x, command.point.y);
+    } else if (command.kind === 'lineTo') {
+      ctx.lineTo(command.point.x, command.point.y);
+    } else if (command.kind === 'bezierCurveTo') {
+      ctx.bezierCurveTo(
+        command.c1.x,
+        command.c1.y,
+        command.c2.x,
+        command.c2.y,
+        command.point.x,
+        command.point.y,
+      );
+    } else {
+      ctx.closePath();
+    }
+  }
+}
+
+function drawCurvePath(ctx: CanvasRenderingContext2D, points: readonly Point[], close = true): void {
+  drawPathCommands(ctx, curvePathCommands(points, close));
 }
 
 function drawBandPath(ctx: CanvasRenderingContext2D, upper: readonly Point[], lower: readonly Point[]): void {
-  const start = upper[0];
-  const lowerRight = lower[lower.length - 1];
-  if (!start || !lowerRight) return;
-  ctx.beginPath();
-  ctx.moveTo(start.x, start.y);
-  drawCurveSegment(ctx, upper);
-  ctx.lineTo(lowerRight.x, lowerRight.y);
-  drawCurveSegment(ctx, [...lower].reverse());
-  ctx.closePath();
+  drawPathCommands(ctx, bandPathCommands(upper, lower));
+}
+
+export function stairwavesCurvePathD(points: readonly Point[], close = true): string {
+  return pathCommandsToSvg(curvePathCommands(points, close));
+}
+
+export function stairwavesBandPathD(upper: readonly Point[], lower: readonly Point[]): string {
+  return pathCommandsToSvg(bandPathCommands(upper, lower));
 }
 
 function drawSurfacePolygon(ctx: CanvasRenderingContext2D, polygon: StairwavesSurfacePolygon): void {
-  drawPath(ctx, polygon.points);
+  drawCurvePath(ctx, polygon.points, polygon.closed ?? true);
   if (polygon.fill) {
     ctx.fillStyle = rgba(polygon.fill, polygon.alpha);
     ctx.fill();
@@ -131,15 +145,16 @@ function applyGrain(
 ): void {
   if (scene.grainAmount <= 0) return;
   const image = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height);
+  const buffer = rgbaBufferFromImageData(image);
   const rng = createRandomRoot(seed, { algorithm: 'stairwaves.material' })
     .stream(STAIRWAVES_RANDOM_STREAMS.materialGrain);
-  for (let index = 0; index < image.data.length; index += 4) {
+  for (let index = 0; index < buffer.data.length; index += 4) {
     const shift = scene.grainAmount * rng.next() + scene.grainBias;
-    image.data[index] = Math.max(0, Math.min(255, (image.data[index] ?? 0) + shift));
-    image.data[index + 1] = Math.max(0, Math.min(255, (image.data[index + 1] ?? 0) + shift));
-    image.data[index + 2] = Math.max(0, Math.min(255, (image.data[index + 2] ?? 0) + shift));
+    buffer.data[index] = clampByte((buffer.data[index] ?? 0) + shift);
+    buffer.data[index + 1] = clampByte((buffer.data[index + 1] ?? 0) + shift);
+    buffer.data[index + 2] = clampByte((buffer.data[index + 2] ?? 0) + shift);
   }
-  ctx.putImageData(image, 0, 0);
+  ctx.putImageData(rgbaBufferToImageData(buffer), 0, 0);
 }
 
 function drawScene(
@@ -199,26 +214,26 @@ export function sceneToSvg(scene: StairwavesScene): string {
       ? ` stroke="${escapeAttr(band.outline)}" stroke-width="${band.outlineWeight.toFixed(3)}" stroke-linecap="round" stroke-linejoin="round"`
       : '';
     parts.push(
-      `<path d="${bandPathParts(band.upper, band.lower)}" fill="${escapeAttr(band.fill)}"${strokeAttrs}/>`,
+      `<path d="${stairwavesBandPathD(band.upper, band.lower)}" fill="${escapeAttr(band.fill)}"${strokeAttrs}/>`,
     );
 
     for (const hatch of scene.hatches) {
       if (hatch.bandIndex !== band.index) continue;
       parts.push(
-        `<path d="${curvePath(hatch.points)}" fill="none" stroke="${escapeAttr(hatch.stroke ?? '#ffffff')}" stroke-opacity="${(hatch.alpha / 255).toFixed(3)}" stroke-width="${(hatch.strokeWeight ?? 0.5).toFixed(3)}"/>`,
+        `<path d="${stairwavesCurvePathD(hatch.points, hatch.closed ?? true)}" fill="none" stroke="${escapeAttr(hatch.stroke ?? '#ffffff')}" stroke-opacity="${(hatch.alpha / 255).toFixed(3)}" stroke-width="${(hatch.strokeWeight ?? 0.5).toFixed(3)}"/>`,
       );
     }
 
     for (const shadow of scene.shadows) {
       if (shadow.bandIndex !== band.index) continue;
       parts.push(
-        `<path d="${curvePath(shadow.points)}" fill="${escapeAttr(shadow.fill ?? '#1A1E1E')}" fill-opacity="${(shadow.alpha / 255).toFixed(3)}"/>`,
+        `<path d="${stairwavesCurvePathD(shadow.points)}" fill="${escapeAttr(shadow.fill ?? '#1A1E1E')}" fill-opacity="${(shadow.alpha / 255).toFixed(3)}"/>`,
       );
     }
 
     if (band.index <= 1 || !band.outline || band.outlineWeight <= 0) continue;
     parts.push(
-      `<path d="${bandPathParts(band.upper, band.lower)}" fill="none" stroke="${escapeAttr(band.outline)}" stroke-width="${band.outlineWeight.toFixed(3)}" stroke-linecap="round" stroke-linejoin="round"/>`,
+      `<path d="${stairwavesBandPathD(band.upper, band.lower)}" fill="none" stroke="${escapeAttr(band.outline)}" stroke-width="${band.outlineWeight.toFixed(3)}" stroke-linecap="round" stroke-linejoin="round"/>`,
     );
   }
 

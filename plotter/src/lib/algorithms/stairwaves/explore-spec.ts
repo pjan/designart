@@ -135,7 +135,7 @@ function domainSeed(domain: string, entropy: number, values: readonly string[]):
   return deriveSeed(entropy, `stairwaves.${domain}:${values.join('|')}`);
 }
 
-function exactWaveCount(label: StairwavesWaveCount, rng: RandomStream): number {
+function targetWaveCount(label: StairwavesWaveCount, rng: RandomStream): number {
   if (label === 'Low') return rng.int(6, 7);
   if (label === 'Medium') return rng.int(8, 13);
   return rng.int(15, 21);
@@ -195,9 +195,9 @@ export function traitsToParams(
   params.material.seed = seeds.material;
 
   params.structure.waveCount = normalizedTraits.waveCount;
-  params.structure.exactWaveCount = exactWaveCount(normalizedTraits.waveCount, structureRng);
+  params.structure.targetWaveCount = targetWaveCount(normalizedTraits.waveCount, structureRng);
   if (normalizedTraits.palette === 'Sand & Sea') {
-    params.structure.exactWaveCount =
+    params.structure.targetWaveCount =
       normalizedTraits.waveCount === 'Low' ? 6 : normalizedTraits.waveCount === 'Medium' ? 8 : 16;
   }
   params.contour.turbulence = normalizedTraits.turbulence;

@@ -1,14 +1,22 @@
 import type {
+  AABB3,
+  Basis3,
   Circle,
   CubicBezier,
   DelaunayTriangulation,
+  Plane3,
   PolygonSet,
   Ray,
+  Ray3,
+  RayShape3Intersection,
   Rect,
   TriangleMesh,
   Vec2,
+  Vec3,
 } from '$lib/geometry';
 import {
+  aabb3ForShape,
+  aabb3Size,
   aabbToRect,
   angleClockwiseDistance,
   angleCounterClockwiseDistance,
@@ -28,6 +36,8 @@ import {
   clipPolygonToAABB,
   closestPointOnPolygon,
   convexHull,
+  basis3FromNormal,
+  orientedBoxPlanes3,
   polygonDifference,
   polygonArea,
   polygonContainsWithBoundary,
@@ -56,6 +66,7 @@ import {
   delaunayTriangulate,
   polygonUnion,
   polygonXor,
+  rayAABB3Intersection,
   steppedPolygon,
   vec2Add,
   vec2Angle,
@@ -72,6 +83,18 @@ import {
   vec2Reflect,
   vec2Rotate,
   vec2Scale,
+  vec3Add,
+  vec3AngleBetween,
+  vec3ClampLength,
+  vec3Cross,
+  vec3Dist,
+  vec3Dot,
+  vec3Length,
+  vec3Normalize,
+  vec3Project,
+  vec3Reflect,
+  vec3RotateAroundAxis,
+  vec3Scale,
 } from '$lib/geometry';
 import type { ModuleLabGeometryBooleanOperation, ModuleLabGeometryMode, ModuleLabGeometryTriangulationKind, ModuleLabParams } from '../params.ts';
 
@@ -95,6 +118,7 @@ export interface GeometrySceneData {
   rotatedEnd: Vec2;
   clampedEnd: Vec2;
   angle?: GeometryAngleSceneData;
+  vec3?: GeometryVec3SceneData;
   bezier?: GeometryBezierSceneData;
   boolean?: GeometryBooleanSceneData;
   triangulation?: GeometryTriangulationSceneData;
@@ -109,6 +133,34 @@ export interface GeometrySceneData {
 export interface GeometryAngleSceneData {
   angleAEnd: Vec2;
   angleBEnd: Vec2;
+}
+
+export interface GeometryVec3SceneData {
+  vectorA: Vec3;
+  vectorB: Vec3;
+  cross: Vec3;
+  normalizedA: Vec3;
+  projection: Vec3;
+  reflection: Vec3;
+  rotated: Vec3;
+  clamped: Vec3;
+  basis: Basis3;
+  boxAABB: AABB3;
+  boxPlanes: readonly Plane3[];
+  boxEdges: readonly [Vec2, Vec2][];
+  vectorAEnd: Vec2;
+  vectorBEnd: Vec2;
+  crossEnd: Vec2;
+  projectedBasis: {
+    right: Vec2;
+    up: Vec2;
+    forward: Vec2;
+  };
+  ray: Ray3;
+  rayStart: Vec2;
+  rayEnd: Vec2;
+  rayBox: RayShape3Intersection;
+  rayBoxPoints: readonly Vec2[];
 }
 
 export interface GeometryBezierSceneData {
@@ -211,6 +263,9 @@ export function buildGeometryScene(params: Readonly<ModuleLabParams>): GeometryS
     { label: 'angleCounterClockwiseDistance(angleA,angleB)', value: angleCounterClockwiseDistance(state.angleA, state.angleB) },
   ];
   const angle = state.mode === 'angle' ? buildGeometryAngleScene(origin, state.angleA, state.angleB, state.scale) : undefined;
+  const vec3 = state.mode === 'vec3'
+    ? buildGeometryVec3Scene(origin, state.vectorA, state.vectorB, state.scale, state.rotation, state.clampLength)
+    : undefined;
   const bezier = state.mode === 'bezier' ? buildGeometryBezierScene(params, bounds) : undefined;
   const boolean = state.mode === 'boolean' ? buildGeometryBooleanScene(params, bounds) : undefined;
   const triangulation = state.mode === 'triangulation' ? buildGeometryTriangulationScene(params, bounds) : undefined;
@@ -225,6 +280,19 @@ export function buildGeometryScene(params: Readonly<ModuleLabParams>): GeometryS
       { label: 'cubicBezierPoint(curve,t).y', value: bezier.samplePoint.y },
       { label: 'fixed polyline points', value: bezier.fixedPolyline.length },
       { label: 'adaptive polyline points', value: bezier.adaptivePolyline.length },
+    );
+  }
+  if (vec3) {
+    rows.splice(0, rows.length,
+      { label: 'length3(a)', value: vec3Length(vec3.vectorA) },
+      { label: 'length3(b)', value: vec3Length(vec3.vectorB) },
+      { label: 'dot3(a,b)', value: vec3Dot(vec3.vectorA, vec3.vectorB) },
+      { label: 'cross3(a,b).z', value: vec3.cross.z },
+      { label: 'angleBetween3(a,b)', value: vec3AngleBetween(vec3.vectorA, vec3.vectorB) },
+      { label: 'dist3(a,b)', value: vec3Dist(vec3.vectorA, vec3.vectorB) },
+      { label: 'box size x', value: aabb3Size(vec3.boxAABB).x },
+      { label: 'box planes', value: vec3.boxPlanes.length },
+      { label: 'rayAABB3 hits', value: vec3.rayBox.points.length },
     );
   }
   if (boolean) {
@@ -349,6 +417,7 @@ export function buildGeometryScene(params: Readonly<ModuleLabParams>): GeometryS
     rotatedEnd: endpoint(origin, rotated, state.scale),
     clampedEnd: endpoint(origin, clamped, state.scale),
     angle,
+    vec3,
     bezier,
     boolean,
     triangulation,
@@ -363,6 +432,7 @@ export function buildGeometryScene(params: Readonly<ModuleLabParams>): GeometryS
       `b: (${formatValue(vectorB.x)}, ${formatValue(vectorB.y)})`,
       `angleBetween: ${formatValue(rows[5]?.value ?? Number.NaN)}`,
       ...(angle ? [`angle diff: ${formatValue(angleDifference(state.angleA, state.angleB))}`] : []),
+      ...(vec3 ? [`vec3 hits: ${vec3.rayBox.points.length}`, `planes: ${vec3.boxPlanes.length}`] : []),
       ...(bezier ? [`bezier length: ${formatValue(cubicBezierLength(bezier.curve))}`] : []),
       ...(boolean ? [`boolean: ${boolean.operation}`, `output area: ${formatValue(polygonSetArea(boolean.output))}`] : []),
       ...(triangulation ? [`triangulation: ${triangulation.kind}`, `triangles: ${triangulation.mesh.triangles.length / 3}`] : []),
@@ -387,6 +457,76 @@ function buildGeometryAngleScene(origin: Vec2, angleA: number, angleB: number, s
   return {
     angleAEnd: endpoint(origin, vec2FromAngle(angleA, 1), length),
     angleBEnd: endpoint(origin, vec2FromAngle(angleB, 1), length),
+  };
+}
+
+function buildGeometryVec3Scene(
+  origin: Vec2,
+  vectorA2: Vec2,
+  vectorB2: Vec2,
+  scale: number,
+  rotation: number,
+  clampLength: number,
+): GeometryVec3SceneData {
+  const vectorA = { x: vectorA2.x, y: vectorA2.y, z: 1.25 };
+  const vectorB = { x: vectorB2.x, y: vectorB2.y, z: -0.75 };
+  const cross = vec3Cross(vectorA, vectorB);
+  const normalizedA = vec3Normalize(vectorA);
+  const projection = vec3Project(vectorA, vectorB);
+  const reflection = vec3Reflect(vectorA, vectorB);
+  const rotated = vec3RotateAroundAxis(vectorA, { x: 0, y: 1, z: 0 }, rotation);
+  const clamped = vec3ClampLength(vectorA, clampLength);
+  const basis = basis3FromNormal(vec3Add(normalizedA, { x: 0.15, y: 0.55, z: 0.35 }));
+  const boxShape = {
+    type: 'box3' as const,
+    center: { x: 0, y: 0, z: 0 },
+    size: { x: 3.2, y: 2.2, z: 2.8 },
+  };
+  const boxAABB = aabb3ForShape(boxShape);
+  const boxPlanes = orientedBoxPlanes3({
+    center: boxShape.center,
+    width: boxShape.size.x,
+    height: boxShape.size.y,
+    depth: boxShape.size.z,
+    normal: basis.up,
+  });
+  const vertices = aabb3Vertices(boxAABB);
+  const project = (point: Vec3) => projectVec3(origin, point, scale);
+  const boxEdges = aabb3EdgeIndices().map(([a, b]) => [
+    project(indexed(vertices, a, 'AABB3 vertex')),
+    project(indexed(vertices, b, 'AABB3 vertex')),
+  ] as [Vec2, Vec2]);
+  const ray = {
+    origin: { x: -3.2, y: 0.35, z: -2.2 },
+    direction: { x: 1, y: -0.08, z: 0.62 },
+  };
+  const rayBox = rayAABB3Intersection(ray, boxAABB);
+  return {
+    vectorA,
+    vectorB,
+    cross,
+    normalizedA,
+    projection,
+    reflection,
+    rotated,
+    clamped,
+    basis,
+    boxAABB,
+    boxPlanes,
+    boxEdges,
+    vectorAEnd: project(vec3Scale(vectorA, 0.85)),
+    vectorBEnd: project(vec3Scale(vectorB, 0.85)),
+    crossEnd: project(vec3Scale(vec3ClampLength(cross, 2.2), 0.65)),
+    projectedBasis: {
+      right: project(vec3Scale(basis.right, 1.7)),
+      up: project(vec3Scale(basis.up, 1.7)),
+      forward: project(vec3Scale(basis.forward, 1.7)),
+    },
+    ray,
+    rayStart: project(ray.origin),
+    rayEnd: project(vec3Add(ray.origin, vec3Scale(ray.direction, 7))),
+    rayBox,
+    rayBoxPoints: rayBox.points.map(project),
   };
 }
 
@@ -673,6 +813,49 @@ function normalizedPointToCanvas(point: Vec2, bounds: Rect): Vec2 {
     x: bounds.x + point.x * bounds.width,
     y: bounds.y + point.y * bounds.height,
   };
+}
+
+function projectVec3(origin: Vec2, point: Vec3, scale: number): Vec2 {
+  return {
+    x: origin.x + (point.x - point.z * 0.55) * scale,
+    y: origin.y + (-point.y + point.z * 0.38) * scale,
+  };
+}
+
+function aabb3Vertices(aabb: AABB3): Vec3[] {
+  return [
+    { x: aabb.minX, y: aabb.minY, z: aabb.minZ },
+    { x: aabb.maxX, y: aabb.minY, z: aabb.minZ },
+    { x: aabb.maxX, y: aabb.maxY, z: aabb.minZ },
+    { x: aabb.minX, y: aabb.maxY, z: aabb.minZ },
+    { x: aabb.minX, y: aabb.minY, z: aabb.maxZ },
+    { x: aabb.maxX, y: aabb.minY, z: aabb.maxZ },
+    { x: aabb.maxX, y: aabb.maxY, z: aabb.maxZ },
+    { x: aabb.minX, y: aabb.maxY, z: aabb.maxZ },
+  ];
+}
+
+function aabb3EdgeIndices(): Array<readonly [number, number]> {
+  return [
+    [0, 1],
+    [1, 2],
+    [2, 3],
+    [3, 0],
+    [4, 5],
+    [5, 6],
+    [6, 7],
+    [7, 4],
+    [0, 4],
+    [1, 5],
+    [2, 6],
+    [3, 7],
+  ];
+}
+
+function indexed<T>(items: readonly T[], index: number, label: string): T {
+  const item = items[index];
+  if (!item) throw new Error(`${label} at index ${index} is missing`);
+  return item;
 }
 
 function endpoint(origin: Vec2, vector: Vec2, scale: number): Vec2 {

@@ -1,11 +1,12 @@
 import p5 from 'p5';
 import type { SketchInstance } from '$algorithms/types.ts';
+import { mod } from '$lib/math';
 import type { KeepsakesCell, KeepsakesResidueMark, KeepsakesScene } from './scene.ts';
 import { generateKeepsakesScene } from './scene.ts';
 import type { KeepsakesParams } from './params.ts';
 
 function accentIndex(index: number, accentCount: number): number {
-  return accentCount === 0 ? 0 : ((index % accentCount) + accentCount) % accentCount;
+  return accentCount === 0 ? 0 : mod(index, accentCount);
 }
 
 function colorPairFor(scene: KeepsakesScene, colorIndex: number) {

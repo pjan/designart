@@ -13,7 +13,7 @@ export type StairwavesBooleanTrait = (typeof STAIRWAVES_BOOLEAN_TRAITS)[number];
 export interface StairwavesStructureState {
   seed: number;
   waveCount: StairwavesWaveCount;
-  exactWaveCount: number;
+  targetWaveCount: number;
   topMarginRatio: number;
   bottomMarginRatio: number;
 }
@@ -94,7 +94,7 @@ export function createDefaultStairwavesDomains(seed = 1): SerializedStairwavesPa
     structure: {
       seed,
       waveCount: 'Medium',
-      exactWaveCount: 10,
+      targetWaveCount: 10,
       topMarginRatio: 1 / 15,
       bottomMarginRatio: 29 / 30,
     },

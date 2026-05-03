@@ -81,4 +81,16 @@ describe('generateKeepsakesScene', () => {
 
     expect(cellsA).toEqual(cellsB);
   });
+
+  it('generates an expert-only crystal shape', () => {
+    const params = smallParams();
+    params.structure.shape = 'Crystal';
+    params.condition.mode = 'Solid';
+    params.condition.excavationCount = 0;
+
+    const scene = generateKeepsakesScene(params);
+
+    expect(scene.cells.length).toBeGreaterThan(0);
+    expect(scene.cells.length).toBeLessThan(params.structure.gridSize ** 3);
+  });
 });

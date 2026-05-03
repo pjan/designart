@@ -12,6 +12,7 @@ import {
   type KeepsakesShape,
 } from './params.ts';
 import { KEEPSAKES_EXPLORE_PALETTE_NAMES } from './palettes.ts';
+import { KEEPSAKES_RANDOM_STREAMS } from './random-streams.ts';
 
 export interface KeepsakesTraits {
   shape: KeepsakesShape;
@@ -207,9 +208,9 @@ export function traitsToParams(
   };
   const params = createDefaultKeepsakesDomains(seeds.structure);
   const structureRng = createRandomRoot(seeds.structure, { algorithm: 'keepsakes.structure' })
-    .stream('explore-defaults');
+    .stream(KEEPSAKES_RANDOM_STREAMS.structureExploreDefaults);
   const paletteRng = createRandomRoot(seeds.palette, { algorithm: 'keepsakes.palette' })
-    .stream('explore-defaults');
+    .stream(KEEPSAKES_RANDOM_STREAMS.paletteExploreDefaults);
 
   params.exploreSeed = exploreSeed;
   params.structure.seed = seeds.structure;
@@ -240,18 +241,16 @@ export function traitsToParams(
 export function randomTraits(
   lockedTraits: Set<string>,
   currentTraits: KeepsakesTraits,
-  rng = createRandomRoot(Date.now(), { algorithm: 'keepsakes-ui' }).stream('random-traits'),
+  rng = createRandomRoot(Date.now(), { algorithm: 'keepsakes-ui' }).stream(KEEPSAKES_RANDOM_STREAMS.uiRandomTraits),
 ): KeepsakesTraits {
   const result = { ...currentTraits };
   for (const key of KEEPSAKES_TRAIT_ORDER) {
     if (lockedTraits.has(key)) continue;
-    const pool: string[] = [];
-    for (const value of TRAIT_VALUES[key]) {
-      const weight = EXPLORE_WEIGHTS[key][value] ?? 0;
-      for (let index = 0; index < weight; index += 1) pool.push(value);
-    }
-    if (pool.length > 0) {
-      (result as Record<keyof KeepsakesTraits, string>)[key] = rng.choice(pool) ?? result[key];
+    const entries = TRAIT_VALUES[key]
+      .map((value) => ({ value, weight: EXPLORE_WEIGHTS[key][value] ?? 0 }))
+      .filter((entry) => entry.weight > 0);
+    if (entries.length > 0) {
+      (result as Record<keyof KeepsakesTraits, string>)[key] = rng.weighted(entries);
     }
   }
   const normalized = normalizeTraits({ ...result, entropy: 0, version: 0 });

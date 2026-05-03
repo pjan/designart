@@ -488,6 +488,12 @@ function renderGeometryScene(
     if (params.overlays.bounds) drawRectOutline(ctx, scene.bounds, 'rgba(244, 237, 216, 0.26)');
     return;
   }
+  if (scene.mode === 'vec3' && scene.vec3) {
+    drawGeometryVec3(ctx, scene);
+    if (params.geometry.showStats) drawGeometryRows(ctx, scene);
+    if (params.overlays.bounds) drawRectOutline(ctx, scene.bounds, 'rgba(244, 237, 216, 0.26)');
+    return;
+  }
   if (scene.mode === 'bezier' && scene.bezier) {
     drawGeometryBezier(ctx, scene);
     if (params.geometry.showStats) drawGeometryRows(ctx, scene);
@@ -562,6 +568,30 @@ function drawGeometryAngle(ctx: CanvasRenderingContext2D, scene: GeometrySceneDa
   if (!angle) return;
   drawGeometryVector(ctx, scene.origin, angle.angleAEnd, '#ee9b00', 'angleA');
   drawGeometryVector(ctx, scene.origin, angle.angleBEnd, '#94d2bd', 'angleB');
+  drawHandle(ctx, scene.origin, 5);
+}
+
+function drawGeometryVec3(ctx: CanvasRenderingContext2D, scene: GeometrySceneData): void {
+  const data = scene.vec3;
+  if (!data) return;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(246, 240, 221, 0.24)';
+  ctx.lineWidth = 1.1;
+  for (const [a, b] of data.boxEdges) {
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+  }
+  ctx.restore();
+  drawGeometryVector(ctx, scene.origin, data.vectorAEnd, '#ee9b00', 'a3');
+  drawGeometryVector(ctx, scene.origin, data.vectorBEnd, '#94d2bd', 'b3');
+  drawGeometryVector(ctx, scene.origin, data.crossEnd, '#ca6702', 'cross');
+  drawGeometryVector(ctx, scene.origin, data.projectedBasis.right, 'rgba(238, 155, 0, 0.8)', 'right');
+  drawGeometryVector(ctx, scene.origin, data.projectedBasis.up, 'rgba(148, 210, 189, 0.8)', 'up');
+  drawGeometryVector(ctx, scene.origin, data.projectedBasis.forward, 'rgba(10, 147, 150, 0.8)', 'forward');
+  drawPathLine(ctx, [data.rayStart, data.rayEnd], false, 'rgba(246, 240, 221, 0.72)', 1.6);
+  for (const point of data.rayBoxPoints) drawHandle(ctx, point, 5);
   drawHandle(ctx, scene.origin, 5);
 }
 

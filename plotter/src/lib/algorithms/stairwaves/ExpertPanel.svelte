@@ -168,15 +168,15 @@
   <FieldGroup label="Structure" variant="section">
     <div class="field-stack">
       <Field
-        label="Exact Waves"
+        label="Target Waves"
         labelAs="span"
-        headerValue={{ value: store.structure.exactWaveCount, decimals: 0 }}
+        headerValue={{ value: store.structure.targetWaveCount, decimals: 0 }}
       >
         {#snippet children(control)}
           <Slider
             id={control.id}
             aria-labelledby={control.labelId}
-            bind:value={store.structure.exactWaveCount}
+            bind:value={store.structure.targetWaveCount}
             min={2}
             max={21}
             step={1}

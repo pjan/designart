@@ -49,7 +49,7 @@ describe('serializeStairwavesParams / deserializeStairwavesParams', () => {
     const params = createStairwavesParams();
     params.structure.seed = 12345;
     params.structure.waveCount = 'High';
-    params.structure.exactWaveCount = 18;
+    params.structure.targetWaveCount = 18;
     params.palette.activePaletteName = 'Rainbow';
     params.outline.enabled = false;
 

@@ -40,6 +40,73 @@ describe('geometry public API', () => {
     expect(typeof geometry.vec2Sub).toBe('function');
   });
 
+  it('exports the vec3 helper surface', () => {
+    expect(typeof geometry.vec3).toBe('function');
+    expect(typeof geometry.vec3Add).toBe('function');
+    expect(typeof geometry.vec3AngleBetween).toBe('function');
+    expect(typeof geometry.vec3ClampLength).toBe('function');
+    expect(typeof geometry.vec3Clone).toBe('function');
+    expect(typeof geometry.vec3Cross).toBe('function');
+    expect(typeof geometry.vec3Dist).toBe('function');
+    expect(typeof geometry.vec3DistSq).toBe('function');
+    expect(typeof geometry.vec3Dot).toBe('function');
+    expect(typeof geometry.vec3Equals).toBe('function');
+    expect(typeof geometry.vec3Length).toBe('function');
+    expect(typeof geometry.vec3LengthSq).toBe('function');
+    expect(typeof geometry.vec3Lerp).toBe('function');
+    expect(typeof geometry.vec3Negate).toBe('function');
+    expect(typeof geometry.vec3Normalize).toBe('function');
+    expect(typeof geometry.vec3Project).toBe('function');
+    expect(typeof geometry.vec3Reflect).toBe('function');
+    expect(typeof geometry.vec3Reject).toBe('function');
+    expect(typeof geometry.vec3RotateAroundAxis).toBe('function');
+    expect(typeof geometry.vec3Scale).toBe('function');
+    expect(typeof geometry.vec3SetLength).toBe('function');
+    expect(typeof geometry.vec3Sub).toBe('function');
+  });
+
+  it('exports the 3D plane, basis, bounds, intersection, SDF, and polyhedra surfaces', () => {
+    expect(typeof geometry.basis3FromForward).toBe('function');
+    expect(typeof geometry.basis3FromNormal).toBe('function');
+    expect(typeof geometry.basis3Normalize).toBe('function');
+    expect(typeof geometry.plane3).toBe('function');
+    expect(typeof geometry.plane3SignedDistance).toBe('function');
+    expect(typeof geometry.plane3ProjectPoint).toBe('function');
+    expect(typeof geometry.plane3ContainsPoint).toBe('function');
+    expect(typeof geometry.pointInHalfSpace3).toBe('function');
+    expect(typeof geometry.pointInConvexPlanes3).toBe('function');
+    expect(typeof geometry.orientPlanesTowardPoint3).toBe('function');
+    expect(typeof geometry.normalizeAABB3).toBe('function');
+    expect(typeof geometry.expandAABB3).toBe('function');
+    expect(typeof geometry.unionAABB3).toBe('function');
+    expect(typeof geometry.aabb3Intersects).toBe('function');
+    expect(typeof geometry.aabb3ContainsPoint).toBe('function');
+    expect(typeof geometry.aabb3ForPoints).toBe('function');
+    expect(typeof geometry.aabb3ForSegment).toBe('function');
+    expect(typeof geometry.aabb3ForSphere).toBe('function');
+    expect(typeof geometry.aabb3ForShape).toBe('function');
+    expect(typeof geometry.aabb3Center).toBe('function');
+    expect(typeof geometry.aabb3Size).toBe('function');
+    expect(typeof geometry.rayPlaneIntersection).toBe('function');
+    expect(typeof geometry.linePlaneIntersection).toBe('function');
+    expect(typeof geometry.segmentPlaneIntersection).toBe('function');
+    expect(typeof geometry.raySphereIntersection).toBe('function');
+    expect(typeof geometry.lineSphereIntersection).toBe('function');
+    expect(typeof geometry.segmentSphereIntersection).toBe('function');
+    expect(typeof geometry.rayAABB3Intersection).toBe('function');
+    expect(typeof geometry.sdfSphere3).toBe('function');
+    expect(typeof geometry.sdfAABB3).toBe('function');
+    expect(typeof geometry.sdfBox3).toBe('function');
+    expect(typeof geometry.sdfPlane3).toBe('function');
+    expect(typeof geometry.sdfConvexPlanes3).toBe('function');
+    expect(typeof geometry.sdfForShape3).toBe('function');
+    expect(typeof geometry.orientedBoxPlanes3).toBe('function');
+    expect(typeof geometry.regularBipyramidPlanes3).toBe('function');
+    expect(typeof geometry.regularPrismPlanes3).toBe('function');
+    expect(typeof geometry.tetrahedronPlanes3).toBe('function');
+    expect(typeof geometry.octahedronPlanes3).toBe('function');
+  });
+
   it('exports the bezier helper surface', () => {
     expect(typeof geometry.adaptiveCubicBezierToPolyline).toBe('function');
     expect(typeof geometry.adaptiveQuadraticBezierToPolyline).toBe('function');

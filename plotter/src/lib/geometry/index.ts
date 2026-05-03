@@ -9,9 +9,22 @@ export type {
   Rect,
   Segment,
   Shape2D,
+  Shape3D,
+  AABB3,
+  Basis3,
+  Box3,
+  ConvexPolyhedron3,
   Vec2,
   Vec2Like,
   Vec2Tuple,
+  Line3,
+  Plane3,
+  Ray3,
+  Segment3,
+  Sphere3,
+  Vec3,
+  Vec3Like,
+  Vec3Tuple,
 } from './types.ts';
 export type {
   BezierAdaptiveOptions,
@@ -178,6 +191,71 @@ export {
   vec2Sub,
 } from './vec2.ts';
 export {
+  vec3,
+  vec3Add,
+  vec3AngleBetween,
+  vec3ClampLength,
+  vec3Clone,
+  vec3Cross,
+  vec3Dist,
+  vec3DistSq,
+  vec3Dot,
+  vec3Equals,
+  vec3Length,
+  vec3LengthSq,
+  vec3Lerp,
+  vec3Negate,
+  vec3Normalize,
+  vec3Project,
+  vec3Reflect,
+  vec3Reject,
+  vec3RotateAroundAxis,
+  vec3Scale,
+  vec3SetLength,
+  vec3Sub,
+} from './vec3.ts';
+export {
+  basis3FromForward,
+  basis3FromNormal,
+  basis3Normalize,
+} from './basis3.ts';
+export {
+  convexPlanesSignedDistance3,
+  offsetPlane3,
+  orientPlanesTowardPoint3,
+  plane3,
+  plane3ContainsPoint,
+  plane3ProjectPoint,
+  plane3SignedDistance,
+  pointInConvexPlanes3,
+  pointInHalfSpace3,
+} from './plane3.ts';
+export {
+  aabb3Center,
+  aabb3ContainsPoint,
+  aabb3ForPoints,
+  aabb3ForSegment,
+  aabb3ForShape,
+  aabb3ForSphere,
+  aabb3Intersects,
+  aabb3Size,
+  expandAABB3,
+  normalizeAABB3,
+  unionAABB3,
+} from './bounds3.ts';
+export type {
+  RayShape3Intersection,
+} from './intersection3.ts';
+export {
+  linePlaneIntersection,
+  lineSphereIntersection,
+  rayAABB3Intersection,
+  rayPlaneIntersection,
+  raySphereIntersection,
+  segmentPlaneIntersection,
+  segmentSphereIntersection,
+} from './intersection3.ts';
+export {
   delaunayTriangulate,
   triangleMeshArea,
   triangleMeshBounds,
@@ -220,3 +298,26 @@ export {
   sdfPolygon,
   type SignedDistanceFn,
 } from './sdf.ts';
+export {
+  sdfAABB3,
+  sdfBox3,
+  sdfConvexPlanes3,
+  sdfForShape3,
+  sdfPlane3,
+  sdfSphere3,
+  type SignedDistanceFn3,
+} from './sdf3.ts';
+export type {
+  OctahedronPlanes3Options,
+  OrientedBoxPlanes3Options,
+  RegularBipyramidPlanes3Options,
+  RegularPrismPlanes3Options,
+  TetrahedronPlanes3Options,
+} from './polyhedra3.ts';
+export {
+  octahedronPlanes3,
+  orientedBoxPlanes3,
+  regularBipyramidPlanes3,
+  regularPrismPlanes3,
+  tetrahedronPlanes3,
+} from './polyhedra3.ts';

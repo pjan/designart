@@ -49,7 +49,7 @@ describe('Stairwaves Explore traits', () => {
       waveCount: 'High',
       entropy: 10,
     });
-    expect(params.structure?.exactWaveCount).toBe(16);
+    expect(params.structure?.targetWaveCount).toBe(16);
   });
 
   it('enforces the source low wave-count uneven-surface rule', () => {

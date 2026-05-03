@@ -34,6 +34,10 @@ describe('Keepsakes Explore traits', () => {
     expect(EXPLORE_TRAIT_META.distribution.values).toEqual(['Layered', 'Encapsulated']);
   });
 
+  it('keeps expert-only shapes out of Explore traits', () => {
+    expect(EXPLORE_TRAIT_META.shape.values).not.toContain('Crystal');
+  });
+
   it('roundtrips seed encoding', () => {
     const seed = encodeSeed(baseTraits, 321);
     expect(decodeSeed(seed)).toMatchObject({
