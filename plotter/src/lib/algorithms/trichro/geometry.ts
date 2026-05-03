@@ -6,6 +6,10 @@ import {
   gridYToPx,
   type GridMetrics,
 } from './grid-math.ts';
+import {
+  tuplePointInPolygon,
+  tuplePolygonArea,
+} from '$lib/geometry';
 
 export const ALL_DIRECTIONS = [
   'up',
@@ -82,39 +86,14 @@ export function polygonCentroid(points: Array<[number, number]>): [number, numbe
 }
 
 export function polygonArea(points: Array<[number, number]>): number {
-  let area = 0;
-  for (let index = 0; index < points.length; index += 1) {
-    const start = points[index];
-    const end = points[(index + 1) % points.length];
-    if (!start || !end) {
-      continue;
-    }
-    const [x1, y1] = start;
-    const [x2, y2] = end;
-    area += x1 * y2 - x2 * y1;
-  }
-  return Math.abs(area) / 2;
+  return tuplePolygonArea(points);
 }
 
 export function pointInPolygon(
   point: [number, number],
   polygon: Array<[number, number]>,
 ): boolean {
-  const [x, y] = point;
-  let inside = false;
-  for (let index = 0, previous = polygon.length - 1; index < polygon.length; previous = index++) {
-    const current = polygon[index];
-    const prior = polygon[previous];
-    if (!current || !prior) {
-      continue;
-    }
-    const [x1, y1] = current;
-    const [x2, y2] = prior;
-    if (y1 > y !== y2 > y && x < ((x2 - x1) * (y - y1)) / (y2 - y1) + x1) {
-      inside = !inside;
-    }
-  }
-  return inside;
+  return tuplePointInPolygon(point, polygon);
 }
 
 export function translatePolygon(

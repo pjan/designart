@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Avaritia</title>
+  <!--
+  <script>
+    (function () {
+      if (window.location.search) {
+        return;
+      }
+
+      var params = new URLSearchParams({
+        cid: "onchfs://e1e84b6e3482378b64357e8757c591bfbb16f2bc270385dc98542fdf7ecd0615",
+        fxhash: "ooD8N3HwR5o8MWtZUNAFHd8hweCbD4HYvADzK1Raw9QRcjjTvFU",
+        fxminter: "tz1f5pEeNnLtPG2o9jfrF94st41Q1aShrrLz",
+        fxiteration: "1",
+        fxcontext: "standalone",
+        fxchain: "TEZOS",
+        legacy: "false"
+      });
+
+      try {
+        window.history.replaceState(null, "", window.location.pathname + "?" + params.toString() + window.location.hash);
+      } catch (error) {
+        console.warn("Unable to set default fxhash params; append the query string manually for deterministic output.", error);
+      }
+    }());
+  </script>
+  -->
+  <script src="./fxhash.min.js"></script>
+  <script src="./fdrandom.min.js"></script>
+  <script src="./simplex-noise-v4.0.1.min.js"></script>
+  <script src="./kdbush.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      width: 100%;
+      height: 100vh;
+      position: relative;
+    }
+
+    div {
+      margin: auto;
+      text-align: center;
+    }
+
+    canvas {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="cv"></canvas>
+  <script src="./avaritia.js"></script>
+</body>
+</html>

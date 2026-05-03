@@ -24,7 +24,6 @@
   import GradientSlider from './GradientSlider.svelte';
   import { portal } from './portal.js';
   import {
-    parseColorToHex,
     hexToInternal,
     internalToHex,
     internalToSrgb,
@@ -45,6 +44,7 @@
     srgbToLab,
     labToSrgb,
   } from '$color/convert.js';
+  import { parseColorToHex } from '$color/css.js';
   import type { OklchObj, ColorFormat } from '$color/convert.js';
   import { srgbToHex } from '$color/oklch.js';
 

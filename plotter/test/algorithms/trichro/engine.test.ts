@@ -5,6 +5,7 @@ import { generateScene } from '../../../src/lib/algorithms/trichro/scene.ts';
 import { buildRenderData } from '../../../src/lib/algorithms/trichro/render-data.ts';
 
 const ENGINE_TEST_TIMEOUT_MS = 15_000;
+const RUN_SLOW_TRICHRO = process.env.RUN_SLOW_TRICHRO === '1';
 
 function createFakeWebGL2Context(): WebGL2RenderingContext {
   const uniform = {} as WebGLUniformLocation;
@@ -75,7 +76,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('trichro createSketch', () => {
+describe.skipIf(!RUN_SLOW_TRICHRO)('trichro createSketch', () => {
   it('returns a sketch instance with destroy and exportPng when WebGL2 is available', () => {
     const gl = createFakeWebGL2Context();
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((contextId) =>

@@ -8,7 +8,7 @@
   import Button from '$lib/components/primitives/Button.svelte';
   import ButtonGroup from '$lib/components/primitives/ButtonGroup.svelte';
   import { EXPLORE_TRAIT_META, type FidenzaTraits } from './explore-spec.ts';
-  import { getAllPalettes } from '$lib/core/palettes.ts';
+  import { getAllPalettes } from '$lib/app-palettes.ts';
 
   let {
     currentTraits,

@@ -12,6 +12,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
+    "test:all": "RUN_SLOW_TRICHRO=1 vitest run --fileParallelism=false",
+    "test:slow:trichro": "RUN_SLOW_TRICHRO=1 vitest run test/algorithms/trichro/scene.test.ts test/algorithms/trichro/engine.test.ts test/algorithms/trichro/renderer.test.ts test/algorithms/trichro/webgl-color-contract.test.ts test/algorithms/trichro/parity-gaps.test.ts --fileParallelism=false",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"
   },
@@ -22,6 +24,7 @@
     "@sveltejs/vite-plugin-svelte": "^7.0.0",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/svelte": "^5.3.1",
+    "@types/earcut": "^3.0.0",
     "@types/lz-string": "^1.3.34",
     "@types/p5": "^1.7.7",
     "@vitest/coverage-v8": "^4.1.2",
@@ -39,7 +42,13 @@
     "vitest": "^4.1.2"
   },
   "dependencies": {
+    "delaunator": "^5.1.0",
+    "earcut": "^3.0.2",
     "lz-string": "^1.5.0",
-    "p5": "^2.2.3"
+    "p5": "^2.2.3",
+    "polyclip-ts": "^0.16.8"
+  },
+  "overrides": {
+    "cookie": "^0.7.2"
   }
 }

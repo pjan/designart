@@ -15,7 +15,7 @@
     autoDecimals,
     thumbPosition,
     pointerToValue,
-  } from '$color/gradient-slider-logic.js';
+  } from '$color/ui/gradient-slider-logic.js';
 
   let {
     label = '',

@@ -1,3 +1,11 @@
+import {
+  compileFormulaExpression,
+  finiteFormulaNumber,
+  FORMULA_MATH_ARG_NAMES,
+  FORMULA_MATH_ARG_VALUES,
+  type CompiledFormulaExpression,
+} from '$lib/math';
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export interface FormulaPreset {
@@ -14,7 +22,8 @@ export interface FormulaCategory {
 // ─── Presets ──────────────────────────────────────────────────────────────────
 // Formulas are JS expressions (or IIFEs) evaluated as: return <formula>
 // Available: x, y, sin, cos, tan, atan2, sqrt, abs, pow, log, exp,
-//            floor, ceil, round, min, max, PI, TWO_PI, HALF_PI, noise, dist
+//            floor, ceil, round, min, max, PI, TWO_PI, HALF_PI,
+//            scalar, dist
 
 export const FORMULA_CATEGORIES: FormulaCategory[] = [
   {
@@ -32,12 +41,12 @@ export const FORMULA_CATEGORIES: FormulaCategory[] = [
       },
       {
         name: 'Diagonal Waves + Noise',
-        formula: 'sin((x + y) * 0.008) * PI + noise(x * 0.002, y * 0.002) * 2',
+        formula: 'sin((x + y) * 0.008) * PI + scalar(x * 0.002, y * 0.002) * 2',
         description: 'Diagonal banded structure with organic perturbation. Combines geometric order with natural variation.',
       },
       {
         name: 'Concentrated Noise',
-        formula: 'pow(noise(x * 0.003, y * 0.003), 2) * PI * 6 - PI',
+        formula: 'pow(scalar(x * 0.003, y * 0.003), 2) * PI * 6 - PI',
         description: 'Squared Perlin noise concentrates energy — large calm regions punctuated by intense turbulent knots.',
       },
       {
@@ -97,7 +106,7 @@ export const FORMULA_CATEGORIES: FormulaCategory[] = [
       },
       {
         name: 'Reaction-Diffusion',
-        formula: '(function(){var a=sin(x*0.008+noise(x*0.005,y*0.005)*3),b=cos(y*0.008+noise(x*0.005+100,y*0.005)*3);return atan2(b,a)*1.5;}())',
+        formula: '(function(){var a=sin(x*0.008+scalar(x*0.005,y*0.005)*3),b=cos(y*0.008+scalar(x*0.005+100,y*0.005)*3);return atan2(b,a)*1.5;}())',
         description: 'Labyrinthine stripes like animal markings — zebra, angelfish. A connected network of winding channels.',
       },
     ],
@@ -162,38 +171,27 @@ export const FORMULA_CATEGORIES: FormulaCategory[] = [
 // ─── Compilation & evaluation ─────────────────────────────────────────────────
 
 // Formulas are user-supplied JS expressions. They run in the user's own browser
-// only — no server execution. URL-shared formulas execute in the recipient's
-// browser context; treat shared URLs as you would any untrusted link.
+// only; URL-shared formulas execute in the recipient's browser context.
 
-type CompiledFn = (...args: unknown[]) => number;
+const FLOWFIELD_FORMULA_ARG_NAMES = [
+  'x',
+  'y',
+  'scalar',
+  'dist',
+  ...FORMULA_MATH_ARG_NAMES,
+] as const;
 
-const formulaCache = new Map<string, CompiledFn | null>();
+const formulaCache = new Map<string, CompiledFormulaExpression | null>();
 
-export function compileFormula(formula: string): CompiledFn | null {
-  if (formulaCache.has(formula)) return formulaCache.get(formula) ?? null;
-  try {
-    const fn = new Function(
-      'x', 'y',
-      'sin', 'cos', 'tan', 'atan2', 'sqrt', 'abs',
-      'PI', 'TWO_PI', 'HALF_PI',
-      'noise', 'dist',
-      'min', 'max', 'pow', 'log', 'exp',
-      'floor', 'ceil', 'round',
-      'return ' + formula + ';',
-    ) as CompiledFn;
-    formulaCache.set(formula, fn);
-    return fn;
-  } catch {
-    formulaCache.set(formula, null);
-    return null;
-  }
+export function compileFormula(formula: string): CompiledFormulaExpression | null {
+  return compileFormulaExpression(formula, FLOWFIELD_FORMULA_ARG_NAMES, formulaCache);
 }
 
 export function evalFormula(
   formula: string,
   x: number,
   y: number,
-  noise: (x: number, y?: number, z?: number) => number,
+  scalar: (x: number, y?: number, z?: number) => number,
   dist: (x1: number, y1: number, x2: number, y2: number) => number,
 ): number {
   const fn = compileFormula(formula);
@@ -201,13 +199,10 @@ export function evalFormula(
   try {
     const result = fn(
       x, y,
-      Math.sin, Math.cos, Math.tan, Math.atan2, Math.sqrt, Math.abs,
-      Math.PI, Math.PI * 2, Math.PI / 2,
-      noise, dist,
-      Math.min, Math.max, Math.pow, Math.log, Math.exp,
-      Math.floor, Math.ceil, Math.round,
-    ) as number;
-    return isFinite(result) ? result : 0;
+      scalar, dist,
+      ...FORMULA_MATH_ARG_VALUES,
+    );
+    return finiteFormulaNumber(result);
   } catch {
     return 0;
   }

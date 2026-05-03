@@ -233,7 +233,7 @@ export function createDefaultFidenzaLayer(type: FieldType = 'perlin'): FieldLaye
 }
 
 export function createDefaultFidenzaDomains(
-  seed = Math.floor(Math.random() * 999999),
+  seed = 1,
 ): SerializedFidenzaParams {
   return {
     shape: {

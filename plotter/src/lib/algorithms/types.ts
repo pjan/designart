@@ -5,6 +5,45 @@ export interface SketchInstance {
   exportSvg?(): void;
   exportPng?(): HTMLCanvasElement | null;
   ready?: Promise<void>;
+  play?(): void;
+  pause?(): void;
+  reset?(): void;
+  stepOnce?(): void;
+  updateAnimationSettings?(settings: SketchAnimationSettings): void;
+  getAnimationState?(): SketchAnimationState;
+}
+
+export type SketchRenderMode = 'static' | 'animated';
+
+export interface SketchCreateContext {
+  renderMode?: SketchRenderMode;
+}
+
+export interface SketchGenerateOptions {
+  renderMode?: SketchRenderMode;
+}
+
+export interface SketchAnimationSettings {
+  speed?: number;
+  stepsPerFrame?: number;
+  itemsPerFrame?: number;
+  showTrails?: boolean;
+  trailFade?: number;
+  loop?: boolean;
+  growRadius?: boolean;
+  order?: string;
+}
+
+export interface SketchAnimationState {
+  supported: boolean;
+  playing: boolean;
+  frame: number;
+  label?: string;
+  progress?: number;
+  total?: number;
+  fps?: number;
+  stepMs?: number;
+  renderMs?: number;
 }
 
 export interface TraitSpec {
@@ -58,12 +97,17 @@ export interface Algorithm<
   readonly id: string;
   readonly name: string;
   readonly icon: Component;
+  readonly aboutMarkdown?: string;
   createParamStore(): P;
   serializeParams(params: P): string;
   deserializeParams(raw: string): P;
   ExpertPanel: Component<ExpertPanelProps<P>>;
   ExplorePanel?: Component<ExplorePanelProps<Traits>>;
-  createSketch(container: HTMLElement, params: Readonly<P>): SketchInstance;
+  createSketch(
+    container: HTMLElement,
+    params: Readonly<P>,
+    context?: SketchCreateContext,
+  ): SketchInstance;
   exploreSpec?: ExploreSpec<P, Traits>;
   getExportBasename?(params: Readonly<P>): string;
 }

@@ -19,6 +19,7 @@
     max = Infinity,
     step = 1,
     decimals = null as number | null,
+    fixedDecimals = true,
     showSteppers = true,
     disabled = false,
     oninput = null as ((v: number) => void) | null,
@@ -30,6 +31,7 @@
     max?: number;
     step?: number;
     decimals?: number | null;
+    fixedDecimals?: boolean;
     showSteppers?: boolean;
     disabled?: boolean;
     oninput?: ((v: number) => void) | null;
@@ -39,18 +41,22 @@
 
   const resolvedDecimals = $derived(decimals ?? autoDecimals(step));
 
+  function formatDisplay(v: number): string {
+    return fixedDecimals ? formatValue(v, resolvedDecimals) : String(v);
+  }
+
   // ── Display text ──────────────────────────────────────────────────────────
   // Tracks what's shown in the input. Stays in sync with `value` when the
   // input is not focused; user edits are kept while typing.
 
-  let displayText = $state(untrack(() => formatValue(value, resolvedDecimals)));
+  let displayText = $state(untrack(() => formatDisplay(value)));
   let isFocused = $state(false);
   let prevValue = $state(value);
   let inputEl = $state<HTMLInputElement | null>(null);
 
   $effect(() => {
     if (value !== prevValue) {
-      if (!isFocused) displayText = formatValue(value, resolvedDecimals);
+      if (!isFocused) displayText = formatDisplay(value);
       prevValue = value;
     }
   });
@@ -59,7 +65,7 @@
 
   function step_up() {
     value = applyStep(value, step, 1, min, max);
-    displayText = formatValue(value, resolvedDecimals);
+    displayText = formatDisplay(value);
     oninput?.(value);
     onchange?.(value);
     inputEl?.focus();
@@ -67,7 +73,7 @@
 
   function step_down() {
     value = applyStep(value, step, -1, min, max);
-    displayText = formatValue(value, resolvedDecimals);
+    displayText = formatDisplay(value);
     oninput?.(value);
     onchange?.(value);
     inputEl?.focus();
@@ -89,10 +95,10 @@
     const parsed = parseInput(text);
     if (parsed !== null) {
       value = clamp(parsed, min, max);
-      displayText = formatValue(value, resolvedDecimals);
+      displayText = formatDisplay(value);
       onchange?.(value);
     } else {
-      displayText = formatValue(value, resolvedDecimals);
+      displayText = formatDisplay(value);
     }
     (e.target as HTMLInputElement).value = displayText;
   }
@@ -105,6 +111,7 @@
       e.preventDefault();
       step_down();
     } else if (e.key === 'Enter') {
+      handleChange(e);
       (e.target as HTMLInputElement).blur();
     }
   }

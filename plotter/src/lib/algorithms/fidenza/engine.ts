@@ -7,6 +7,32 @@
    declared with let following the original pattern even when not reassigned */
 import p5 from 'p5';
 import {
+  aabbForSegment,
+  distSegmentToSegmentXY,
+  segmentsProperlyIntersectXY,
+} from '$lib/geometry';
+import { createRandomRoot, type RandomStream } from '$lib/random';
+import { scalarFieldFromSampler } from '$lib/scalarfield';
+import {
+  pointAtDistance,
+  polylineLength as measurePolylineLength,
+} from '$lib/paths';
+import {
+  buildRibbonGeometry,
+  createSegmentRanges,
+  ribbonSafeBounds,
+  ribbonSafeInset,
+  type SegmentRange,
+} from '$lib/ribbons';
+import {
+  applyMaterialPreset,
+  applyMaterialTransform,
+  materialPreset,
+  type MaterialRuntime,
+  type MaterialTransformConfig,
+  type RgbaBuffer,
+} from '$lib/materials';
+import {
   type FidenzaParams,
   type FidenzaRenderMode,
   type FieldType,
@@ -22,6 +48,7 @@ import {
   FIELD_TYPE_FLAGS,
   applyIntegrationModifiers,
   defaultIntegrationModifiers,
+  SpatialHash,
   type FieldEvalContext,
   type ComputedField,
   type SymmetryMode,
@@ -34,6 +61,7 @@ import {
   type FidenzaPalette,
   type FidenzaHslColor,
 } from './palettes.ts';
+import { FIDENZA_RANDOM_STREAMS } from './random-streams.ts';
 
 // ═══════════════════════════════════════════════════════════════════════
 // FIDENZA - Flow Field Generative Art (p5.js instance-mode TypeScript port)
@@ -50,13 +78,6 @@ interface Segment {
   curveId: number;
   segIndex?: number;
   growDir?: number;
-}
-
-export interface SegmentRange {
-  startIdx: number;
-  endIdx: number;
-  role: 'base' | 'overlay';
-  side?: 'left' | 'right';
 }
 
 interface RenderChunk extends SegmentRange {
@@ -77,6 +98,9 @@ interface Point {
 
 interface EngineRuntimeParams {
   seed: number;
+  segmentationSeed: number;
+  renderingSeed: number;
+  appearanceSeed: number;
   canvasWidth: number;
   canvasHeight: number;
   borderWidth: number;
@@ -119,7 +143,6 @@ interface EngineRuntimeParams {
   angleDivisor: number;
   uniformWidth: boolean;
   uniformWidthValue: number;
-  exploreSeed: number | null;
 }
 
 export function skewedRandomWith(rnd: () => number, skew: number): number {
@@ -134,10 +157,13 @@ export function curveSafeInset(
   stepLength: number,
   curveWidth: number,
 ): number {
-  return Math.max(
-    0,
-    borderWidth + marginInset + Math.max(stepLength, curveWidth / 2) - edgeBleed,
-  );
+  return ribbonSafeInset({
+    borderWidth,
+    marginInset,
+    edgeBleed,
+    stepLength,
+    width: curveWidth,
+  });
 }
 
 export function curveSafeBounds(params: {
@@ -149,323 +175,17 @@ export function curveSafeBounds(params: {
   stepLength: number;
   curveWidth: number;
 }): { minX: number; maxX: number; minY: number; maxY: number } {
-  const inset = curveSafeInset(
-    params.borderWidth,
-    params.marginInset,
-    params.edgeBleed,
-    params.stepLength,
-    params.curveWidth,
-  );
-
-  return {
-    minX: inset,
-    maxX: params.canvasWidth - inset,
-    minY: inset,
-    maxY: params.canvasHeight - inset,
-  };
-}
-
-export function createSegmentRanges(params: {
-  points: Point[];
-  pointCount: number;
-  width: number;
-  stepLength: number;
-  segmentMode: 'standard' | 'superBlocks' | 'chunkedBlocks' | 'square' | 'singleBody';
-  segmentCountPerSide: number;
-  segmentSpan: number;
-  segmentSpanVariance: number;
-  centerBodyBias: number;
-  segmentSymmetry: number;
-  chunkMinScale: number;
-  chunkMaxScale: number;
-  chunkSkew: number;
-  rnd: () => number;
-}): SegmentRange[] {
-  const {
-    points,
-    pointCount,
-    width,
-    stepLength,
-    segmentMode,
-    segmentCountPerSide,
-    segmentSpan,
-    segmentSpanVariance,
-    centerBodyBias,
-    segmentSymmetry,
-    chunkMinScale,
-    chunkMaxScale,
-    chunkSkew,
-    rnd,
-  } = params;
-  if (segmentMode === 'singleBody') {
-    return createSingleBodySegmentRanges(pointCount);
-  }
-  if (segmentMode === 'chunkedBlocks') {
-    return createChunkedBlockRanges({
-      pointCount,
-      width,
-      stepLength,
-      chunkMinScale,
-      chunkMaxScale,
-      chunkSkew,
-      rnd,
-    });
-  }
-  if (segmentMode === 'square') {
-    return createSquareSegmentRanges({ points, width });
-  }
-
-  return createOverlaySegmentRanges({
-    pointCount,
-    width,
-    stepLength,
-    segmentMode,
-    segmentCountPerSide,
-    segmentSpan,
-    segmentSpanVariance,
-    centerBodyBias,
-    segmentSymmetry,
-    rnd,
+  const bounds = ribbonSafeBounds({
+    canvasWidth: params.canvasWidth,
+    canvasHeight: params.canvasHeight,
+    borderWidth: params.borderWidth,
+    marginInset: params.marginInset,
+    edgeBleed: params.edgeBleed,
+    stepLength: params.stepLength,
+    width: params.curveWidth,
   });
-}
 
-export function createChunkedBlockRanges(params: {
-  pointCount: number;
-  width: number;
-  stepLength: number;
-  chunkMinScale: number;
-  chunkMaxScale: number;
-  chunkSkew: number;
-  rnd: () => number;
-}): SegmentRange[] {
-  const { pointCount, width, stepLength, chunkMinScale, chunkMaxScale, chunkSkew, rnd } = params;
-  const lastIdx = pointCount - 1;
-
-  if (lastIdx <= 0) {
-    return [{ startIdx: 0, endIdx: Math.max(0, lastIdx), role: 'overlay' }];
-  }
-
-  const widthUnit = Math.max(width / Math.max(stepLength, 1), 1);
-  const minScale = Math.max(0.1, Math.min(chunkMinScale, chunkMaxScale));
-  const maxScale = Math.max(minScale, chunkMaxScale);
-  const minChunkPoints = Math.max(1, Math.round(minScale * widthUnit));
-  const maxChunkPoints = Math.max(minChunkPoints, Math.round(maxScale * widthUnit));
-
-  const segments: SegmentRange[] = [];
-  let startIdx = 0;
-
-  while (startIdx < lastIdx) {
-    const t = skewedRandomWith(rnd, chunkSkew);
-    const chunkLen = Math.max(
-      1,
-      Math.floor(minChunkPoints + t * (maxChunkPoints - minChunkPoints)),
-    );
-    const endIdx = Math.min(startIdx + chunkLen, lastIdx);
-    segments.push({ startIdx, endIdx, role: 'overlay' });
-    startIdx = endIdx;
-  }
-
-  return segments.length > 0
-    ? segments
-    : [{ startIdx: 0, endIdx: lastIdx, role: 'overlay' }];
-}
-
-export function createSingleBodySegmentRanges(pointCount: number): SegmentRange[] {
-  const lastIdx = pointCount - 1;
-  return [{ startIdx: 0, endIdx: Math.max(0, lastIdx), role: 'base' }];
-}
-
-function createOverlaySegmentRanges(params: {
-  pointCount: number;
-  width: number;
-  stepLength: number;
-  segmentMode: 'standard' | 'superBlocks';
-  segmentCountPerSide: number;
-  segmentSpan: number;
-  segmentSpanVariance: number;
-  centerBodyBias: number;
-  segmentSymmetry: number;
-  rnd: () => number;
-}): SegmentRange[] {
-  const {
-    pointCount,
-    width,
-    stepLength,
-    segmentMode,
-    segmentCountPerSide,
-    segmentSpan,
-    segmentSpanVariance,
-    centerBodyBias,
-    segmentSymmetry,
-    rnd,
-  } = params;
-  const lastIdx = pointCount - 1;
-  if (lastIdx <= 0) {
-    return [{ startIdx: 0, endIdx: Math.max(0, lastIdx), role: 'base' }];
-  }
-
-  const clamp = (value: number, min: number, max: number): number =>
-    Math.max(min, Math.min(max, value));
-
-  const effectiveCount = clamp(
-    Math.floor(segmentMode === 'superBlocks' ? Math.min(segmentCountPerSide, 3) : segmentCountPerSide),
-    0,
-    6,
-  );
-  const minOverlayPoints = Math.max(3, Math.round((width / Math.max(stepLength, 1)) * 0.6));
-  const minSpacing = Math.max(1, Math.round(minOverlayPoints * 0.5));
-  const endpointSafety = clamp(Math.round(pointCount * 0.02), 1, 3);
-  const protectedCenterFraction = clamp(0.15 + centerBodyBias * 0.5, 0.15, 0.65);
-  const protectedCenterPoints = clamp(
-    Math.round(pointCount * protectedCenterFraction),
-    minOverlayPoints,
-    pointCount,
-  );
-  const centerStart = Math.floor((pointCount - protectedCenterPoints) / 2);
-  const centerEnd = centerStart + protectedCenterPoints - 1;
-  const centerGap = Math.max(1, Math.round(minOverlayPoints * 0.3));
-  const maxDepth = centerStart - centerGap - 1;
-  const minDepth = endpointSafety + minOverlayPoints - 1;
-
-  const ranges: SegmentRange[] = [
-    { startIdx: 0, endIdx: lastIdx, role: 'base' },
-  ];
-
-  if (effectiveCount === 0 || maxDepth < minDepth || centerEnd >= lastIdx) {
-    return ranges;
-  }
-
-  const spanT = clamp((segmentSpan - 0.03) / (0.45 - 0.03), 0, 1);
-  const reachScale = segmentMode === 'superBlocks'
-    ? 0.45 + spanT * 0.55
-    : 0.25 + spanT * 0.75;
-  const varianceScale = (segmentMode === 'superBlocks' ? 0.5 : 1) * segmentSpanVariance;
-  const symmetry = segmentMode === 'superBlocks'
-    ? Math.max(0.75, segmentSymmetry)
-    : segmentSymmetry;
-  const quantStep = segmentMode === 'superBlocks'
-    ? Math.max(minSpacing, Math.round(width / Math.max(stepLength, 1) * 0.75))
-    : 1;
-  const maximumReach = clamp(
-    Math.round(maxDepth * reachScale),
-    minDepth,
-    maxDepth,
-  );
-
-  function quantizeDepth(depth: number): number {
-    if (quantStep <= 1) return depth;
-    return Math.round(depth / quantStep) * quantStep;
-  }
-
-  function independentDepth(index: number): number {
-    const t = effectiveCount === 1 ? 1 : (index + 1) / effectiveCount;
-    const baseDepth = minDepth + (maximumReach - minDepth) * t;
-    const jitter = (rnd() * 2 - 1) * varianceScale * maximumReach * 0.5;
-    return quantizeDepth(Math.round(baseDepth + jitter));
-  }
-
-  function buildSideDepths(mirrorFrom?: number[]): number[] {
-    const depths: number[] = [];
-    let previous = minDepth - minSpacing;
-
-    for (let index = 0; index < effectiveCount; index++) {
-      const rawIndependent = independentDepth(index);
-      const rawMirrored = mirrorFrom?.[index] ?? rawIndependent;
-      const blended = Math.round(rawMirrored * symmetry + rawIndependent * (1 - symmetry));
-      const clamped = clamp(
-        quantizeDepth(blended),
-        Math.max(minDepth, previous + minSpacing),
-        maximumReach,
-      );
-
-      if (clamped < minDepth || clamped > maximumReach) continue;
-      if (clamped - previous < minSpacing) continue;
-
-      depths.push(clamped);
-      previous = clamped;
-    }
-
-    return depths;
-  }
-
-  const leftDepths = buildSideDepths();
-  const rightDepths = buildSideDepths(leftDepths);
-
-  const leftRanges = leftDepths
-    .map<SegmentRange>((depth) => ({
-      startIdx: 0,
-      endIdx: depth,
-      role: 'overlay',
-      side: 'left',
-    }))
-    .reverse();
-
-  const rightRanges = rightDepths
-    .map<SegmentRange>((depth) => ({
-      startIdx: lastIdx - depth,
-      endIdx: lastIdx,
-      role: 'overlay',
-      side: 'right',
-    }))
-    .reverse();
-
-  return [...ranges, ...leftRanges, ...rightRanges];
-}
-
-export function createSquareSegmentRanges(params: {
-  points: Point[];
-  width: number;
-}): SegmentRange[] {
-  const { points, width } = params;
-  const pointCount = points.length;
-  const lastIdx = pointCount - 1;
-
-  if (lastIdx <= 0) {
-    return [{ startIdx: 0, endIdx: Math.max(0, lastIdx), role: 'overlay' }];
-  }
-
-  const targetLength = Math.max(width, 1);
-  const minTailLength = targetLength * 0.5;
-  const segments: SegmentRange[] = [];
-  let startIdx = 0;
-  let accumulated = 0;
-
-  for (let i = 1; i < pointCount; i++) {
-    const prev = points[i - 1]!;
-    const cur = points[i]!;
-    const dx = cur.x - prev.x;
-    const dy = cur.y - prev.y;
-    accumulated += Math.sqrt(dx * dx + dy * dy);
-
-    if (accumulated >= targetLength) {
-      segments.push({ startIdx, endIdx: i, role: 'overlay' });
-      startIdx = i;
-      accumulated = 0;
-    }
-  }
-
-  if (segments.length === 0) {
-    return [{ startIdx: 0, endIdx: lastIdx, role: 'overlay' }];
-  }
-
-  if (startIdx < lastIdx) {
-    let tailLength = 0;
-    for (let i = startIdx + 1; i < pointCount; i++) {
-      const prev = points[i - 1]!;
-      const cur = points[i]!;
-      const dx = cur.x - prev.x;
-      const dy = cur.y - prev.y;
-      tailLength += Math.sqrt(dx * dx + dy * dy);
-    }
-
-    if (tailLength < minTailLength) {
-      segments[segments.length - 1]!.endIdx = lastIdx;
-    } else {
-      segments.push({ startIdx, endIdx: lastIdx, role: 'overlay' });
-    }
-  }
-
-  return segments;
+  return { minX: bounds.minX, maxX: bounds.maxX, minY: bounds.minY, maxY: bounds.maxY };
 }
 
 export function captureColorSamples(palette: FidenzaPalette, rnd: () => number): number[] {
@@ -507,41 +227,11 @@ function deterministicGaussian(seed: number, mean = 0, stdDev = 1): number {
 }
 
 function polylineLength(points: Point[]): number {
-  if (points.length < 2) return 0;
-  let total = 0;
-  for (let i = 1; i < points.length; i++) {
-    const prev = points[i - 1]!;
-    const cur = points[i]!;
-    const dx = cur.x - prev.x;
-    const dy = cur.y - prev.y;
-    total += Math.sqrt(dx * dx + dy * dy);
-  }
-  return total;
+  return measurePolylineLength(points);
 }
 
 function lerpPolyline(points: Point[], t: number, totalLength: number): Point {
-  if (points.length === 0) return { x: 0, y: 0 };
-  if (points.length === 1 || totalLength <= 0) return points[0]!;
-
-  const target = Math.max(0, Math.min(1, t)) * totalLength;
-  let walked = 0;
-  for (let i = 1; i < points.length; i++) {
-    const prev = points[i - 1]!;
-    const cur = points[i]!;
-    const dx = cur.x - prev.x;
-    const dy = cur.y - prev.y;
-    const segLen = Math.sqrt(dx * dx + dy * dy);
-    if (walked + segLen >= target) {
-      const localT = segLen === 0 ? 0 : (target - walked) / segLen;
-      return {
-        x: prev.x + (cur.x - prev.x) * localT,
-        y: prev.y + (cur.y - prev.y) * localT,
-      };
-    }
-    walked += segLen;
-  }
-
-  return points[points.length - 1]!;
+  return pointAtDistance(points, Math.max(0, Math.min(1, t)) * totalLength);
 }
 
 export function createSoftShapeLineSpecs(params: {
@@ -580,6 +270,9 @@ export function createSoftShapeLineSpecs(params: {
 function normalizeEngineParams(params: Readonly<FidenzaParams>): EngineRuntimeParams {
   return {
     seed: params.shape.seed,
+    segmentationSeed: params.segmentation.seed,
+    renderingSeed: params.rendering.seed,
+    appearanceSeed: params.appearance.seed,
     canvasWidth: params.shape.canvasWidth,
     canvasHeight: params.shape.canvasHeight,
     borderWidth: params.shape.borderWidth,
@@ -622,7 +315,6 @@ function normalizeEngineParams(params: Readonly<FidenzaParams>): EngineRuntimePa
     angleDivisor: params.rendering.angleDivisor,
     uniformWidth: params.shape.uniformWidth,
     uniformWidthValue: params.shape.uniformWidthValue,
-    exploreSeed: params.exploreSeed,
   };
 }
 
@@ -638,30 +330,48 @@ export function createSketch(
 
   const sketch = (p: p5): void => {
     // --- Module-level state (closured) ---
+    const shapeRoot = createRandomRoot(ps.seed, { algorithm: 'fidenza.shape' });
+    const segmentationRoot = createRandomRoot(ps.segmentationSeed, {
+      algorithm: 'fidenza.segmentation',
+    });
+    const renderingRoot = createRandomRoot(ps.renderingSeed, { algorithm: 'fidenza.rendering' });
+    const appearanceRoot = createRandomRoot(ps.appearanceSeed, { algorithm: 'fidenza.appearance' });
+    const shapeWidthRng = shapeRoot.stream(FIDENZA_RANDOM_STREAMS.shapeWidth);
+    const shapeSpawnRng = shapeRoot.stream(FIDENZA_RANDOM_STREAMS.shapeSpawn);
+    const paletteRng = appearanceRoot.stream(FIDENZA_RANDOM_STREAMS.palette);
+    const backgroundRng = appearanceRoot.stream(FIDENZA_RANDOM_STREAMS.background);
+    const segmentationRng = segmentationRoot.stream(FIDENZA_RANDOM_STREAMS.segmentation);
+    const renderSamplesRng = appearanceRoot.stream(FIDENZA_RANDOM_STREAMS.renderSamples);
+    const textureRng = appearanceRoot.stream(FIDENZA_RANDOM_STREAMS.texture);
     let currentPalette: FidenzaPalette | null = null;
     let currentBgHsl: FidenzaHslColor | null = null;
     let computedField: ComputedField | null = null;
     const flowCellSize = 5;
     let curves: Curve[] = [];
-    let spatialHash: SpatialHash | null = null;
+    let spatialHash: SpatialHash<Segment> | null = null;
 
     // FieldEvalContext — wraps p5 noise/dist for the shared flowfield module
     const makeFieldCtx = (): FieldEvalContext => ({
       canvasW: ps.canvasWidth,
       canvasH: ps.canvasHeight,
-      noise: (x, y, z) => p.noise(x, y ?? 0, z ?? 0),
+      scalar: scalarFieldFromSampler(
+        (x, y = 0, z = 0) => p.noise(x, y, z),
+        { kind: 'noise', rangeKind: 'unit', label: 'fidenza.p5.noise' },
+      ),
       dist: (x1, y1, x2, y2) => p.dist(x1, y1, x2, y2),
     });
 
     // --- Color helpers ---
 
+    const nextFrom = (rng: RandomStream): (() => number) => () => rng.next();
+
     function getPalette(key: string): FidenzaPalette {
-      if (key === 'luxeDerived') return buildLuxeDerivedPalette(() => p.random());
+      if (key === 'luxeDerived') return buildLuxeDerivedPalette(nextFrom(paletteRng));
       return getFidenzaPalette(key);
     }
 
     function resolveBackground(palette: FidenzaPalette): string {
-      const hsl = palette.pickBackground(ps.scalePreset ?? 'medium', () => p.random());
+      const hsl = palette.pickBackground(ps.scalePreset ?? 'medium', nextFrom(backgroundRng));
       currentBgHsl = hsl;
       return hslToCss(hsl);
     }
@@ -681,13 +391,13 @@ export function createSketch(
         chunkMinScale: ps.chunkMinScale,
         chunkMaxScale: ps.chunkMaxScale,
         chunkSkew: ps.chunkSkew,
-        rnd: () => p.random(),
+        rnd: nextFrom(segmentationRng),
       });
     }
 
     function captureRenderSamples(curve: Curve): void {
       curve.segmentColorSamples = curve.segmentRanges.map(() =>
-        captureColorSamples(currentPalette!, () => p.random()),
+        captureColorSamples(currentPalette!, nextFrom(renderSamplesRng)),
       );
     }
 
@@ -758,516 +468,97 @@ export function createSketch(
     // --- Texture System ---
 
     function applyTexture(): void {
-      const fn = TEXTURES[ps.texture as TextureType];
-      if (fn) fn();
+      if (ps.texture === 'none') return;
+      const source = readPixelBuffer();
+      const runtime = materialRuntime(ps.texture);
+      const transform = materialTransformForTexture(ps.texture);
+      const output = transform
+        ? applyMaterialTransform(source, transform, runtime)
+        : applyMaterialPreset(source, materialPreset(materialPresetForTexture(ps.texture), 1), runtime);
+      writePixelBuffer(output);
     }
 
-    const TEXTURES: Partial<Record<TextureType, () => void>> = {
-      paper() {
-        p.loadPixels();
-        const d = p.pixelDensity();
-        const total = 4 * (p.width * d) * (p.height * d);
-        for (let i = 0; i < total; i += 4) {
-          const grain = (Math.random() - 0.5) * 12;
-          p.pixels[i] = (p.pixels[i] ?? 0) + grain;
-          p.pixels[i + 1] = (p.pixels[i + 1] ?? 0) + grain;
-          p.pixels[i + 2] = (p.pixels[i + 2] ?? 0) + grain;
-        }
-        p.updatePixels();
-      },
+    function brushSeed(label: string): number {
+      return renderingRoot.seedFor(`${FIDENZA_RANDOM_STREAMS.brush}.${label}`);
+    }
 
-      canvas() {
-        p.loadPixels();
-        const d = p.pixelDensity();
-        const w = p.width * d;
-        const h = p.height * d;
-        const spacing = 3;
-        const strength = 18;
-        for (let y = 0; y < h; y++) {
-          for (let x = 0; x < w; x++) {
-            const i = 4 * (y * w + x);
-            const hThread = y % spacing === 0 ? strength : 0;
-            const vThread = x % spacing === 0 ? strength : 0;
-            const dark =
-              Math.max(hThread, vThread) * (0.6 + Math.random() * 0.4);
-            p.pixels[i] = (p.pixels[i] ?? 0) - dark;
-            p.pixels[i + 1] = (p.pixels[i + 1] ?? 0) - dark;
-            p.pixels[i + 2] = (p.pixels[i + 2] ?? 0) - dark;
-          }
-        }
-        p.updatePixels();
-      },
+    function readPixelBuffer(): RgbaBuffer {
+      p.loadPixels();
+      const d = p.pixelDensity();
+      return {
+        width: p.width * d,
+        height: p.height * d,
+        data: new Uint8ClampedArray(p.pixels),
+      };
+    }
 
-      filmGrain() {
-        p.loadPixels();
-        const d = p.pixelDensity();
-        const w = p.width * d;
-        const h = p.height * d;
-        const blockSize = 2;
-        const intensity = 25;
-        for (let by = 0; by < h; by += blockSize) {
-          for (let bx = 0; bx < w; bx += blockSize) {
-            const clusterGrain = (Math.random() - 0.5) * intensity;
-            for (let dy = 0; dy < blockSize && by + dy < h; dy++) {
-              for (let dx = 0; dx < blockSize && bx + dx < w; dx++) {
-                const i = 4 * ((by + dy) * w + (bx + dx));
-                const pixelGrain =
-                  clusterGrain + (Math.random() - 0.5) * (intensity * 0.4);
-                const lum =
-                  ((p.pixels[i] ?? 0) +
-                    (p.pixels[i + 1] ?? 0) +
-                    (p.pixels[i + 2] ?? 0)) /
-                  3;
-                const midFactor =
-                  0.4 + (1.0 - Math.abs(lum - 128) / 128) * 0.6;
-                const g = pixelGrain * midFactor;
-                p.pixels[i] = (p.pixels[i] ?? 0) + g;
-                p.pixels[i + 1] = (p.pixels[i + 1] ?? 0) + g;
-                p.pixels[i + 2] = (p.pixels[i + 2] ?? 0) + g;
-              }
-            }
-          }
-        }
-        p.updatePixels();
-      },
+    function writePixelBuffer(buffer: RgbaBuffer): void {
+      p.loadPixels();
+      const total = Math.min(p.pixels.length, buffer.data.length);
+      for (let i = 0; i < total; i++) p.pixels[i] = buffer.data[i] ?? 0;
+      p.updatePixels();
+    }
 
-      halftone() {
-        p.loadPixels();
-        const d = p.pixelDensity();
-        const w = p.width * d;
-        const h = p.height * d;
-        const cellSize = 4;
-        const blend = 0.35;
-        const src = new Uint8ClampedArray(p.pixels);
-        for (let cy = 0; cy < h; cy += cellSize) {
-          for (let cx = 0; cx < w; cx += cellSize) {
-            let totalLum = 0;
-            let count = 0;
-            for (let dy = 0; dy < cellSize && cy + dy < h; dy++) {
-              for (let dx = 0; dx < cellSize && cx + dx < w; dx++) {
-                const si = 4 * ((cy + dy) * w + (cx + dx));
-                totalLum +=
-                  ((src[si] ?? 0) + (src[si + 1] ?? 0) + (src[si + 2] ?? 0)) /
-                  3;
-                count++;
-              }
-            }
-            const dotR =
-              cellSize * 0.5 * (1.0 - totalLum / count / 255);
-            const centerX = cx + cellSize * 0.5;
-            const centerY = cy + cellSize * 0.5;
-            for (let dy = 0; dy < cellSize && cy + dy < h; dy++) {
-              for (let dx = 0; dx < cellSize && cx + dx < w; dx++) {
-                const i = 4 * ((cy + dy) * w + (cx + dx));
-                const dist = Math.sqrt(
-                  (cx + dx - centerX) ** 2 + (cy + dy - centerY) ** 2,
-                );
-                if (dist < dotR) {
-                  p.pixels[i] = (p.pixels[i] ?? 0) * 1 - blend;
-                  p.pixels[i + 1] = (p.pixels[i + 1] ?? 0) * 1 - blend;
-                  p.pixels[i + 2] = (p.pixels[i + 2] ?? 0) * 1 - blend;
-                } else {
-                  p.pixels[i] =
-                    (p.pixels[i] ?? 0) * (1 - blend * 0.5) + 255 * blend * 0.5;
-                  p.pixels[i + 1] =
-                    (p.pixels[i + 1] ?? 0) * (1 - blend * 0.5) +
-                    255 * blend * 0.5;
-                  p.pixels[i + 2] =
-                    (p.pixels[i + 2] ?? 0) * (1 - blend * 0.5) +
-                    255 * blend * 0.5;
-                }
-              }
-            }
-          }
-        }
-        p.updatePixels();
-      },
+    function materialRuntime(label: string): MaterialRuntime {
+      return { rng: textureRng.fork(label) };
+    }
 
-      vignette() {
-        p.loadPixels();
-        const d = p.pixelDensity();
-        const w = p.width * d;
-        const h = p.height * d;
-        const cx = w * 0.5;
-        const cy = h * 0.5;
-        const maxDist = Math.sqrt(cx * cx + cy * cy);
-        const strength = 0.45;
-        const power = 2.2;
-        for (let y = 0; y < h; y++) {
-          for (let x = 0; x < w; x++) {
-            const i = 4 * (y * w + x);
-            const dist =
-              Math.sqrt((x - cx) ** 2 + (y - cy) ** 2) / maxDist;
-            const factor = 1.0 - strength * Math.pow(dist, power);
-            p.pixels[i] = (p.pixels[i] ?? 0) * factor;
-            p.pixels[i + 1] = (p.pixels[i + 1] ?? 0) * factor;
-            p.pixels[i + 2] = (p.pixels[i + 2] ?? 0) * factor;
-          }
-        }
-        p.updatePixels();
-      },
+    function materialPresetForTexture(texture: TextureType): Parameters<typeof materialPreset>[0] {
+      switch (texture) {
+        case 'concrete': return 'concrete';
+        case 'risograph': return 'risograph';
+        case 'watercolor': return 'watercolorWash';
+        case 'none':
+        case 'paper':
+        case 'canvas':
+        case 'filmGrain':
+        case 'halftone':
+        case 'vignette':
+        case 'worn':
+        case 'mezzotint':
+        case 'scanlines':
+          return 'paperGrain';
+      }
+    }
 
-      worn() {
-        p.loadPixels();
-        const d = p.pixelDensity();
-        const w = p.width * d;
-        const h = p.height * d;
-        for (let y = 0; y < h; y++) {
-          for (let x = 0; x < w; x++) {
-            const i = 4 * (y * w + x);
-            if (Math.random() < 0.0008) {
-              const bright = 60 + Math.random() * 40;
-              p.pixels[i] = Math.min(255, (p.pixels[i] ?? 0) + bright);
-              p.pixels[i + 1] = Math.min(
-                255,
-                (p.pixels[i + 1] ?? 0) + bright,
-              );
-              p.pixels[i + 2] = Math.min(
-                255,
-                (p.pixels[i + 2] ?? 0) + bright,
-              );
-            }
-            if (Math.random() < 0.00015) {
-              const len = 20 + Math.floor(Math.random() * 80);
-              const bright = 20 + Math.random() * 25;
-              for (let sx = 0; sx < len && x + sx < w; sx++) {
-                const si = 4 * (y * w + (x + sx));
-                p.pixels[si] = Math.min(255, (p.pixels[si] ?? 0) + bright);
-                p.pixels[si + 1] = Math.min(
-                  255,
-                  (p.pixels[si + 1] ?? 0) + bright,
-                );
-                p.pixels[si + 2] = Math.min(
-                  255,
-                  (p.pixels[si + 2] ?? 0) + bright,
-                );
-              }
-            }
-            if (Math.random() < 0.0003) {
-              const dark = 30 + Math.random() * 30;
-              const radius = 1 + Math.floor(Math.random() * 2);
-              for (let dy = -radius; dy <= radius; dy++) {
-                for (let dx = -radius; dx <= radius; dx++) {
-                  const nx = x + dx;
-                  const ny = y + dy;
-                  if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
-                    const ni = 4 * (ny * w + nx);
-                    p.pixels[ni] = Math.max(0, (p.pixels[ni] ?? 0) - dark);
-                    p.pixels[ni + 1] = Math.max(
-                      0,
-                      (p.pixels[ni + 1] ?? 0) - dark,
-                    );
-                    p.pixels[ni + 2] = Math.max(
-                      0,
-                      (p.pixels[ni + 2] ?? 0) - dark,
-                    );
-                  }
-                }
-              }
-            }
-          }
-        }
-        p.updatePixels();
-      },
-
-      concrete() {
-        p.loadPixels();
-        const d = p.pixelDensity();
-        const w = p.width * d;
-        const h = p.height * d;
-        const coarseScale = 0.02;
-        const fineStrength = 15;
-        const coarseStrength = 12;
-        for (let y = 0; y < h; y++) {
-          for (let x = 0; x < w; x++) {
-            const i = 4 * (y * w + x);
-            const coarse =
-              (p.noise(x * coarseScale, y * coarseScale) - 0.5) *
-              2 *
-              coarseStrength;
-            const fine = (Math.random() - 0.5) * fineStrength;
-            const total = coarse + fine - 3;
-            p.pixels[i] = (p.pixels[i] ?? 0) + total;
-            p.pixels[i + 1] = (p.pixels[i + 1] ?? 0) + total;
-            p.pixels[i + 2] = (p.pixels[i + 2] ?? 0) + total;
-          }
-        }
-        p.updatePixels();
-      },
-
-      risograph() {
-        p.loadPixels();
-        const d = p.pixelDensity();
-        const w = p.width * d;
-        const h = p.height * d;
-        const src = new Uint8ClampedArray(p.pixels);
-        const rOff = { x: 1, y: 0 };
-        const bOff = { x: -1, y: 1 };
-        for (let y = 0; y < h; y++) {
-          for (let x = 0; x < w; x++) {
-            const i = 4 * (y * w + x);
-            const rx = Math.min(w - 1, Math.max(0, x + rOff.x));
-            const ry = Math.min(h - 1, Math.max(0, y + rOff.y));
-            const bx = Math.min(w - 1, Math.max(0, x + bOff.x));
-            const by = Math.min(h - 1, Math.max(0, y + bOff.y));
-            p.pixels[i] = src[4 * (ry * w + rx)] ?? 0;
-            p.pixels[i + 2] = src[4 * (by * w + bx) + 2] ?? 0;
-            const streak =
-              Math.sin(y * 0.3) * 3 + (Math.random() - 0.5) * 6;
-            p.pixels[i] = (p.pixels[i] ?? 0) + streak;
-            p.pixels[i + 1] = (p.pixels[i + 1] ?? 0) + streak;
-            p.pixels[i + 2] = (p.pixels[i + 2] ?? 0) + streak;
-            if (Math.random() < 0.0004) {
-              const inkDark = 15 + Math.random() * 20;
-              p.pixels[i] = (p.pixels[i] ?? 0) - inkDark;
-              p.pixels[i + 1] = (p.pixels[i + 1] ?? 0) - inkDark;
-              p.pixels[i + 2] = (p.pixels[i + 2] ?? 0) - inkDark;
-            }
-          }
-        }
-        p.updatePixels();
-      },
-
-      watercolor() {
-        const d = p.pixelDensity();
-        const w = p.width * d;
-        const h = p.height * d;
-        for (let pass = 0; pass < 2; pass++) {
-          p.loadPixels();
-          const src = new Uint8ClampedArray(p.pixels);
-          for (let y = 1; y < h - 1; y++) {
-            for (let x = 1; x < w - 1; x++) {
-              const i = 4 * (y * w + x);
-              const ox = Math.floor(Math.random() * 3) - 1;
-              const oy = Math.floor(Math.random() * 3) - 1;
-              const j = 4 * ((y + oy) * w + (x + ox));
-              p.pixels[i] =
-                (src[i] ?? 0) * 0.7 + (src[j] ?? 0) * 0.3;
-              p.pixels[i + 1] =
-                (src[i + 1] ?? 0) * 0.7 + (src[j + 1] ?? 0) * 0.3;
-              p.pixels[i + 2] =
-                (src[i + 2] ?? 0) * 0.7 + (src[j + 2] ?? 0) * 0.3;
-            }
-          }
-          p.updatePixels();
-        }
-      },
-
-      mezzotint() {
-        p.loadPixels();
-        const d = p.pixelDensity();
-        const total = 4 * (p.width * d) * (p.height * d);
-        const strength = 0.3;
-        for (let i = 0; i < total; i += 4) {
-          const lum =
-            ((p.pixels[i] ?? 0) * 0.299 +
-              (p.pixels[i + 1] ?? 0) * 0.587 +
-              (p.pixels[i + 2] ?? 0) * 0.114) /
-            255;
-          if (Math.random() < (1.0 - lum) * 0.15) {
-            const darken = (40 + Math.random() * 40) * strength;
-            p.pixels[i] = Math.max(0, (p.pixels[i] ?? 0) - darken);
-            p.pixels[i + 1] = Math.max(
-              0,
-              (p.pixels[i + 1] ?? 0) - darken,
-            );
-            p.pixels[i + 2] = Math.max(
-              0,
-              (p.pixels[i + 2] ?? 0) - darken,
-            );
-          } else if (Math.random() < lum * 0.08) {
-            const lighten = (30 + Math.random() * 30) * strength;
-            p.pixels[i] = Math.min(255, (p.pixels[i] ?? 0) + lighten);
-            p.pixels[i + 1] = Math.min(
-              255,
-              (p.pixels[i + 1] ?? 0) + lighten,
-            );
-            p.pixels[i + 2] = Math.min(
-              255,
-              (p.pixels[i + 2] ?? 0) + lighten,
-            );
-          }
-        }
-        p.updatePixels();
-      },
-
-      scanlines() {
-        p.loadPixels();
-        const d = p.pixelDensity();
-        const w = p.width * d;
-        const h = p.height * d;
-        const spacing = 3;
-        const darken = 25;
-        const wobble = 8;
-        for (let y = 0; y < h; y++) {
-          if (y % spacing !== 0) continue;
-          const rowWobble = (Math.random() - 0.5) * wobble;
-          for (let x = 0; x < w; x++) {
-            const i = 4 * (y * w + x);
-            const dark = darken + rowWobble;
-            p.pixels[i] = Math.max(0, (p.pixels[i] ?? 0) - dark);
-            p.pixels[i + 1] = Math.max(
-              0,
-              (p.pixels[i + 1] ?? 0) - dark,
-            );
-            p.pixels[i + 2] = Math.max(
-              0,
-              (p.pixels[i + 2] ?? 0) - dark,
-            );
-          }
-        }
-        p.updatePixels();
-      },
-    };
+    function materialTransformForTexture(texture: TextureType): MaterialTransformConfig | null {
+      switch (texture) {
+        case 'paper':
+          return { kind: 'grain', options: { amount: 12, monochrome: true } };
+        case 'canvas':
+          return { kind: 'canvasWeave', options: { spacingX: 3, spacingY: 3, strength: 18, jitter: 0.4 } };
+        case 'filmGrain':
+          return { kind: 'filmGrain', options: { amount: 25, blockSize: 2, clusterAmount: 0.4 } };
+        case 'halftone':
+          return { kind: 'halftone', options: { cellSize: 4, blend: 0.35 } };
+        case 'vignette':
+          return { kind: 'vignette', options: { strength: 0.45, power: 2.2 } };
+        case 'worn':
+          return { kind: 'luminanceSpeckle', options: { amount: 60, darkProbability: 0.0003, lightProbability: 0.00095 } };
+        case 'mezzotint':
+          return { kind: 'mezzotint', options: { amount: 24, darkProbability: 0.15, lightProbability: 0.08 } };
+        case 'scanlines':
+          return { kind: 'scanlines', options: { spacing: 3, darken: 25, wobble: 8 } };
+        case 'concrete':
+        case 'risograph':
+        case 'watercolor':
+        case 'none':
+          return null;
+      }
+    }
 
     // --- Spatial Hash ---
 
-    class SpatialHash {
-      cellSize: number;
-      gridWidth: number;
-      cells: Map<number, Segment[]>;
-
-      constructor(cellSize: number, canvasSize: number) {
-        this.cellSize = cellSize;
-        this.gridWidth = Math.ceil(canvasSize / cellSize) + 1;
-        this.cells = new Map();
-      }
-
-      _key(cx: number, cy: number): number {
-        return cx + cy * this.gridWidth;
-      }
-
-      _cellCoords(x: number, y: number): { cx: number; cy: number } {
-        return {
-          cx: Math.floor(x / this.cellSize),
-          cy: Math.floor(y / this.cellSize),
-        };
-      }
-
-      insert(segment: Segment): void {
-        const pad = segment.width / 2;
-        const minX = Math.min(segment.x1, segment.x2) - pad;
-        const maxX = Math.max(segment.x1, segment.x2) + pad;
-        const minY = Math.min(segment.y1, segment.y2) - pad;
-        const maxY = Math.max(segment.y1, segment.y2) + pad;
-
-        const c0 = this._cellCoords(minX, minY);
-        const c1 = this._cellCoords(maxX, maxY);
-
-        for (let cy = c0.cy; cy <= c1.cy; cy++) {
-          for (let cx = c0.cx; cx <= c1.cx; cx++) {
-            const key = this._key(cx, cy);
-            if (!this.cells.has(key)) this.cells.set(key, []);
-            this.cells.get(key)!.push(segment);
-          }
-        }
-      }
-
-      query(x: number, y: number, radius: number): Segment[] {
-        const results: Segment[] = [];
-        const c0 = this._cellCoords(x - radius, y - radius);
-        const c1 = this._cellCoords(x + radius, y + radius);
-
-        const seen = new Set<Segment>();
-        for (let cy = c0.cy; cy <= c1.cy; cy++) {
-          for (let cx = c0.cx; cx <= c1.cx; cx++) {
-            const key = this._key(cx, cy);
-            const cell = this.cells.get(key);
-            if (!cell) continue;
-            for (const seg of cell) {
-              if (!seen.has(seg)) {
-                seen.add(seg);
-                results.push(seg);
-              }
-            }
-          }
-        }
-        return results;
-      }
-
-      clear(): void {
-        this.cells.clear();
-      }
-    }
-
-    // --- Collision Geometry ---
-
-    function closestPointOnSegment(
-      px: number,
-      py: number,
-      x1: number,
-      y1: number,
-      x2: number,
-      y2: number,
-    ): Point {
-      const dx = x2 - x1;
-      const dy = y2 - y1;
-      const lenSq = dx * dx + dy * dy;
-      if (lenSq === 0) return { x: x1, y: y1 };
-      let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
-      t = Math.max(0, Math.min(1, t));
-      return { x: x1 + t * dx, y: y1 + t * dy };
-    }
-
-    function segmentsIntersect(
-      ax1: number,
-      ay1: number,
-      ax2: number,
-      ay2: number,
-      bx1: number,
-      by1: number,
-      bx2: number,
-      by2: number,
-    ): boolean {
-      const d1 = (bx2 - bx1) * (ay1 - by1) - (by2 - by1) * (ax1 - bx1);
-      const d2 = (bx2 - bx1) * (ay2 - by1) - (by2 - by1) * (ax2 - bx1);
-      const d3 = (ax2 - ax1) * (by1 - ay1) - (ay2 - ay1) * (bx1 - ax1);
-      const d4 = (ax2 - ax1) * (by2 - ay1) - (ay2 - ay1) * (bx2 - ax1);
-      if (
-        ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) &&
-        ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))
-      ) {
-        return true;
-      }
-      return false;
-    }
-
-    function segmentToSegmentDist(
-      ax1: number,
-      ay1: number,
-      ax2: number,
-      ay2: number,
-      bx1: number,
-      by1: number,
-      bx2: number,
-      by2: number,
-    ): number {
-      if (segmentsIntersect(ax1, ay1, ax2, ay2, bx1, by1, bx2, by2))
-        return 0;
-      const d1 = pointToSegmentDistSq(ax1, ay1, bx1, by1, bx2, by2);
-      const d2 = pointToSegmentDistSq(ax2, ay2, bx1, by1, bx2, by2);
-      const d3 = pointToSegmentDistSq(bx1, by1, ax1, ay1, ax2, ay2);
-      const d4 = pointToSegmentDistSq(bx2, by2, ax1, ay1, ax2, ay2);
-      return Math.sqrt(Math.min(d1, d2, d3, d4));
-    }
-
-    function pointToSegmentDistSq(
-      px: number,
-      py: number,
-      x1: number,
-      y1: number,
-      x2: number,
-      y2: number,
-    ): number {
-      const cp = closestPointOnSegment(px, py, x1, y1, x2, y2);
-      const dx = px - cp.x;
-      const dy = py - cp.y;
-      return dx * dx + dy * dy;
+    function insertSpatialSegment(hash: SpatialHash<Segment>, segment: Segment): void {
+      hash.insert(
+        segment,
+        aabbForSegment(segment.x1, segment.y1, segment.x2, segment.y2, segment.width / 2),
+      );
     }
 
     function checkCollision(
       newSeg: Segment,
-      hash: SpatialHash,
+      hash: SpatialHash<Segment>,
       curveId: number,
     ): boolean {
       if (ps.collisionMode === 'anywhereGoes') return false;
@@ -1279,7 +570,7 @@ export function createSketch(
         hash.cellSize;
       const midX = (newSeg.x1 + newSeg.x2) / 2;
       const midY = (newSeg.y1 + newSeg.y2) / 2;
-      const nearby = hash.query(midX, midY, queryRadius);
+      const nearby = hash.queryCandidates(midX, midY, queryRadius);
 
       for (const other of nearby) {
         if (other.curveId === curveId) {
@@ -1305,7 +596,7 @@ export function createSketch(
           }
         }
 
-        const dist = segmentToSegmentDist(
+        const dist = segmentsProperlyIntersectXY(
           newSeg.x1,
           newSeg.y1,
           newSeg.x2,
@@ -1314,7 +605,18 @@ export function createSketch(
           other.y1,
           other.x2,
           other.y2,
-        );
+        )
+          ? 0
+          : distSegmentToSegmentXY(
+              newSeg.x1,
+              newSeg.y1,
+              newSeg.x2,
+              newSeg.y2,
+              other.x1,
+              other.y1,
+              other.x2,
+              other.y2,
+            );
 
         const adx = newSeg.x2 - newSeg.x1;
         const ady = newSeg.y2 - newSeg.y1;
@@ -1464,7 +766,7 @@ export function createSketch(
         this.points.push({ x: nx, y: ny });
         this.segCounter++;
 
-        if (spatialHash) spatialHash.insert(newSeg);
+        if (spatialHash) insertSpatialSegment(spatialHash, newSeg);
 
         return true;
       }
@@ -1540,7 +842,7 @@ export function createSketch(
 
         this.points.unshift({ x: nx, y: ny });
 
-        if (spatialHash) spatialHash.insert(newSeg);
+        if (spatialHash) insertSpatialSegment(spatialHash, newSeg);
 
         return true;
       }
@@ -1664,32 +966,19 @@ export function createSketch(
 
       computeEdges(): { topEdge: Point[]; bottomEdge: Point[] } {
         const pts = this.smoothedPoints();
-        const normals = this.computeNormals();
-        const halfW = this.width / 2;
-        const topEdge: Point[] = [];
-        const bottomEdge: Point[] = [];
+        const ribbon = buildRibbonGeometry(pts, {
+          width: { type: 'constant', width: this.width },
+          edgeDisplacement: {
+            fn: ({ index }) => ps.boilAmount > 0
+              ? (p.noise(index * 0.15, this.id * 7.3) - 0.5) * ps.boilAmount
+              : 0,
+          },
+        });
 
-        for (let i = 0; i < pts.length; i++) {
-          const pt = pts[i]!;
-          const nm = normals[i]!;
-          let boil = 0;
-          if (ps.boilAmount > 0) {
-            boil =
-              (p.noise(i * 0.15, this.id * 7.3) - 0.5) * ps.boilAmount;
-          }
-          const hw = halfW + boil;
-
-          topEdge.push({
-            x: pt.x + nm.x * hw,
-            y: pt.y + nm.y * hw,
-          });
-          bottomEdge.push({
-            x: pt.x - nm.x * hw,
-            y: pt.y - nm.y * hw,
-          });
-        }
-
-        return { topEdge, bottomEdge };
+        return {
+          topEdge: ribbon.leftEdge.map(({ x, y }) => ({ x, y })),
+          bottomEdge: ribbon.rightEdge.map(({ x, y }) => ({ x, y })),
+        };
       }
 
       display(): void {
@@ -1874,7 +1163,7 @@ export function createSketch(
           const bottomSegment = bottomEdge.slice(chunk.startIdx, chunk.endIdx + 1);
           const topLen = polylineLength(topSegment);
           const botLen = polylineLength(bottomSegment);
-          const strokeSeed = ps.seed * 1000 + this.id * 97 + chunk.startIdx * 17 + chunk.endIdx * 19;
+          const strokeSeed = brushSeed(`${this.id}.${chunk.startIdx}.${chunk.endIdx}`);
           const lineSpecs = createSoftShapeLineSpecs({
             halfWidth: this.width / 2,
             curveLength: topLen,
@@ -1909,7 +1198,7 @@ export function createSketch(
 
     function randomWidth(): number {
       if (ps.uniformWidth) return ps.uniformWidthValue;
-      const t = skewedRandomWith(() => p.random(), ps.widthSkew);
+      const t = skewedRandomWith(nextFrom(shapeWidthRng), ps.widthSkew);
       return ps.minWidth + t * (ps.maxWidth - ps.minWidth);
     }
 
@@ -2011,8 +1300,9 @@ export function createSketch(
 
     function generateCurves(): void {
       curves = [];
-      spatialHash = new SpatialHash(
+      spatialHash = new SpatialHash<Segment>(
         150,
+        Math.max(ps.canvasWidth, ps.canvasHeight),
         Math.max(ps.canvasWidth, ps.canvasHeight),
       );
 
@@ -2039,8 +1329,8 @@ export function createSketch(
           break;
         }
 
-        const x = p.random(bounds.minX, bounds.maxX);
-        const y = p.random(bounds.minY, bounds.maxY);
+        const x = shapeSpawnRng.float(bounds.minX, bounds.maxX);
+        const y = shapeSpawnRng.float(bounds.minY, bounds.maxY);
 
         if (!testGrow(x, y, w, curveId)) {
           consecutiveFailures++;
@@ -2086,7 +1376,6 @@ export function createSketch(
         curvesToSegment.sort((a, b) => b.width - a.width);
       }
 
-      p.randomSeed(ps.seed + 1);
       for (const curve of curvesToSegment) {
         assignSegmentRanges(curve);
         captureRenderSamples(curve);
@@ -2282,7 +1571,7 @@ export function createSketch(
       const noiseFrequency = Math.max(0.25, ps.brushNoise / 4);
 
       for (const chunk of renderChunks) {
-        const strokeSeed = ps.seed * 1000 + curve.id * 97 + chunk.startIdx * 17 + chunk.endIdx * 19;
+        const strokeSeed = brushSeed(`${curve.id}.${chunk.startIdx}.${chunk.endIdx}`);
         const topSegment = topEdge.slice(chunk.startIdx, chunk.endIdx + 1);
         const bottomSegment = bottomEdge.slice(chunk.startIdx, chunk.endIdx + 1);
         const topLen = polylineLength(topSegment);
@@ -2401,8 +1690,7 @@ export function createSketch(
       const canvas = p.createCanvas(ps.canvasWidth, ps.canvasHeight);
       canvas.parent(container);
       p.noLoop();
-      p.randomSeed(ps.seed);
-      p.noiseSeed(ps.seed);
+      p.noiseSeed(shapeRoot.seedFor(FIDENZA_RANDOM_STREAMS.fieldNoise));
 
       computeFlowField();
       render();

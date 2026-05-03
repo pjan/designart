@@ -5,8 +5,17 @@
  * Types with natural magnitude encode it; all others return 1.0.
  */
 import { describe, expect, it } from 'vitest';
-import { evaluateLayer, buildLayeredFn, sampleField, buildField, type FieldEvalContext } from '../../src/lib/flowfield/evaluate.ts';
+import { buildLayeredFn } from '../../src/lib/flowfield/compose.ts';
+import {
+  evaluatePreparedLayer,
+  prepareFieldLayers,
+  sampleField,
+  buildField,
+  type FieldEvalContext,
+  type FieldSample,
+} from '../../src/lib/flowfield/evaluate.ts';
 import { createDefaultLayer } from '../../src/lib/flowfield/layers.ts';
+import { scalarFieldFromSampler } from '../../src/lib/scalarfield';
 
 const CW = 1500;
 const CH = 2000;
@@ -14,7 +23,10 @@ const CH = 2000;
 const CTX: FieldEvalContext = {
   canvasW: CW,
   canvasH: CH,
-  noise: () => 0.5,
+  scalar: scalarFieldFromSampler(
+    () => 0.5,
+    { kind: 'noise', rangeKind: 'unit', label: 'constant test scalar' },
+  ),
   dist: (x1, y1, x2, y2) => Math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2),
 };
 
@@ -23,6 +35,17 @@ function layer(
   overrides: Partial<ReturnType<typeof createDefaultLayer>> = {},
 ) {
   return { ...createDefaultLayer(type), ...overrides };
+}
+
+function sampleLayer(
+  l: ReturnType<typeof layer>,
+  x: number,
+  y: number,
+  ctx: FieldEvalContext = CTX,
+): FieldSample {
+  const prepared = prepareFieldLayers([l], ctx).layers[0];
+  if (!prepared) throw new Error('Expected one prepared layer');
+  return evaluatePreparedLayer(prepared, x, y, ctx);
 }
 
 // ─── Types that always return speed = 1.0 ────────────────────────────────────
@@ -44,8 +67,8 @@ describe('speed = 1.0 for stationary-speed types', () => {
   for (const type of constantSpeedTypes) {
     it(`${type} returns speed 1.0`, () => {
       const l = layer(type as Parameters<typeof createDefaultLayer>[0]);
-      expect(evaluateLayer(l, 300, 400, CTX).speed).toBeCloseTo(1.0, 4);
-      expect(evaluateLayer(l, 750, 1000, CTX).speed).toBeCloseTo(1.0, 4);
+      expect(sampleLayer(l, 300, 400, CTX).speed).toBeCloseTo(1.0, 4);
+      expect(sampleLayer(l, 750, 1000, CTX).speed).toBeCloseTo(1.0, 4);
     });
   }
 });
@@ -57,13 +80,13 @@ describe('vortex speed', () => {
   // Nominal distance for speed=1.0 is half the min canvas dimension = 750
 
   it('at the reference distance (750px from centre): speed ≈ 1.0', () => {
-    const sample = evaluateLayer(l, 1500, 1000, CTX); // dist = 750
+    const sample = sampleLayer(l, 1500, 1000, CTX); // dist = 750
     expect(sample.speed).toBeCloseTo(1.0, 3);
   });
 
   it('closer to centre: speed > 1.0 (faster rotation)', () => {
     // At dist=375 (half reference): speed should be > 1.0
-    const sample = evaluateLayer(l, 1125, 1000, CTX); // dist = 375
+    const sample = sampleLayer(l, 1125, 1000, CTX); // dist = 375
     expect(sample.speed).toBeGreaterThan(1.0);
   });
 
@@ -74,17 +97,17 @@ describe('vortex speed', () => {
     // dist from (1500, 2000) in 3000x4000 canvas = 0
     // dist from (3000, 2000) = 1500, nominal = min(3000,4000)*0.5 = 1500
     // so at (3000, 2000): speed = 1.0
-    const sample = evaluateLayer(lWide, 3000, 2000, wideCtx);
+    const sample = sampleLayer(lWide, 3000, 2000, wideCtx);
     expect(sample.speed).toBeCloseTo(1.0, 3);
     // At closer point: faster
-    const close = evaluateLayer(lWide, 2250, 2000, wideCtx); // dist=750 < 1500
+    const close = sampleLayer(lWide, 2250, 2000, wideCtx); // dist=750 < 1500
     expect(close.speed).toBeGreaterThan(1.0);
   });
 
   it('speed decreases monotonically with distance', () => {
-    const d1 = evaluateLayer(l, 1500, 1000, CTX).speed; // dist=750
-    const d2 = evaluateLayer(l, 1200, 1000, CTX).speed; // dist=450
-    const d3 = evaluateLayer(l, 900, 1000, CTX).speed;  // dist=150
+    const d1 = sampleLayer(l, 1500, 1000, CTX).speed; // dist=750
+    const d2 = sampleLayer(l, 1200, 1000, CTX).speed; // dist=450
+    const d3 = sampleLayer(l, 900, 1000, CTX).speed;  // dist=150
     // Closer = faster
     expect(d3).toBeGreaterThan(d2);
     expect(d2).toBeGreaterThan(d1);
@@ -98,13 +121,13 @@ describe('spiral speed', () => {
 
   it('same speed behaviour as vortex (distance-based)', () => {
     // At reference distance from centre: speed ≈ 1.0
-    const sample = evaluateLayer(l, 1500, 1000, CTX);
+    const sample = sampleLayer(l, 1500, 1000, CTX);
     expect(sample.speed).toBeCloseTo(1.0, 3);
   });
 
   it('closer is faster', () => {
-    const far = evaluateLayer(l, 1500, 1000, CTX).speed;
-    const close = evaluateLayer(l, 1125, 1000, CTX).speed;
+    const far = sampleLayer(l, 1500, 1000, CTX).speed;
+    const close = sampleLayer(l, 1125, 1000, CTX).speed;
     expect(close).toBeGreaterThan(far);
   });
 });
@@ -121,15 +144,15 @@ describe('dipole speed', () => {
 
   it('far from both poles: speed ≈ 1.0', () => {
     // A point far from both poles should have low velocity ≈ nominal
-    const sample = evaluateLayer(l, 750, 2000, CTX); // y=2000, far below both poles at y=1000
+    const sample = sampleLayer(l, 750, 2000, CTX); // y=2000, far below both poles at y=1000
     expect(sample.speed).toBeGreaterThan(0);
     expect(isFinite(sample.speed)).toBe(true);
   });
 
   it('near pole 1 (which is at 750, 1000): speed increases', () => {
     // At exactly the pole: r1=0, 1/(r1+1)=1 — maximum contribution
-    const atPole = evaluateLayer(l, 750, 1000, CTX).speed;
-    const farAway = evaluateLayer(l, 750, 2000, CTX).speed;
+    const atPole = sampleLayer(l, 750, 1000, CTX).speed;
+    const farAway = sampleLayer(l, 750, 2000, CTX).speed;
     expect(atPole).toBeGreaterThan(farAway);
   });
 });
@@ -142,7 +165,7 @@ describe('cylinder speed', () => {
   it('far from obstacle: speed approaches 1.0 (within 10%)', () => {
     // Very far right: potential flow → uniform horizontal, speed → 1.
     // At dx=1500 (>>R=225), speed ≈ 1 but not precise at moderate distances.
-    const sample = evaluateLayer(l, 2250, 1000, CTX); // dx=1500
+    const sample = sampleLayer(l, 2250, 1000, CTX); // dx=1500
     expect(sample.speed).toBeCloseTo(1.0, 1); // within 0.05
   });
 
@@ -150,13 +173,13 @@ describe('cylinder speed', () => {
     // At the side of the cylinder (directly above/below), potential flow gives speed ≈ 2.
     // cx=750, cy=1000, R=225. Point directly above surface: (750, 1000+228) = (750, 1228)
     // dx=0, dy=228, r2=51984 > R2*1.02=51637.5 → outside obstacle.
-    const sample = evaluateLayer(l, 750, 1228, CTX);
+    const sample = sampleLayer(l, 750, 1228, CTX);
     expect(sample.speed).toBeGreaterThan(1.0);
   });
 
   it('inside obstacle: speed is 0.0 (stagnation)', () => {
     // Any point inside the obstacle (r < R) returns special stagnation speed
-    const sample = evaluateLayer(l, 750, 1000, CTX); // center = inside
+    const sample = sampleLayer(l, 750, 1000, CTX); // center = inside
     expect(sample.speed).toBeCloseTo(0.0, 4);
   });
 });

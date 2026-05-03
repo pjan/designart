@@ -13,13 +13,14 @@
   let marked = $state(50);
   let verticalVal = $state(60);
   let precisionVal = $state(0.5);
+  let numericVal = $state(42.5);
   let offsetVal = $state(0);
   let remainingVal = $state(35);
 </script>
 
 <DemoSection
   title="Default — line variant"
-  description="Thin 2px line; accent fills the left side. Drop-in replacement for RangeSlider with the same min/max/step/value/oninput/onchange API."
+  description="Thin 2px line; accent fills the left side. Uses the same min/max/step/value/oninput/onchange API as native range inputs."
   usage={'<Slider bind:value={v} min={1} max={100} step={1} />'}
 >
   <Field label="Step length" description="Current value: {basic}" labelAs="span">
@@ -141,6 +142,18 @@
           { value: 100, label: '100' },
         ]}
       />
+    {/snippet}
+  </Field>
+</DemoSection>
+
+<DemoSection
+  title="Numeric input"
+  description="numericInput adds a compact edit button for single horizontal sliders. Click it to enter a number, press Enter to commit, and click the slider icon to return. Double-click the thumb to reset to the value the slider mounted with."
+  usage={'<Slider bind:value={v} min={0} max={100} step={10} numericInput />'}
+>
+  <Field label="Exact value" description="Current value: {numericVal}" labelAs="span">
+    {#snippet children(control)}
+      <Slider bind:value={numericVal} id={control.id} aria-labelledby={control.labelId} aria-describedby={control.describedBy} invalid={control.invalid} min={0} max={100} step={10} numericInput />
     {/snippet}
   </Field>
 </DemoSection>

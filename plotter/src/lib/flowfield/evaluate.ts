@@ -1,3 +1,9 @@
+import { lerpAngle } from '$lib/geometry';
+import type { ScalarField, ScalarFieldRuntime } from '$lib/scalarfield';
+import { createScalarField, sampleGradient } from '$lib/scalarfield';
+import type { FieldLayer, FlowScalarSource } from './layers.ts';
+import { evalFormula } from './formula.ts';
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 /** Multi-dimensional output from a field evaluation at a single point. */
@@ -5,8 +11,7 @@ export interface FieldSample {
   /** Flow direction in radians. Range: (-∞, +∞) before interpolation; bilinear
    *  interpolation operates on the angle grid, so values can exceed [-π, π]. */
   angle: number;
-  /** Flow magnitude, normalised so that typical flow = 1.0.
-   *  Phase 1: always 1.0. Phase 2 adds non-trivial speed for vortex/spiral/etc. */
+  /** Flow magnitude, normalised so that typical flow = 1.0. */
   speed: number;
 }
 
@@ -14,8 +19,12 @@ export interface FieldSample {
 export interface FieldEvalContext {
   canvasW: number;
   canvasH: number;
-  /** Perlin noise in [0, 1]. Accepts (x, y?, z?). */
-  noise: (x: number, y?: number, z?: number) => number;
+  /** Default scalar source for scalar-driven vector layers. Expected range is [0, 1]. */
+  scalar: ScalarField;
+  /** Optional named scalar sources for layer-specific scalar inputs. */
+  scalarFields?: ReadonlyMap<string, ScalarField>;
+  /** Runtime used only when a layer contains inline ScalarFieldConfig. */
+  scalarRuntime?: ScalarFieldRuntime;
   /** Euclidean distance. */
   dist: (x1: number, y1: number, x2: number, y2: number) => number;
 }
@@ -31,33 +40,66 @@ export interface ComputedField {
   speeds: Float32Array;
 }
 
-// ─── Internal helpers ─────────────────────────────────────────────────────────
-
-import type { FieldLayer } from './layers.ts';
-import { evalFormula } from './formula.ts';
-
-function lerpAngle(a: number, b: number, t: number): number {
-  let diff = b - a;
-  while (diff > Math.PI) diff -= Math.PI * 2;
-  while (diff < -Math.PI) diff += Math.PI * 2;
-  return a + diff * t;
+export interface PreparedLayerScalarSources {
+  scalar: ScalarField;
+  warpX?: ScalarField;
+  warpY?: ScalarField;
 }
 
-// ─── evaluateLayer ────────────────────────────────────────────────────────────
+export interface PreparedFieldLayer {
+  layer: FieldLayer;
+  scalars: PreparedLayerScalarSources;
+}
 
-/**
- * Evaluate a single field layer at (x, y) and return angle + speed.
- *
- * All coordinates are in canvas-space design units.
- * Phase 1: speed is always 1.0. Phase 2 adds variable speed for relevant types.
- */
-export function evaluateLayer(
-  layer: FieldLayer,
+export interface PreparedFlowFieldContext {
+  ctx: FieldEvalContext;
+  layers: readonly PreparedFieldLayer[];
+}
+
+function resolveScalarSource(source: FlowScalarSource | undefined, ctx: FieldEvalContext): ScalarField {
+  if (!source || source.type === 'default') return ctx.scalar;
+  if (source.type === 'ref') {
+    const field = ctx.scalarFields?.get(source.id);
+    if (!field) {
+      throw new Error(`Flow scalar source "${source.id}" could not be resolved`);
+    }
+    return field;
+  }
+  return createScalarField(source.config, ctx.scalarRuntime);
+}
+
+export function prepareFieldLayers(
+  layers: readonly FieldLayer[],
+  ctx: FieldEvalContext,
+): PreparedFlowFieldContext {
+  return {
+    ctx,
+    layers: layers.map((layer) => ({
+      layer,
+      scalars: {
+        scalar: resolveScalarSource(layer.scalarSource, ctx),
+        warpX: layer.warpXSource ? resolveScalarSource(layer.warpXSource, ctx) : undefined,
+        warpY: layer.warpYSource ? resolveScalarSource(layer.warpYSource, ctx) : undefined,
+      },
+    })),
+  };
+}
+
+function sampleScaled(scalar: ScalarField, x: number, y: number, scale: number, z = 0): number {
+  return scalar.sample(x * scale, y * scale, z);
+}
+
+// ─── Layer evaluation ─────────────────────────────────────────────────────────
+
+export function evaluatePreparedLayer(
+  prepared: PreparedFieldLayer,
   x: number,
   y: number,
   ctx: FieldEvalContext,
 ): FieldSample {
-  const { canvasW, canvasH, noise, dist } = ctx;
+  const { layer } = prepared;
+  const { canvasW, canvasH, dist } = ctx;
+  const scalar = prepared.scalars.scalar;
 
   const noiseScale = layer.noiseScale || 0.001;
   const angleMultiplier = layer.angleMultiplier || 2;
@@ -75,18 +117,17 @@ export function evaluateLayer(
 
     case 'perlin':
       return {
-        angle: noise(x * noiseScale, y * noiseScale) * Math.PI * angleMultiplier,
+        angle: sampleScaled(scalar, x, y, noiseScale) * Math.PI * angleMultiplier,
         speed: 1.0,
       };
 
     case 'curl': {
       const s = noiseScale;
       const e = Math.max(5, Math.min(100, 0.05 / s));
-      const dPdy = (noise(x * s, (y + e) * s) - noise(x * s, (y - e) * s)) / (2 * e * s);
-      const dPdx = (noise((x + e) * s, y * s) - noise((x - e) * s, y * s)) / (2 * e * s);
-      const mag = Math.sqrt(dPdx * dPdx + dPdy * dPdy);
+      const gradient = sampleGradient(scalar, x * s, y * s, e * s);
+      const mag = Math.sqrt(gradient.x * gradient.x + gradient.y * gradient.y);
       if (mag < 0.0005) return { angle: 0, speed: 1.0 };
-      return { angle: Math.atan2(-dPdx, dPdy), speed: 1.0 };
+      return { angle: Math.atan2(-gradient.x, gradient.y), speed: 1.0 };
     }
 
     case 'vortex': {
@@ -136,7 +177,7 @@ export function evaluateLayer(
     }
 
     case 'perlinVortex': {
-      const noiseAngle = noise(x * noiseScale, y * noiseScale) * Math.PI * angleMultiplier;
+      const noiseAngle = sampleScaled(scalar, x, y, noiseScale) * Math.PI * angleMultiplier;
       const vortexAngle = Math.atan2(y - cy, x - cx) + Math.PI / 2;
       const d = dist(x, y, cx, cy) / (Math.min(canvasW, canvasH) * 0.5);
       const blend = Math.max(0, Math.min(1, d));
@@ -148,10 +189,12 @@ export function evaluateLayer(
     case 'domainWarp': {
       const s = noiseScale;
       const w = layer.warpAmount ?? 200;
-      const wx = noise(x * s + 1000, y * s) * w;
-      const wy = noise(x * s, y * s + 1000) * w;
+      const warpX = prepared.scalars.warpX ?? scalar;
+      const warpY = prepared.scalars.warpY ?? scalar;
+      const wx = warpX.sample(x * s + 1000, y * s) * w;
+      const wy = warpY.sample(x * s, y * s + 1000) * w;
       return {
-        angle: noise((x + wx) * s, (y + wy) * s) * Math.PI * angleMultiplier,
+        angle: scalar.sample((x + wx) * s, (y + wy) * s) * Math.PI * angleMultiplier,
         speed: 1.0,
       };
     }
@@ -165,7 +208,7 @@ export function evaluateLayer(
     }
 
     case 'ridged': {
-      const ridge = 1 - Math.abs(noise(x * noiseScale, y * noiseScale) * 2 - 1);
+      const ridge = 1 - Math.abs(sampleScaled(scalar, x, y, noiseScale) * 2 - 1);
       return { angle: ridge * Math.PI * angleMultiplier, speed: 1.0 };
     }
 
@@ -202,13 +245,11 @@ export function evaluateLayer(
       const angle = evalFormula(
         layer.formula,
         x, y,
-        (nx, ny, nz) => noise(nx, ny ?? 0, nz ?? 0),
+        (nx, ny, nz) => scalar.sample(nx, ny ?? 0, nz ?? 0),
         dist,
       );
-      return { angle: isFinite(angle) ? angle : 0, speed: 1.0 };
+      return { angle: Number.isFinite(angle) ? angle : 0, speed: 1.0 };
     }
-
-    // ── New types (Phase 3) ──────────────────────────────────────────────────
 
     case 'fbm': {
       const octaves = Math.max(1, Math.round(layer.fbmOctaves ?? 4));
@@ -218,7 +259,7 @@ export function evaluateLayer(
       let totalAmp = 0;
       let scale = noiseScale;
       for (let i = 0; i < octaves; i++) {
-        angleAcc += noise(x * scale, y * scale) * Math.PI * angleMultiplier * amp;
+        angleAcc += sampleScaled(scalar, x, y, scale) * Math.PI * angleMultiplier * amp;
         totalAmp += amp;
         amp *= gain;
         scale *= 2;
@@ -328,39 +369,6 @@ export function evaluateLayer(
     default:
       return { angle: 0, speed: 1.0 };
   }
-}
-
-// ─── buildLayeredFn ───────────────────────────────────────────────────────────
-
-/**
- * Compose multiple field layers into a single (x, y) → FieldSample function.
- *
- * Layers are blended by converting each layer's angle to a unit vector,
- * weighting it, summing, then converting back to angle.
- * Speed is always 1.0 in Phase 1.
- */
-export function buildLayeredFn(
-  layers: FieldLayer[],
-  ctx: FieldEvalContext,
-): (x: number, y: number) => FieldSample {
-  if (layers.length === 0) {
-    return (_x, _y) => ({ angle: 0, speed: 1.0 });
-  }
-  return (x: number, y: number) => {
-    let vx = 0;
-    let vy = 0;
-    let totalWeight = 0;
-    let speedSum = 0;
-    for (const layer of layers) {
-      const { angle, speed } = evaluateLayer(layer, x, y, ctx);
-      vx += Math.cos(angle) * layer.weight;
-      vy += Math.sin(angle) * layer.weight;
-      speedSum += speed * layer.weight;
-      totalWeight += layer.weight;
-    }
-    const speed = totalWeight > 0 ? speedSum / totalWeight : 1.0;
-    return { angle: Math.atan2(vy, vx), speed };
-  };
 }
 
 // ─── buildField ───────────────────────────────────────────────────────────────

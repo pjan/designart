@@ -1,7 +1,7 @@
 import type { TrichroPaletteMode, TrichroPaletteDefinition } from './params.ts';
 import { TRICHRO_PALETTES } from './params.ts';
-import type { DualHashRandom } from './prng.ts';
-import { grayscaleHex, hexToHsl, type HslColor } from './color-utils.ts';
+import type { RandomStream } from '$lib/random';
+import { brightestIndex, grayscaleHex, lightnessStdDev, nearestColors } from '$lib/color';
 import type { TrichroPaletteState } from './params.ts';
 
 const GENERATED_POOLS = [
@@ -45,33 +45,6 @@ export interface ResolvedPaletteState {
   secondaryVariant: string[];
 }
 
-function weightedHslDistance(
-  a: HslColor,
-  b: HslColor,
-  weights = { h: 1, s: 0.9, l: 0.7 },
-): number {
-  const hue = (a[0] - b[0]) * weights.h;
-  const sat = (a[1] - b[1]) * weights.s;
-  const light = (a[2] - b[2]) * weights.l;
-  return Math.sqrt(hue * hue + sat * sat + light * light);
-}
-
-function nearestColors(
-  pool: string[],
-  target: string,
-  count: number,
-): string[] {
-  const targetHsl = hexToHsl(target);
-  return pool
-    .map((color) => ({
-      color,
-      distance: weightedHslDistance(targetHsl, hexToHsl(color)),
-    }))
-    .sort((left, right) => left.distance - right.distance)
-    .slice(0, count)
-    .map((entry) => entry.color);
-}
-
 function uniqueColors(colors: string[]): string[] {
   return [...new Set(colors)];
 }
@@ -84,23 +57,8 @@ function pickPaletteByName(name: string): TrichroPaletteDefinition {
   return palette;
 }
 
-function lightnessStdDev(colors: string[]): number {
-  if (colors.length === 0) return 0;
-  const lightnesses = colors.map((c) => hexToHsl(c)[2]);
-  const mean = lightnesses.reduce((sum, l) => sum + l, 0) / lightnesses.length;
-  const variance = lightnesses.reduce((sum, l) => sum + (l - mean) ** 2, 0) / lightnesses.length;
-  return Math.sqrt(variance);
-}
-
-function brightestIndex(colors: string[]): number {
-  return colors.reduce(
-    (best, color, index) => (hexToHsl(color)[2] > hexToHsl(colors[best] ?? color)[2] ? index : best),
-    0,
-  );
-}
-
 function buildPaletteVariant(
-  random: DualHashRandom,
+  random: RandomStream,
   palette: TrichroPaletteDefinition,
   mode: TrichroPaletteMode,
   percent: number,
@@ -118,7 +76,7 @@ function buildPaletteVariant(
   const sourcePool =
     mode === 'generative'
       ? uniqueColors(
-          authoredPool.flatMap((color) => nearestColors(generatedPool, color, 4)),
+          authoredPool.flatMap((color) => nearestColors(generatedPool, color, { count: 4 })),
         )
       : uniqueColors(authoredPool);
 
@@ -131,7 +89,7 @@ function buildPaletteVariant(
   const firstColor = pool.splice(firstIndex, 1)[0];
   if (firstColor) picked.push(firstColor);
   for (let i = picked.length; i < count && pool.length > 0; i++) {
-    const idx = Math.floor(random.dec() * pool.length);
+    const idx = Math.floor(random.next() * pool.length);
     const color = pool.splice(idx, 1)[0];
     if (color) picked.push(color);
   }
@@ -146,7 +104,7 @@ function buildPaletteVariant(
 
 export function resolvePaletteState(
   config: Readonly<TrichroPaletteState>,
-  random: DualHashRandom,
+  random: RandomStream,
 ): ResolvedPaletteState {
   const palette = pickPaletteByName(config.activePaletteName);
   const mode = config.paletteMode;
@@ -158,8 +116,8 @@ export function resolvePaletteState(
     const otherPalettes = TRICHRO_PALETTES.filter((c) => c.name !== palette.name);
     const bgPool = otherPalettes.map((c) => c.bg);
     const linePool = otherPalettes.map((c) => c.line);
-    const bgCandidates = nearestColors(bgPool, palette.bg, 2);
-    const lineCandidates = nearestColors(linePool, palette.line, 2);
+    const bgCandidates = nearestColors(bgPool, palette.bg, { count: 2 });
+    const lineCandidates = nearestColors(linePool, palette.line, { count: 2 });
     background = random.choice(bgCandidates.length > 0 ? bgCandidates : [palette.bg]);
     line = random.choice(lineCandidates.length > 0 ? lineCandidates : [palette.line]);
   }

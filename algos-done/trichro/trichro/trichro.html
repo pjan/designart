@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trichro Demo</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+      background: #111;
+      color: #f4f1ea;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at top, rgba(255, 255, 255, 0.08), transparent 30%),
+        linear-gradient(180deg, #171614 0%, #0f0f0f 100%);
+      overflow: hidden;
+    }
+
+    .hud {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 10;
+      max-width: 340px;
+      padding: 12px 14px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(14, 14, 14, 0.74);
+      backdrop-filter: blur(10px);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .hud h1 {
+      margin: 0 0 6px;
+      font-size: 14px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .hud p {
+      margin: 0;
+    }
+
+    .hud code {
+      font-family: "IBM Plex Mono", "SFMono-Regular", monospace;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <aside class="hud">
+    <h1>Trichro Demo</h1>
+    <p>Seeded with Art Blocks token <code>482000451</code>. Press <code>s</code> to save the rendered PNG.</p>
+  </aside>
+  <script>
+    window.tokenData = {
+      tokenId: "482000451",
+      hash: "0x7e72f8155b42f19e3143742d87f969e63b4cb7c9398bec53211f2227ea41cd95"
+    };
+  </script>
+  <script src="./trichro-readable.js"></script>
+</body>
+</html>

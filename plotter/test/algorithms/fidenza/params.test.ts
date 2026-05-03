@@ -11,7 +11,7 @@ import {
   FIELD_TYPE_SCHEMA,
   FIELD_TYPES,
 } from '../../../src/lib/algorithms/fidenza/params.ts';
-import { getAllPalettes } from '../../../src/lib/core/palettes.ts';
+import { getAllPalettes } from '../../../src/lib/app-palettes.ts';
 
 function decodeSerializedPayload(serialized: string): Record<string, unknown> {
   const decompressed = LZString.decompressFromEncodedURIComponent(serialized);

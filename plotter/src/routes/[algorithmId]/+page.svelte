@@ -4,8 +4,17 @@
   import { SvelteSet } from 'svelte/reactivity';
   import { getAlgorithm } from '$lib/algorithms/index.ts';
   import { appState } from '$lib/app-state.svelte.ts';
-  import type { ExploreTraitsState } from '$lib/algorithms/types.ts';
+  import type {
+    ExploreTraitsState,
+    SketchAnimationSettings,
+    SketchAnimationState,
+    SketchGenerateOptions,
+  } from '$lib/algorithms/types.ts';
+  import { moduleLabCanAnimate } from '$lib/algorithms/module-lab/animation-controls.ts';
+  import type { ModuleLabParams } from '$lib/algorithms/module-lab/params.ts';
+  import SimulationTransportOverlay from '$lib/algorithms/module-lab/SimulationTransportOverlay.svelte';
   import { isExploreHash, decodeExploreHash, encodeExploreHash } from '$lib/core/url-state.ts';
+  import AlgorithmAboutOverlay from '$lib/components/app/AlgorithmAboutOverlay.svelte';
   import ParameterPanel from '$lib/components/app/ParameterPanel.svelte';
   import SketchCanvas from '$lib/components/app/SketchCanvas.svelte';
   import Button from '$lib/components/primitives/Button.svelte';
@@ -26,8 +35,24 @@
   const currentStoreSnapshot = $derived(JSON.stringify(store));
 
   let canvasRef:
-    | { generate(): void; exportSvg(): void; exportPng(): HTMLCanvasElement | null }
+    | {
+        generate(options?: SketchGenerateOptions): void;
+        exportSvg(): void;
+        exportPng(): HTMLCanvasElement | null;
+        playAnimation(): void;
+        pauseAnimation(): void;
+        resetAnimation(): void;
+        stepAnimation(): void;
+        updateAnimationSettings(settings: SketchAnimationSettings): void;
+        getAnimationState(): SketchAnimationState;
+      }
     | undefined = $state();
+  let canvasAnimationState: SketchAnimationState = $state({
+    supported: false,
+    playing: false,
+    frame: 0,
+  });
+  let showAlgorithmAbout = $state(false);
 
   // Guard: prevent URL sync effect from overwriting the hash before onMount reads it
   let initialized = $state(false);
@@ -49,9 +74,16 @@
   ];
 
   const supportsExplore = $derived(algo?.exploreSpec != null && algo?.ExplorePanel != null);
+  const hasAlgorithmAbout = $derived(Boolean(algo?.aboutMarkdown));
 
   // Whether "Back to Explore" is possible (has a stored explore seed)
   const canSwitchToExplore = $derived(store.exploreSeed != null && supportsExplore);
+  const canAnimateCurrentSelection = $derived(
+    algo?.id === 'module-lab' && moduleLabCanAnimate(store as ModuleLabParams),
+  );
+  const showSimulationTransport = $derived(
+    algo?.id === 'module-lab' && canvasAnimationState.supported,
+  );
 
   // ── Init ──────────────────────────────────────────────────────────────────
 
@@ -132,6 +164,7 @@
     if (!mounted) return;
     const algorithmId = algo?.id ?? null;
     if (algorithmId === initializedAlgorithmId) return;
+    showAlgorithmAbout = false;
     initializePageForAlgorithm();
   });
 
@@ -275,14 +308,18 @@
   // ── Expert mode handlers ──────────────────────────────────────────────────
 
   function handleRender(): void {
-    canvasRef?.generate();
+    canvasRef?.generate({ renderMode: 'static' });
+  }
+
+  function handleAnimate(): void {
+    canvasRef?.generate({ renderMode: 'animated' });
   }
 
   function handleRegenerate(): void {
     const a = algo;
     if (!a) return;
     appState.commit(a.id, store);
-    canvasRef?.generate();
+    canvasRef?.generate({ renderMode: 'static' });
   }
 
   function handleExportSvg(): void {
@@ -296,12 +333,61 @@
     const basename = a.getExportBasename?.(store) ?? `${a.id}-${Date.now()}`;
     downloadPng(canvas, basename);
   }
+
+  function handleAnimationStateChange(state: SketchAnimationState): void {
+    canvasAnimationState = state;
+  }
+
+  function handleAnimationPlay(): void {
+    canvasRef?.playAnimation();
+  }
+
+  function handleAnimationPause(): void {
+    canvasRef?.pauseAnimation();
+  }
+
+  function handleAnimationStep(): void {
+    canvasRef?.stepAnimation();
+  }
+
+  function handleAnimationRestart(): void {
+    canvasRef?.resetAnimation();
+  }
+
+  function handleAnimationSettingsChange(settings: SketchAnimationSettings): void {
+    canvasRef?.updateAnimationSettings(settings);
+  }
 </script>
 
 {#if algo}
   {#if routeReady && storeAlgorithmId === algo.id}
   <div class="algorithm-page">
     <ParameterPanel title={algo.name}>
+      {#snippet titleTrailing()}
+        {#if hasAlgorithmAbout}
+          <button
+            class="algorithm-info-link"
+            type="button"
+            aria-expanded={showAlgorithmAbout}
+            onclick={() => {
+              showAlgorithmAbout = true;
+            }}
+          >
+            <svg
+              class="algorithm-info-icon"
+              viewBox="0 0 1024 1024"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                d="M784.3 79.1C702.8 27.9 609.7 0 512 0 230.4 0 0 230.4 0 512s230.4 512 512 512c183.9 0 353.7-97.7 444.5-258.3 44.2-76.8 67.5-165.2 67.5-253.7 0-176.9-88.4-339.8-239.7-432.9zM876 719.6C801.3 850.3 663.6 932 512 932 281 932 92 743 92 512S281 92 512 92c79.3 0 156.3 23.3 224 65.3 123.7 77 196 210 196 354.6 0 72.4-18.7 144.8-56 207.7z"
+              />
+              <path d="M466 254h92v92h-92zM466 459.4h92v310.7h-92z" />
+            </svg>
+            <span>Info</span>
+          </button>
+        {/if}
+      {/snippet}
       {#snippet header()}
         {#if supportsExplore}
           <div class="mode-toggle">
@@ -322,6 +408,11 @@
           <ButtonGroup fullWidth>
             <Button onclick={handleNewSeed}>Generate</Button>
             <Button onclick={handleRender}>Render</Button>
+          </ButtonGroup>
+        {:else if canAnimateCurrentSelection}
+          <ButtonGroup fullWidth>
+            <Button onclick={handleRender}>Render</Button>
+            <Button onclick={handleAnimate}>Animate</Button>
           </ButtonGroup>
         {:else}
           <Button variant="full" onclick={handleRender}>Render</Button>
@@ -352,7 +443,32 @@
       {/if}
     </ParameterPanel>
     <div class="canvas-area">
-      <SketchCanvas bind:this={canvasRef} algorithm={algo} params={store} />
+      <SketchCanvas
+        bind:this={canvasRef}
+        algorithm={algo}
+        params={store}
+        onAnimationStateChange={handleAnimationStateChange}
+      />
+      {#if showSimulationTransport}
+        <SimulationTransportOverlay
+          state={canvasAnimationState}
+          params={store as ModuleLabParams}
+          onPlay={handleAnimationPlay}
+          onPause={handleAnimationPause}
+          onStep={handleAnimationStep}
+          onRestart={handleAnimationRestart}
+          onSettingsChange={handleAnimationSettingsChange}
+        />
+      {/if}
+      {#if showAlgorithmAbout && algo.aboutMarkdown}
+        <AlgorithmAboutOverlay
+          title={algo.name}
+          markdown={algo.aboutMarkdown}
+          onClose={() => {
+            showAlgorithmAbout = false;
+          }}
+        />
+      {/if}
     </div>
   </div>
   {/if}
@@ -374,6 +490,7 @@
   }
 
   .canvas-area {
+    position: relative;
     flex: 1;
     overflow: hidden;
     display: flex;
@@ -399,5 +516,32 @@
 
   .mode-toggle {
     margin-top: 1rem;
+  }
+
+  .algorithm-info-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--font-sans);
+    font-size: 1.15rem;
+    line-height: 1.2;
+    cursor: pointer;
+  }
+
+  .algorithm-info-link:hover,
+  .algorithm-info-link:focus-visible,
+  .algorithm-info-link[aria-expanded='true'] {
+    color: var(--text);
+  }
+
+  .algorithm-info-icon {
+    width: 1em;
+    height: 1em;
+    fill: currentColor;
+    flex-shrink: 0;
   }
 </style>

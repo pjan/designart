@@ -5,7 +5,7 @@
  * and adds fill-style helpers specific to the Slider's visual variants.
  */
 
-export { clamp, autoDecimals, thumbPosition, pointerToValue } from '$color/gradient-slider-logic.js';
+export { clamp, autoDecimals, thumbPosition, pointerToValue } from '$color/ui/gradient-slider-logic.js';
 
 /**
  * Convert a value to a 0–100 fill percentage along the track.

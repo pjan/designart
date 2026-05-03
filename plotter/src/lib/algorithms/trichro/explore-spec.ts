@@ -1,6 +1,7 @@
 import type { ExploreSpec, ExploreTraitsState, TraitSpec } from '$algorithms/types.ts';
-import { DualHashRandom } from './prng.ts';
+import { createRandomRoot, deriveOwnedSeeds, type RandomStream } from '$lib/random';
 import { TRICHRO_DESIGN_HEIGHT, TRICHRO_DESIGN_WIDTH } from './scene.ts';
+import { TRICHRO_RANDOM_SEED_LABELS, TRICHRO_RANDOM_STREAMS } from './random-streams.ts';
 import {
   createDefaultTrichroDomains,
   type SerializedTrichroParams,
@@ -194,15 +195,15 @@ const DEFAULT_TRAITS: TrichroTraits = {
 };
 
 const ENTROPY_MODULUS = 2048;
+const TRAIT_CARDINALITY = TRICHRO_TRAIT_ORDER.reduce(
+  (product, key) => product * TRAIT_VALUES[key].length,
+  1,
+);
 
 function traitIndex<K extends keyof TrichroTraits>(key: K, value: string): number {
   const values = TRAIT_VALUES[key] as readonly string[];
   const index = values.indexOf(value);
   return index === -1 ? 0 : index;
-}
-
-function deriveOwnedSeed(seed: number, salt: number): number {
-  return (Math.imul(seed ^ salt, 1664525) + 1013904223) >>> 0;
 }
 
 export function encodeSeed(traits: TrichroTraits, entropy: number): number {
@@ -230,6 +231,11 @@ export function decodeSeed(seed: number): ExploreTraitsState<TrichroTraits> {
     entropy,
     version: 0,
   });
+}
+
+export function replaceEntropy(seed: number, entropy: number): number {
+  const traitPart = Math.max(0, Math.floor(seed)) % TRAIT_CARDINALITY;
+  return traitPart + (Math.max(0, Math.floor(entropy)) % ENTROPY_MODULUS) * TRAIT_CARDINALITY;
 }
 
 export function normalizeTraits(
@@ -596,7 +602,7 @@ function mapBorderMode(value: string): Pick<TrichroParams['structure'], 'frameTh
 function applyProfileDefaults(
   params: SerializedTrichroParams,
   profile: TrichroSetupProfile,
-  rng: DualHashRandom,
+  rng: RandomStream,
 ): void {
   const cellSize = params.structure.gridCellSize;
   const gridColumns = Math.floor(TRICHRO_DESIGN_WIDTH / cellSize);
@@ -622,22 +628,22 @@ function applyProfileDefaults(
       params.structure.frameThresholdPx = cellWidthPx;
       params.structure.frameThresholdWarp = 0;
       params.structure.applyDetailPass = true;
-      params.structure.detailNoiseThreshold = rng.num(0.1, 0.17);
-      params.structure.detailNoiseScale = rng.num(0.7, 1.5);
+      params.structure.detailNoiseThreshold = rng.float(0.1, 0.17);
+      params.structure.detailNoiseScale = rng.float(0.7, 1.5);
       // displacement
-      params.displacement.enableWarp = rng.bool(cellSize <= 80 && cellSize >= 35 ? 20 : 5);
-      params.displacement.warpScale = rng.num(2, 4);
-      params.displacement.warpStrength = rng.num(0.8, 1.2);
+      params.displacement.enableWarp = rng.percent(cellSize <= 80 && cellSize >= 35 ? 20 : 5);
+      params.displacement.warpScale = rng.float(2, 4);
+      params.displacement.warpStrength = rng.float(0.8, 1.2);
       params.displacement.enableSpiralize = false;
-      params.displacement.waveWarpDivisor = rng.weightedChoice([2, 1], [1, 2]);
+      params.displacement.waveWarpDivisor = rng.weighted([{ weight: 2, value: 1 }, { weight: 1, value: 2 }]);
       const waveMultA = rng.choice([0.5, 1] as const);
       params.displacement.waveWarpYMultiplier = waveMultA;
       params.displacement.waveWarpXMultiplier = waveMultA;
-      params.displacement.enableWaveNoiseMap = rng.bool(30);
-      params.displacement.enableWaveWarpY = rng.bool(80);
+      params.displacement.enableWaveNoiseMap = rng.percent(30);
+      params.displacement.enableWaveWarpY = rng.percent(80);
       // overlay
       params.overlay.gridBleedThroughChance = 30;
-      params.overlay.gridLineWeight = rng.num(0.8, 1.0);
+      params.overlay.gridLineWeight = rng.float(0.8, 1.0);
       // palette
       params.palette.fieldTension = rng.int(10, 180);
       params.structure.centroidChance = rng.choice([0, 50, 70, 80] as const);
@@ -645,7 +651,7 @@ function applyProfileDefaults(
       params.palette.divisionsX = rng.int(0, cellSize <= 35 ? 8 : 2);
       params.palette.divisionsY = rng.int(0, cellSize <= 35 ? 8 : 2);
       // line
-      params.line.shadingStrength = rng.num(0.1, 0.5);
+      params.line.shadingStrength = rng.float(0.1, 0.5);
       break;
     }
 
@@ -660,7 +666,7 @@ function applyProfileDefaults(
       params.structure.maxStepCount = rng.int(2, 5);
       params.structure.extrusionNoiseScale = rng.int(1, 1000);
       // extrusionLengthWeights[0][0]: always consume both draws regardless of branch
-      const w0Bool = rng.bool(10);
+      const w0Bool = rng.percent(10);
       const w0Int = rng.int(0, 1);
       params.structure.extrusionLengthWeights = [
         [w0Bool ? 2 : w0Int, 0],
@@ -673,7 +679,7 @@ function applyProfileDefaults(
       params.structure.boxShapeWeight = 1;
       params.structure.cutCornerShapeWeight = 1;
       params.structure.groupSkipChance = 10;
-      params.structure.enableGridReplication = rng.bool(20);
+      params.structure.enableGridReplication = rng.percent(20);
       params.structure.rejectNearFrame = true;
       params.structure.frameThresholdPx = -10 * cellWidthPx;
       params.structure.targetFillPercent = 99;
@@ -685,61 +691,61 @@ function applyProfileDefaults(
         rng.int(Math.floor(gridRows / 4), Math.floor(gridRows / 2)),
       ];
       params.structure.applyDetailPass = true;
-      params.structure.detailNoiseThreshold = rng.num(0.05, 0.16);
-      params.structure.detailNoiseScale = rng.num(0.7, 1.0);
+      params.structure.detailNoiseThreshold = rng.float(0.05, 0.16);
+      params.structure.detailNoiseScale = rng.float(0.7, 1.0);
       params.structure.widthNoiseScale = rng.int(600, 1200);
       params.structure.heightNoiseScale = rng.int(3, 12);
       // displacement
-      params.displacement.enableWarp = rng.bool(15);
-      params.displacement.warpScale = rng.num(1.8, 4);
-      params.displacement.warpStrength = rng.num(0.3, 2);
+      params.displacement.enableWarp = rng.percent(15);
+      params.displacement.warpScale = rng.float(1.8, 4);
+      params.displacement.warpStrength = rng.float(0.3, 2);
       // enableSpiralize: always consume draw even when enableWarp short-circuits
-      const uvSpiralizeBDraw = rng.bool(20);
+      const uvSpiralizeBDraw = rng.percent(20);
       params.displacement.enableSpiralize =
         !params.displacement.enableWarp && uvSpiralizeBDraw;
-      const uvStrBBool = rng.bool(5);
-      params.displacement.spiralizeStrength = uvStrBBool ? rng.num(1.2, 1.6) : rng.num(0.6, 1.1);
+      const uvStrBBool = rng.percent(5);
+      params.displacement.spiralizeStrength = uvStrBBool ? rng.float(1.2, 1.6) : rng.float(0.6, 1.1);
       // spiralizeScale: always consume draw even when cellSize > 90 skips it
-      const uvScaleBDraw = rng.num(0.7, 1.1);
+      const uvScaleBDraw = rng.float(0.7, 1.1);
       params.displacement.spiralizeScale = cellSize > 90 ? 0.7 : uvScaleBDraw;
-      params.displacement.enableWaveNoiseMap = rng.bool(50);
-      params.displacement.enableWaveWarpY = rng.bool(80);
+      params.displacement.enableWaveNoiseMap = rng.percent(50);
+      params.displacement.enableWaveWarpY = rng.percent(80);
       // enableWaveWarpX: always consume draw even when enableWaveWarpY short-circuits
-      const waveWarpXBDraw = rng.bool(60);
+      const waveWarpXBDraw = rng.percent(60);
       params.displacement.enableWaveWarpX = params.displacement.enableWaveWarpY && waveWarpXBDraw;
-      params.displacement.waveWarpDivisor = rng.bool(50) ? 2 : 1;
+      params.displacement.waveWarpDivisor = rng.percent(50) ? 2 : 1;
       // overlay
-      params.overlay.drawGrid = rng.bool(70);
+      params.overlay.drawGrid = rng.percent(70);
       params.overlay.gridBleedThroughChance = rng.int(0, 15);
-      params.overlay.gridLineWeight = rng.num(0.9, 1.0);
-      params.displacement.enablePaletteSwap = rng.bool(50);
-      params.displacement.paletteSwapScale = rng.num(0.01, 0.04);
-      params.displacement.paletteSwapWidth = rng.num(0, 0.4);
-      params.displacement.paletteSwapOffset = rng.num(0, 0.01);
+      params.overlay.gridLineWeight = rng.float(0.9, 1.0);
+      params.displacement.enablePaletteSwap = rng.percent(50);
+      params.displacement.paletteSwapScale = rng.float(0.01, 0.04);
+      params.displacement.paletteSwapWidth = rng.float(0, 0.4);
+      params.displacement.paletteSwapOffset = rng.float(0, 0.01);
       // palette
-      params.palette.singlePaletteMode = rng.bool(35);
+      params.palette.singlePaletteMode = rng.percent(35);
       params.palette.fieldTension = rng.choice([10, 50, 100] as const);
       params.structure.centroidChance = rng.choice([0, 40, 65, 80] as const);
-      params.structure.separatePaletteVariants = rng.bool(cellSize > 100 ? 30 : 60);
-      params.palette.divisionsX = rng.weightedChoice([2, 0], [1, 3]);
-      params.palette.divisionsY = rng.weightedChoice([2, 0], [1, 3]);
+      params.structure.separatePaletteVariants = rng.percent(cellSize > 100 ? 30 : 60);
+      params.palette.divisionsX = rng.weighted([{ weight: 2, value: 0 }, { weight: 1, value: 3 }]);
+      params.palette.divisionsY = rng.weighted([{ weight: 2, value: 0 }, { weight: 1, value: 3 }]);
       // line
-      params.line.shadingStrength = rng.num(0.5, 0.8);
+      params.line.shadingStrength = rng.float(0.5, 0.8);
       break;
     }
 
     case 'graphic': {
       // t drives both shape size and spiralize behavior — reused across multiple fields
-      const t = rng.bool(35);
+      const t = rng.percent(35);
       // structure
       params.structure.maxShapeWidthCells = t ? 2 : 3;
       params.structure.maxShapeHeightCells = cellSize > 90 ? 6 : 8;
       params.structure.maxStepCount = cellSize > 120 ? 3 : 4;
-      params.structure.extrusionNoiseScale = rng.bool(30) ? rng.int(1, 100) : rng.int(1000, 2000);
+      params.structure.extrusionNoiseScale = rng.percent(30) ? rng.int(1, 100) : rng.int(1000, 2000);
       // extrusionLengthWeights: always consume conditional draws for w4, w5
-      const w3C = rng.bool(90) && !t ? 0 : 1;
-      const w4Draw = rng.bool(50);
-      const w5Draw = rng.bool(50);
+      const w3C = rng.percent(90) && !t ? 0 : 1;
+      const w4Draw = rng.percent(50);
+      const w5Draw = rng.percent(50);
       params.structure.extrusionLengthWeights = [
         [2, 0],
         [4, 1],
@@ -750,47 +756,47 @@ function applyProfileDefaults(
       ];
       params.structure.echoCopyChance = rng.int(90, 100);
       params.structure.polygonPruneChance = 70;
-      params.structure.enableGridReplication = rng.bool(20);
+      params.structure.enableGridReplication = rng.percent(20);
       params.structure.replicationTileSize = [
         rng.int(Math.floor(gridColumns / 3), Math.floor(gridColumns / 2)),
         rng.int(Math.floor(gridRows / 6), Math.floor(gridRows / 2)),
       ];
       params.structure.applyDetailPass = true;
       params.structure.detailNoiseThreshold = cellSize > 120 ? 0 : cellSize > 90 ? 0.01 : 0.1;
-      params.structure.detailNoiseScale = rng.num(0.7, 1.0);
+      params.structure.detailNoiseScale = rng.float(0.7, 1.0);
       // displacement
-      params.displacement.enableSpiralize = rng.bool(t ? 55 : 40);
-      params.displacement.spiralizeScale = t ? rng.num(1.0, 1.6) : rng.num(0.7, 1.1);
+      params.displacement.enableSpiralize = rng.percent(t ? 55 : 40);
+      params.displacement.spiralizeScale = t ? rng.float(1.0, 1.6) : rng.float(0.7, 1.1);
       // spiralizeStrength: always consume bool + num even when t short-circuits
-      const spiralStrCBool = rng.bool(5);
-      const spiralStrCNum = spiralStrCBool ? rng.num(1.2, 2.7) : rng.num(0.3, 1.0);
+      const spiralStrCBool = rng.percent(5);
+      const spiralStrCNum = spiralStrCBool ? rng.float(1.2, 2.7) : rng.float(0.3, 1.0);
       params.displacement.spiralizeStrength = t ? 0.3 : spiralStrCNum;
-      params.displacement.enableWarp = rng.bool(30);
-      params.displacement.warpScale = cellSize < 90 ? rng.num(2, 3.2) : rng.num(3, 5);
-      params.displacement.warpStrength = rng.num(0.4, 1.1);
-      params.displacement.enableWaveNoiseMap = rng.bool(50);
-      params.displacement.enableWaveWarpY = rng.bool(85);
-      params.displacement.enableWaveWarpX = rng.bool(60);
+      params.displacement.enableWarp = rng.percent(30);
+      params.displacement.warpScale = cellSize < 90 ? rng.float(2, 3.2) : rng.float(3, 5);
+      params.displacement.warpStrength = rng.float(0.4, 1.1);
+      params.displacement.enableWaveNoiseMap = rng.percent(50);
+      params.displacement.enableWaveWarpY = rng.percent(85);
+      params.displacement.enableWaveWarpX = rng.percent(60);
       // overlay
       params.overlay.gridBleedThroughChance = 20;
-      params.overlay.gridLineWeight = rng.num(0.8, 1.1);
-      params.displacement.enablePaletteSwap = rng.bool(30);
-      params.displacement.paletteSwapScale = rng.num(0.01, 0.015);
-      params.displacement.paletteSwapWidth = rng.num(0, 0.4);
-      params.displacement.paletteSwapOffset = rng.num(0, 0.001);
+      params.overlay.gridLineWeight = rng.float(0.8, 1.1);
+      params.displacement.enablePaletteSwap = rng.percent(30);
+      params.displacement.paletteSwapScale = rng.float(0.01, 0.015);
+      params.displacement.paletteSwapWidth = rng.float(0, 0.4);
+      params.displacement.paletteSwapOffset = rng.float(0, 0.001);
       // palette
-      params.palette.singlePaletteMode = rng.bool(t ? 50 : 30);
+      params.palette.singlePaletteMode = rng.percent(t ? 50 : 30);
       params.palette.fieldTension = rng.choice([10, 50, 100, 200] as const);
       params.structure.centroidChance =
         cellSize > 100
           ? rng.choice([10, 30, 50, 60] as const)
           : rng.choice([10, 50, 70, 80] as const);
-      params.structure.separatePaletteVariants = rng.bool(50);
-      params.palette.divisionsX = rng.weightedChoice([2, 0], [1, 3]);
-      params.palette.divisionsY = rng.weightedChoice([2, 0], [1, 3]);
+      params.structure.separatePaletteVariants = rng.percent(50);
+      params.palette.divisionsX = rng.weighted([{ weight: 2, value: 0 }, { weight: 1, value: 3 }]);
+      params.palette.divisionsY = rng.weighted([{ weight: 2, value: 0 }, { weight: 1, value: 3 }]);
       // line
-      const shadingCBool = rng.bool(70);
-      params.line.shadingStrength = shadingCBool ? rng.num(0.6, 0.75) : rng.num(0.3, 0.6);
+      const shadingCBool = rng.percent(70);
+      params.line.shadingStrength = shadingCBool ? rng.float(0.6, 0.75) : rng.float(0.3, 0.6);
       break;
     }
 
@@ -803,62 +809,62 @@ function applyProfileDefaults(
       params.structure.maxShapeWidthCells = maxShapeWidthCellsD;
       params.structure.maxStepCount = rng.int(3, 5);
       params.structure.extrusionNoiseScale = rng.int(1, 80);
-      params.structure.widthNoiseScale = rng.num(150, 250);
-      params.structure.heightNoiseScale = rng.num(120, 220);
+      params.structure.widthNoiseScale = rng.float(150, 250);
+      params.structure.heightNoiseScale = rng.float(120, 220);
       params.structure.rejectNearFrame = true;
       // frameThresholdPx: always consume draw even when cellSize <= 38 skips it
-      const frameThreshDDraw = rng.num(1.1, 1.6);
+      const frameThreshDDraw = rng.float(1.1, 1.6);
       params.structure.frameThresholdPx =
         cellSize <= 38 ? 1.8 * cellWidthPx : cellWidthPx * frameThreshDDraw;
       params.structure.frameThresholdWarp = cellSize > 50 ? 1 : 4;
       params.structure.applyDetailPass = true;
       params.structure.detailNoiseThreshold =
-        cellSize <= 50 ? rng.num(0.2, 0.23) : rng.num(0.16, 0.18);
-      params.structure.detailNoiseScale = Math.max(0.001, (80 - cellSize) * rng.num(1, 1.15));
+        cellSize <= 50 ? rng.float(0.2, 0.23) : rng.float(0.16, 0.18);
+      params.structure.detailNoiseScale = Math.max(0.001, (80 - cellSize) * rng.float(1, 1.15));
       params.structure.echoCopyChance = rng.choice([0, 30, 80] as const);
       params.structure.maxEchoCopies = rng.int(2, 5);
       // displacement
-      params.displacement.enableWarp = rng.bool(65);
-      params.displacement.enableSpiralize = rng.bool(
+      params.displacement.enableWarp = rng.percent(65);
+      params.displacement.enableSpiralize = rng.percent(
         params.displacement.enableWarp ? 80 : 60,
       );
-      params.displacement.spiralizeScale = cellSize < 36 ? rng.num(0.8, 1.1) : rng.num(0.6, 1.0);
-      params.displacement.spiralizeStrength = rng.num(0.3, 0.8);
+      params.displacement.spiralizeScale = cellSize < 36 ? rng.float(0.8, 1.1) : rng.float(0.6, 1.0);
+      params.displacement.spiralizeStrength = rng.float(0.3, 0.8);
       params.displacement.spiralMapScale =
         cellSize < 36 ? TRICHRO_DESIGN_WIDTH / 4 : TRICHRO_DESIGN_WIDTH / 8;
       // warpScale: always consume all 3 draws
-      const warpDBase = rng.num(1.65, 1.8);
-      const warpDBool = rng.bool(25);
-      const warpDExtra = rng.num(0.9, 1.1);
+      const warpDBase = rng.float(1.65, 1.8);
+      const warpDBool = rng.percent(25);
+      const warpDExtra = rng.float(0.9, 1.1);
       params.displacement.warpScale = warpDBase * (warpDBool ? 1.5 : warpDExtra);
       params.displacement.warpStrength = 1;
       const hasWarpEffect =
         params.displacement.enableWarp || params.displacement.enableSpiralize;
-      params.displacement.enableWaveWarpY = rng.bool(hasWarpEffect ? 90 : 40);
+      params.displacement.enableWaveWarpY = rng.percent(hasWarpEffect ? 90 : 40);
       // enableWaveWarpX: always consume draw even when enableWaveWarpY short-circuits
-      const waveWarpXDDraw = rng.bool(40);
+      const waveWarpXDDraw = rng.percent(40);
       params.displacement.enableWaveWarpX = params.displacement.enableWaveWarpY && waveWarpXDDraw;
-      params.displacement.enableWaveNoiseMap = rng.bool(50);
+      params.displacement.enableWaveNoiseMap = rng.percent(50);
       // enableGridReplication: always consume draw even when hasWarpEffect short-circuits
-      const gridReplDDraw = rng.bool(20);
+      const gridReplDDraw = rng.percent(20);
       params.structure.enableGridReplication = hasWarpEffect && gridReplDDraw;
       params.structure.polygonPruneChance = hasWarpEffect ? 20 : 50;
       // overlay
       params.overlay.gridBleedThroughChance = 30;
-      params.overlay.gridLineWeight = rng.num(0.7, 1.0);
-      params.displacement.enablePaletteSwap = rng.bool(50);
-      params.displacement.paletteSwapScale = rng.num(0.01, 0.1);
-      params.displacement.paletteSwapWidth = rng.num(0, 0.8);
-      params.displacement.paletteSwapOffset = rng.num(0, 0.001);
+      params.overlay.gridLineWeight = rng.float(0.7, 1.0);
+      params.displacement.enablePaletteSwap = rng.percent(50);
+      params.displacement.paletteSwapScale = rng.float(0.01, 0.1);
+      params.displacement.paletteSwapWidth = rng.float(0, 0.8);
+      params.displacement.paletteSwapOffset = rng.float(0, 0.001);
       // palette
       params.palette.fieldTension = rng.choice([10, 50, 100] as const);
       params.structure.centroidChance = rng.choice([0, 50, 70, 80] as const);
-      params.structure.separatePaletteVariants = rng.bool(70);
+      params.structure.separatePaletteVariants = rng.percent(70);
       params.palette.divisionsX = rng.int(0, cellSize <= 35 ? 8 : 4);
       params.palette.divisionsY = rng.int(0, cellSize <= 35 ? 8 : 4);
       // line
-      const shadingDBool = rng.bool(80);
-      params.line.shadingStrength = shadingDBool ? rng.num(0.65, 0.8) : rng.num(0.2, 0.65);
+      const shadingDBool = rng.percent(80);
+      params.line.shadingStrength = shadingDBool ? rng.float(0.65, 0.8) : rng.float(0.2, 0.65);
       break;
     }
   }
@@ -869,21 +875,23 @@ export function traitsToParams(
 ): Partial<TrichroParams> {
   const normalizedTraits = normalizeTraits({ ...traits, version: 0 });
   const exploreSeed = encodeSeed(normalizedTraits, normalizedTraits.entropy);
-  const params = createDefaultTrichroDomains(deriveOwnedSeed(exploreSeed, 0x13579));
+  const seeds = deriveOwnedSeeds(exploreSeed, TRICHRO_RANDOM_SEED_LABELS);
+  const params = createDefaultTrichroDomains(seeds.structure);
   params.exploreSeed = exploreSeed;
 
-  params.structure.seed = deriveOwnedSeed(exploreSeed, 0x1001);
-  params.palette.seed = deriveOwnedSeed(exploreSeed, 0x1002);
-  params.line.seed = deriveOwnedSeed(exploreSeed, 0x1003);
-  params.displacement.seed = deriveOwnedSeed(exploreSeed, 0x1004);
-  params.overlay.seed = deriveOwnedSeed(exploreSeed, 0x1005);
+  params.structure.seed = seeds.structure;
+  params.palette.seed = seeds.palette;
+  params.line.seed = seeds.line;
+  params.displacement.seed = seeds.displacement;
+  params.overlay.seed = seeds.overlay;
 
   // Set gridCellSize before profile defaults — profiles read it to derive ranges
   params.structure.gridCellSize = mapBaseScale(normalizedTraits.baseScale);
   params.structure.setupProfile = mapGenomeBase(normalizedTraits.genomeBase);
 
   // Profile-aware defaults: fills ~25 structural/displacement/overlay/palette params
-  const profileRng = DualHashRandom.fromSeed(deriveOwnedSeed(exploreSeed, 0x2001));
+  const profileRng = createRandomRoot(seeds.profile, { algorithm: 'trichro' })
+    .stream(TRICHRO_RANDOM_STREAMS.profileDefaults);
   applyProfileDefaults(params, params.structure.setupProfile, profileRng);
 
   // Trait overrides — each Object.assign overwrites the profile-derived values for
@@ -953,6 +961,7 @@ export function traitsToParams(
 export function randomTraits(
   lockedTraits: Set<string>,
   currentTraits: TrichroTraits,
+  rng = createRandomRoot(Date.now(), { algorithm: 'trichro-ui' }).stream('random-traits'),
 ): TrichroTraits {
   const result = { ...currentTraits };
   for (const key of TRICHRO_TRAIT_ORDER) {
@@ -963,7 +972,7 @@ export function randomTraits(
       for (let index = 0; index < weight; index++) pool.push(value);
     }
     if (pool.length === 0) continue;
-    result[key] = pool[Math.floor(Math.random() * pool.length)] ?? result[key];
+    result[key] = rng.choice(pool) ?? result[key];
   }
   const normalized = normalizeTraits({
     ...result,

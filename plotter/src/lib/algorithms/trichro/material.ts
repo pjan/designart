@@ -5,19 +5,19 @@ import {
   type TrichroScene,
   type TrichroSceneGroup,
 } from './scene.ts';
-import { getNoiseStatsOverArea, type NoiseStats, type ValueNoise3D } from './noise.ts';
-import { hexToHsl, type HslColor } from './color-utils.ts';
+import {
+  getNoiseStatsOverArea,
+  type ValueNoise3D,
+} from '$lib/scalarfield';
+import { hexToHsl01, type Hsl01 } from '$lib/color';
+import { easeInOutSine } from '$lib/math';
 import type { TrichroPaletteState } from './params.ts';
-import type { DualHashRandom } from './prng.ts';
-
-export interface MaterialNoiseCache {
-  byTension: Map<number, NoiseStats>;
-  byScale: Map<number, NoiseStats>;
-}
-
-export function createMaterialNoiseCache(): MaterialNoiseCache {
-  return { byTension: new Map(), byScale: new Map() };
-}
+import type { RandomStream } from '$lib/random';
+import {
+  applyDirectionalLightnessOffset,
+  applyHslMaterialJitter,
+  type MaterialNoiseCache,
+} from '$lib/materials';
 
 const DEFAULT_LABEL_LIGHTNESS_OFFSETS: Readonly<Record<string, number>> = {
   up: 0.1,
@@ -44,10 +44,6 @@ const DIAGONAL_LABEL_LIGHTNESS_OFFSETS: Readonly<Record<string, number>> = {
   front: 0,
   bg: 0,
 };
-
-function easeInOutSine(t: number): number {
-  return -(Math.cos(Math.PI * t) - 1) / 2;
-}
 
 function pickPaletteColor(
   variant: string[],
@@ -124,9 +120,9 @@ export function resolvePolygonHsl(
   scene: TrichroScene,
   config: Readonly<TrichroPaletteState>,
   cache: MaterialNoiseCache,
-  rng: DualHashRandom,
+  rng: RandomStream,
   useAlternateVariant = false,
-): HslColor {
+): Hsl01 {
   const centroid = polygonCentroid(polygon.points);
   const baseColor = resolveFrontColorAtPosition(
     scene,
@@ -136,7 +132,7 @@ export function resolvePolygonHsl(
     cache,
     useAlternateVariant,
   );
-  const hsl = [...hexToHsl(baseColor)] as HslColor;
+  const hsl: [number, number, number] = [...hexToHsl01(baseColor)];
 
   const lightnessNoiseScale = config.lightnessNoiseScale;
   const lightnessJitter = config.lightnessJitter;
@@ -166,15 +162,14 @@ export function resolvePolygonHsl(
       scene.useDiagonalLabelOffsets || config.labelLightnessOffsetsMode === 'diagonal'
         ? DIAGONAL_LABEL_LIGHTNESS_OFFSETS
         : DEFAULT_LABEL_LIGHTNESS_OFFSETS;
-    hsl[2] += offsets[polygon.label] ?? 0;
+    const shifted = applyDirectionalLightnessOffset(hsl, polygon.label, { labels: offsets });
+    hsl[2] = shifted[2];
   }
 
-  hsl[0] += rng.num(-0.01, 0.01);
-  hsl[2] += rng.num(-0.01, 0.01);
-
-  hsl[0] = Math.max(0, Math.min(1, hsl[0]));
-  hsl[1] = Math.max(0, Math.min(1, hsl[1]));
-  hsl[2] = Math.max(0.1, Math.min(0.81, hsl[2]));
+  const jittered = applyHslMaterialJitter(hsl, { hue: 0.01, lightness: 0.01 }, { rng });
+  hsl[0] = jittered[0];
+  hsl[1] = jittered[1];
+  hsl[2] = Math.max(0.1, Math.min(0.81, jittered[2]));
 
   return hsl;
 }

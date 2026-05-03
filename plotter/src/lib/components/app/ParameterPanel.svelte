@@ -1,13 +1,30 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
 
-  let { title = '', children, header, toolbar }: { title?: string; children?: Snippet; header?: Snippet; toolbar?: Snippet } = $props();
+  let {
+    title = '',
+    children,
+    header,
+    titleTrailing,
+    toolbar,
+  }: {
+    title?: string;
+    children?: Snippet;
+    header?: Snippet;
+    titleTrailing?: Snippet;
+    toolbar?: Snippet;
+  } = $props();
 </script>
 
 <aside class="parameter-panel">
-  {#if title || header}
+  {#if title || header || titleTrailing}
     <header class="panel-header">
-      {#if title}<h2 class="panel-title">{title}</h2>{/if}
+      {#if title || titleTrailing}
+        <div class="panel-title-row">
+          {#if title}<h2 class="panel-title">{title}</h2>{/if}
+          {@render titleTrailing?.()}
+        </div>
+      {/if}
       {@render header?.()}
     </header>
   {/if}
@@ -40,6 +57,13 @@
     flex-shrink: 0;
   }
 
+  .panel-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
   .panel-toolbar {
     padding: 10px 16px;
     border-bottom: 1px solid var(--border-light);
@@ -50,6 +74,7 @@
     font-size: 14px;
     font-weight: 600;
     color: var(--text);
+    min-width: 0;
   }
 
   .panel-content {

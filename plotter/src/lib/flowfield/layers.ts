@@ -1,3 +1,5 @@
+import type { ScalarFieldConfig } from '$lib/scalarfield';
+
 // ─── Field types ──────────────────────────────────────────────────────────────
 
 export const FIELD_TYPES = [
@@ -15,7 +17,6 @@ export const FIELD_TYPES = [
   'cylinder',
   'beltrami',
   'custom',
-  // New types (Phase 3)
   'fbm',
   'concentricRipples',
   'julia',
@@ -27,6 +28,11 @@ export const FIELD_TYPES = [
 ] as const;
 
 export type FieldType = (typeof FIELD_TYPES)[number];
+
+export type FlowScalarSource =
+  | { type: 'default' }
+  | { type: 'ref'; id: string }
+  | { type: 'inline'; config: ScalarFieldConfig };
 
 // ─── FieldLayer ───────────────────────────────────────────────────────────────
 // Flat all-number struct. Non-applicable params have sensible defaults;
@@ -48,26 +54,23 @@ export interface FieldLayer {
   centerX2: number;        // dipole
   centerY2: number;        // dipole
   formula: string;         // custom
-  // fbm
   fbmOctaves: number;      // default 4, range 1–8
   fbmGain: number;         // default 0.5 (Hurst H=1), range 0.3–1.0
-  // julia / mandelbrot
   cReal: number;           // default -0.7
   cImag: number;           // default 0.27
   iterations: number;      // default 4, range 1–8
-  // nFoldLattice
   folds: number;           // default 3, range 1–8
-  // phaseField
   frequency2: number;      // default 0.005
-  // harmonicSeries
   harmonics: number;       // default 4, range 1–8
-  // phasePortrait + julia variant selector (string, like formula)
   variant: string;         // 'vanDerPol'|'lorenz2d'|'lotkaVolterra' for phasePortrait; 'julia'|'mandelbrot' for julia
-  // phasePortrait system params
   portraitA: number;       // default 1.0
   portraitB: number;       // default 1.0
-  // reproducibility metadata (future per-layer seeding)
   noiseSeed: number;       // default 0; stored but not yet active
+  // Optional scalar sources for scalar-driven layers. Inline sources are compiled
+  // by flowfield preparation, not stored back on this serializable layer object.
+  scalarSource?: FlowScalarSource;
+  warpXSource?: FlowScalarSource;
+  warpYSource?: FlowScalarSource;
 }
 
 // ─── Schema types ─────────────────────────────────────────────────────────────
@@ -80,7 +83,10 @@ export interface NumericMeta {
 }
 
 export type FieldLayerMeta = Partial<
-  Record<keyof Omit<FieldLayer, 'type' | 'weight' | 'formula' | 'variant'>, NumericMeta>
+  Record<
+    keyof Omit<FieldLayer, 'type' | 'weight' | 'formula' | 'variant' | 'scalarSource' | 'warpXSource' | 'warpYSource'>,
+    NumericMeta
+  >
 >;
 
 // ─── FIELD_TYPE_SCHEMA ────────────────────────────────────────────────────────
@@ -145,7 +151,6 @@ export const FIELD_TYPE_SCHEMA: Record<FieldType, FieldLayerMeta> = {
   },
   // custom has no numeric sliders — the formula textarea is rendered directly in the Panel
   custom: {},
-  // ── New types (Phase 3) ────────────────────────────────────────────────────
   fbm: {
     noiseScale:      { min: 0.0001, max: 0.002,  step: 0.0001, label: 'Noise scale' },
     angleMultiplier: { min: 0.5,    max: 8,       step: 0.1,    label: 'Angle multiplier' },
@@ -247,7 +252,6 @@ export function createDefaultLayer(type: FieldType): FieldLayer {
     centerX2:  0.67,
     centerY2:  0.5,
     formula: type === 'custom' ? 'sin(x * 0.01) + cos(y * 0.008)' : '',
-    // New fields (Phase 3)
     fbmOctaves:  schema.fbmOctaves?.min  ?? 4,
     fbmGain:     schema.fbmGain?.min     ?? 0.5,
     cReal:       schema.cReal?.min       ?? -0.7,

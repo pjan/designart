@@ -2,7 +2,7 @@
   import Field from '$lib/components/primitives/Field.svelte';
   import Select from '$lib/components/primitives/Select.svelte';
   import DemoSection from '../_DemoSection.svelte';
-  import { getAllPalettes } from '$lib/core/palettes.ts';
+  import { getAllPalettes } from '$lib/app-palettes.ts';
 
   let basic = $state('perlin');
   let leading = $state('perlin');

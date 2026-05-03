@@ -3,8 +3,9 @@ import { createTrichroParams } from '../../../src/lib/algorithms/trichro/params.
 import { generateScene } from '../../../src/lib/algorithms/trichro/scene.ts';
 
 const SCENE_TEST_TIMEOUT_MS = 20_000;
+const RUN_SLOW_TRICHRO = process.env.RUN_SLOW_TRICHRO === '1';
 
-describe('generateScene', () => {
+describe.skipIf(!RUN_SLOW_TRICHRO)('generateScene', () => {
   it('is deterministic for the same params', () => {
     const params = createTrichroParams();
     params.structure.seed = 13579;

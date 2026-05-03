@@ -301,7 +301,7 @@ const DEFAULT_EXTRUSION_LENGTH_WEIGHTS: Array<[number, number]> = [
 ];
 
 export function createDefaultTrichroDomains(
-  seed = Math.floor(Math.random() * 0x3fffffff),
+  seed = 1,
 ): SerializedTrichroParams {
   return {
     structure: {

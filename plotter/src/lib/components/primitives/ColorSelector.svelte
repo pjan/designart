@@ -29,7 +29,7 @@
    */
 
   import { untrack, type Snippet } from 'svelte';
-  import { resolveSwatchHex, validateColorInput } from '$color/color-selector-logic.js';
+  import { resolveSwatchHex, validateColorInput } from '$color/ui/color-selector-logic.js';
   import ColorInput from './ColorInput.svelte';
   import type { PickerHandle } from './picker-coordinator.js';
 

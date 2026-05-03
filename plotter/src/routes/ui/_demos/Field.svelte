@@ -7,7 +7,7 @@
   import Slider from '$lib/components/primitives/Slider.svelte';
   import TagsInput from '$lib/components/primitives/TagsInput.svelte';
   import DemoSection from '../_DemoSection.svelte';
-  import { parseColorToHex } from '$color/convert.js';
+  import { parseColorToHex } from '$color/css.js';
 
   let email = $state('hello@designart.studio');
   let slug = $state('spring-release');

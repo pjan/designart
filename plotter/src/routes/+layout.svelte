@@ -7,7 +7,9 @@
   // Add one line here for each new algorithm.
   import '$lib/algorithms/fidenza/index.ts';
   import '$lib/algorithms/trichro/index.ts';
-  import '$lib/algorithms/fichro/index.ts';
+  import '$lib/algorithms/keepsakes/index.ts';
+  import '$lib/algorithms/stairwaves/index.ts';
+  import '$lib/algorithms/module-lab/index.ts';
   // import '$lib/algorithms/fidenza2/index.ts';
 
   let { children } = $props();

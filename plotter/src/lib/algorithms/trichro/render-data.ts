@@ -5,21 +5,22 @@ import {
   type TrichroScene,
   type TrichroSceneGroup,
 } from './scene.ts';
-import { DualHashRandom } from './prng.ts';
-import { getNoiseStatsOverArea } from './noise.ts';
-import { hexToHsl, hexToRgba, type HslColor, type RgbaColor } from './color-utils.ts';
+import { createRandomRoot, type RandomStream } from '$lib/random';
+import { TRICHRO_RANDOM_STREAMS } from './random-streams.ts';
+import { getNoiseStatsOverArea } from '$lib/scalarfield';
+import { hexToHsl01, hexToRgba01, type Hsl01, type Rgba01 } from '$lib/color';
 import {
   MAX_RENDER_POLYGONS,
   MAX_RENDER_VERTICES,
 } from './render-limits.ts';
 import {
   createMaterialNoiseCache,
-  resolvePolygonHsl,
   type MaterialNoiseCache,
-} from './material.ts';
+} from '$lib/materials';
+import { resolvePolygonHsl } from './material.ts';
 
-type Rgba = RgbaColor;
-type Hsl = HslColor;
+type Rgba = Rgba01;
+type Hsl = Hsl01;
 
 export interface TrichroRenderLayer {
   quadVertices: Float32Array;
@@ -59,8 +60,8 @@ function buildLayerFromGroup(
   gridBleedThroughChance: number,
   materialConfig: Readonly<TrichroPaletteState>,
   cache: MaterialNoiseCache,
-  layerRng: DualHashRandom,
-  materialRng: DualHashRandom,
+  layerRng: RandomStream,
+  materialRng: RandomStream,
 ): TrichroRenderLayer {
   const polygonVertices = new Float32Array(MAX_RENDER_VERTICES * 2);
   const polygonIndexData = new Int32Array(MAX_RENDER_POLYGONS * 2);
@@ -137,8 +138,8 @@ function buildLayerFromGroup(
     polygonColors,
     polygonAltColors,
     isBackground: false,
-    drawOutlines: layerRng.bool(outlineChance),
-    gridBleedThrough: layerRng.bool(gridBleedThroughChance),
+    drawOutlines: layerRng.percent(outlineChance),
+    gridBleedThrough: layerRng.percent(gridBleedThroughChance),
     polygonDetailData,
   };
 }
@@ -159,10 +160,11 @@ function buildBackgroundLayer(): TrichroRenderLayer {
 }
 
 function generateRenderRandomValues(seed: number): Float32Array {
-  const rng = DualHashRandom.fromSeed(seed);
+  const rng = createRandomRoot(seed, { algorithm: 'trichro' })
+    .stream(TRICHRO_RANDOM_STREAMS.renderUniforms);
   const values = new Float32Array(256);
   for (let i = 0; i < 256; i++) {
-    values[i] = rng.dec();
+    values[i] = rng.next();
   }
   return values;
 }
@@ -207,13 +209,15 @@ export function buildRenderData(
   params: Readonly<TrichroParams>,
 ): TrichroRenderData {
   const cache = createMaterialNoiseCache();
-  const layerRng = DualHashRandom.fromSeed(params.line.seed);
-  const materialRng = DualHashRandom.fromSeed(params.palette.seed + 7919);
+  const lineRoot = createRandomRoot(params.line.seed, { algorithm: 'trichro' });
+  const paletteRoot = createRandomRoot(params.palette.seed, { algorithm: 'trichro' });
+  const layerRng = lineRoot.stream(TRICHRO_RANDOM_STREAMS.renderLayer);
+  const materialRng = paletteRoot.stream(TRICHRO_RANDOM_STREAMS.renderMaterial);
   return {
-    backgroundColor: hexToRgba(scene.paletteState.background),
-    backgroundHsl: hexToHsl(scene.paletteState.background),
-    highlightColor: hexToHsl(scene.paletteState.stroke),
-    lineColor: hexToHsl(scene.paletteState.line),
+    backgroundColor: hexToRgba01(scene.paletteState.background) ?? [0, 0, 0, 1],
+    backgroundHsl: hexToHsl01(scene.paletteState.background),
+    highlightColor: hexToHsl01(scene.paletteState.stroke),
+    lineColor: hexToHsl01(scene.paletteState.line),
     gridWidth: scene.grid.cellWidthPx,
     gridMarginX: scene.grid.marginX,
     gridMarginY: scene.grid.marginY,

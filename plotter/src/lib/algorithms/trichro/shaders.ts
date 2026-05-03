@@ -157,6 +157,12 @@ vec3 hsl2rgb(vec3 hsl) {
   );
 }
 
+vec3 constrainShadowHsl(vec3 hsl) {
+  hsl = vec3(fract(hsl.x), clamp(hsl.y, 0.0, 1.0), clamp(hsl.z, 0.0, 1.0));
+  hsl.y *= smoothstep(0.02, 0.22, hsl.z);
+  return hsl;
+}
+
 vec3 adjustContrast(vec3 color, float factor) {
   return (color - 0.5) * factor + 0.5;
 }
@@ -376,7 +382,11 @@ vec3 noisePass(vec2 uvPx, vec3 color, float influence, int indexOffset, bool isB
   vec3 noisyBackground = vec3(bgHsl.x, bgHsl.y + saturationShift, bgHsl.z + luminanceShift);
   float nastyMarksMoiseMask = smoothstep(0.4, 0.41, fbm(offsetUv, 20, 0.005 * noiseMask, 0.0001));
   float nastyMarks = aastep(-0.54, fbm(offsetUv * nastyMarksMoiseMask, 12, 0.04, 0.001) * nastyMarksMoiseMask);
-  return mix(hsl2rgb(noisyBackground), hsl2rgb(colorHsl), clamp(nastyMarks, 0.8, 1.0));
+  return mix(
+    hsl2rgb(constrainShadowHsl(noisyBackground)),
+    hsl2rgb(constrainShadowHsl(colorHsl)),
+    clamp(nastyMarks, 0.8, 1.0)
+  );
 }
 
 vec3 drawGridLines(
@@ -565,11 +575,11 @@ vec4 mainRender(vec2 screenUv) {
   float innerShadeFactor = isBackground ? 0.0 : smoothstep(30.0, 0.0, shadeFactor + shadeWarp);
   float innerShadeFactorEdges = isBackground ? 0.0 : smoothstep(10.0, 0.0, shadeFactor + (shadeWarp / 1.2));
   float innerShadeComposite = max(innerShadeFactor * 0.1, innerShadeFactorEdges * 0.13) * u_shadingStrength;
-  color = vec3(
+  color = constrainShadowHsl(vec3(
     color.x,
     color.y - 0.025 + (innerShadeComposite * 0.02),
     color.z - innerShadeComposite + (u_shadingStrength * 0.05)
-  );
+  ));
 
   for (int scratchPass = 0; scratchPass < 3; scratchPass++) {
     if (!isBackground && !skipPolyDraw) {

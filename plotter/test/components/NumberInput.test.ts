@@ -111,6 +111,27 @@ describe('NumberInput', () => {
     expect(onchange).toHaveBeenCalledWith(20);
   });
 
+  it('commits a valid typed value when Enter is pressed', async () => {
+    const onchange = vi.fn();
+    const { container } = render(NumberInput, { props: { value: 5, onchange } });
+    const input = container.querySelector('input.number-value')!;
+    await fireEvent.input(input, { target: { value: '20' } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onchange).toHaveBeenCalledWith(20);
+  });
+
+  it('can commit decimal text without fixed step-based formatting', async () => {
+    const onchange = vi.fn();
+    const { container } = render(NumberInput, {
+      props: { value: 5, step: 10, fixedDecimals: false, onchange },
+    });
+    const input = container.querySelector('input.number-value') as HTMLInputElement;
+    await fireEvent.input(input, { target: { value: '42.5' } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onchange).toHaveBeenCalledWith(42.5);
+    expect(input.value).toBe('42.5');
+  });
+
   it('reverts to last good value on invalid text input', async () => {
     const { container } = render(NumberInput, { props: { value: 5, step: 1 } });
     const input = container.querySelector('input.number-value') as HTMLInputElement;

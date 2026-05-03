@@ -135,6 +135,148 @@ describe('Slider — keyboard (single mode)', () => {
   });
 });
 
+describe('Slider — default reset', () => {
+  it('double-clicking the single thumb resets to the initial value', async () => {
+    const oninput = vi.fn();
+    const onchange = vi.fn();
+    const { container, rerender } = render(Slider, {
+      props: { value: 25, min: 0, max: 100, step: 1, oninput, onchange },
+    });
+
+    await rerender({ value: 80, min: 0, max: 100, step: 1, oninput, onchange });
+    await fireEvent.dblClick(container.querySelector('.slider-thumb')!);
+
+    expect(oninput).toHaveBeenCalledWith(25);
+    expect(onchange).toHaveBeenCalledWith(25);
+  });
+
+  it('does not reset range thumbs on double click', async () => {
+    const oninputRange = vi.fn();
+    const onchangeRange = vi.fn();
+    const { container } = render(Slider, {
+      props: {
+        range: true,
+        valueLow: 20,
+        valueHigh: 80,
+        oninputRange,
+        onchangeRange,
+      },
+    });
+
+    await fireEvent.dblClick(container.querySelector('.thumb-low')!);
+
+    expect(oninputRange).not.toHaveBeenCalled();
+    expect(onchangeRange).not.toHaveBeenCalled();
+  });
+});
+
+describe('Slider — numeric input mode', () => {
+  it('renders a numeric input toggle for single horizontal sliders', () => {
+    const { container } = render(Slider, {
+      props: { value: 50, numericInput: true },
+    });
+
+    expect(container.querySelector('.slider-numeric-toggle')).toBeTruthy();
+  });
+
+  it('does not render a numeric input toggle for range sliders', () => {
+    const { container } = render(Slider, {
+      props: { range: true, valueLow: 20, valueHigh: 80, numericInput: true },
+    });
+
+    expect(container.querySelector('.slider-numeric-toggle')).toBeFalsy();
+  });
+
+  it('does not render a numeric input toggle for vertical sliders', () => {
+    const { container } = render(Slider, {
+      props: { value: 50, numericInput: true, orientation: 'vertical' },
+    });
+
+    expect(container.querySelector('.slider-numeric-toggle')).toBeFalsy();
+  });
+
+  it('switches from slider track to numeric input when the toggle is clicked', async () => {
+    const { container } = render(Slider, {
+      props: { value: 50, numericInput: true },
+    });
+
+    await fireEvent.click(container.querySelector('.slider-numeric-toggle')!);
+
+    expect(container.querySelector('.slider-track')).toBeFalsy();
+    expect(container.querySelector('.number-input')).toBeTruthy();
+    expect(container.querySelector('input.number-value')).toBeTruthy();
+  });
+
+  it('commits typed decimal input on Enter without step rounding', async () => {
+    const oninput = vi.fn();
+    const onchange = vi.fn();
+    const { container } = render(Slider, {
+      props: { value: 50, min: 0, max: 100, step: 10, numericInput: true, oninput, onchange },
+    });
+
+    await fireEvent.click(container.querySelector('.slider-numeric-toggle')!);
+    const input = container.querySelector('input.number-value') as HTMLInputElement;
+    await fireEvent.input(input, { target: { value: '42.5' } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(oninput).toHaveBeenCalledWith(42.5);
+    expect(onchange).toHaveBeenCalledWith(42.5);
+    expect(input.value).toBe('42.5');
+  });
+
+  it('clamps typed numeric input on Enter', async () => {
+    const onchange = vi.fn();
+    const { container } = render(Slider, {
+      props: { value: 50, min: 0, max: 100, numericInput: true, onchange },
+    });
+
+    await fireEvent.click(container.querySelector('.slider-numeric-toggle')!);
+    const input = container.querySelector('input.number-value') as HTMLInputElement;
+    await fireEvent.input(input, { target: { value: '120' } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(onchange).toHaveBeenCalledWith(100);
+  });
+
+  it('does not commit invalid numeric input on Enter', async () => {
+    const oninput = vi.fn();
+    const onchange = vi.fn();
+    const { container } = render(Slider, {
+      props: { value: 50, numericInput: true, oninput, onchange },
+    });
+
+    await fireEvent.click(container.querySelector('.slider-numeric-toggle')!);
+    const input = container.querySelector('input.number-value') as HTMLInputElement;
+    await fireEvent.input(input, { target: { value: '' } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(oninput).not.toHaveBeenCalled();
+    expect(onchange).not.toHaveBeenCalled();
+  });
+
+  it('switches back to the slider when the return icon is clicked', async () => {
+    const { container } = render(Slider, {
+      props: { value: 50, numericInput: true },
+    });
+
+    await fireEvent.click(container.querySelector('.slider-numeric-toggle')!);
+    await fireEvent.click(container.querySelector('.slider-input-toggle')!);
+
+    expect(container.querySelector('.slider-track')).toBeTruthy();
+    expect(container.querySelector('.number-input')).toBeFalsy();
+  });
+
+  it('keeps the slider and numeric rows at the same minimum height', async () => {
+    const { container } = render(Slider, {
+      props: { value: 50, numericInput: true },
+    });
+
+    expect((container.querySelector('.slider-control-row') as HTMLElement).style).toBeDefined();
+    await fireEvent.click(container.querySelector('.slider-numeric-toggle')!);
+    expect(container.querySelector('.slider-numeric-row')).toBeTruthy();
+  });
+});
+
 describe('Slider — aria attributes', () => {
   it('track has role=slider', () => {
     const { container } = render(Slider, { props: { value: 50 } });

@@ -4,7 +4,7 @@ import {
   autoDecimals,
   thumbPosition,
   pointerToValue,
-} from '../../src/lib/color/gradient-slider-logic.js';
+} from '../../src/lib/color/ui/gradient-slider-logic.js';
 
 describe('clamp', () => {
   it('returns value when within range', () => {

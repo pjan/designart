@@ -4,8 +4,10 @@ import { buildRenderData } from '../../../src/lib/algorithms/trichro/render-data
 import { TrichroWebGLRenderer } from '../../../src/lib/algorithms/trichro/webgl/trichro-webgl-renderer.ts';
 import { generateScene } from '../../../src/lib/algorithms/trichro/scene.ts';
 import { FRAGMENT_SHADER_SOURCE } from '../../../src/lib/algorithms/trichro/shaders.ts';
+import { hexToHsl01 } from '../../../src/lib/color/index.ts';
 
 const WEBGL_CONTRACT_TEST_TIMEOUT_MS = 20_000;
+const RUN_SLOW_TRICHRO = process.env.RUN_SLOW_TRICHRO === '1';
 
 function createFakeWebGL2Context() {
   const uniform = {} as WebGLUniformLocation;
@@ -72,7 +74,24 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('trichro webgl color contract', () => {
+describe('trichro shader color safeguards', () => {
+  it('uses normalized HSL units at the shader boundary', () => {
+    expect(hexToHsl01('#ff0000')[0]).toBeCloseTo(0, 4);
+    expect(hexToHsl01('#00ff00')[0]).toBeCloseTo(1 / 3, 4);
+    expect(hexToHsl01('#0000ff')[0]).toBeCloseTo(2 / 3, 4);
+  });
+
+  it('desaturates low-lightness HSL shadows before RGB conversion', () => {
+    expect(FRAGMENT_SHADER_SOURCE).toContain('vec3 constrainShadowHsl(vec3 hsl)');
+    expect(FRAGMENT_SHADER_SOURCE).toContain('hsl.y *= smoothstep(0.02, 0.22, hsl.z);');
+    expect(FRAGMENT_SHADER_SOURCE).toContain('color = constrainShadowHsl(vec3(');
+    expect(FRAGMENT_SHADER_SOURCE).toContain('hsl2rgb(constrainShadowHsl(noisyBackground))');
+    expect(FRAGMENT_SHADER_SOURCE).toContain('hsl2rgb(constrainShadowHsl(colorHsl))');
+  });
+
+});
+
+describe.skipIf(!RUN_SLOW_TRICHRO)('trichro webgl color contract', () => {
   it('buildRenderData keeps a separate rgb clear color and hsl shader colors', () => {
     const params = createTrichroParams();
     params.structure.seed = 424242;

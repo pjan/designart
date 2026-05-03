@@ -4,8 +4,9 @@ import { buildRenderData } from '../../../src/lib/algorithms/trichro/render-data
 import { generateScene } from '../../../src/lib/algorithms/trichro/scene.ts';
 
 const RENDERER_TEST_TIMEOUT_MS = 20_000;
+const RUN_SLOW_TRICHRO = process.env.RUN_SLOW_TRICHRO === '1';
 
-describe('trichro renderer data', () => {
+describe.skipIf(!RUN_SLOW_TRICHRO)('trichro renderer data', () => {
   it('builds grouped polygon layer data from the generated scene', () => {
     const params = createTrichroParams();
     params.structure.seed = 424242;

@@ -1,48 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
-  clamp,
-  autoDecimals,
-  thumbPosition,
-  pointerToValue,
   fillPercent,
   trackFillStyle,
 } from '../../src/lib/components/primitives/slider-logic.js';
-
-describe('clamp', () => {
-  it('returns value within range', () => expect(clamp(5, 0, 10)).toBe(5));
-  it('clamps to min', () => expect(clamp(-1, 0, 10)).toBe(0));
-  it('clamps to max', () => expect(clamp(11, 0, 10)).toBe(10));
-});
-
-describe('autoDecimals', () => {
-  it('returns 0 for integer step', () => expect(autoDecimals(1)).toBe(0));
-  it('returns 1 for step=0.5', () => expect(autoDecimals(0.5)).toBe(1));
-  it('returns 2 for step=0.01', () => expect(autoDecimals(0.01)).toBe(2));
-});
-
-describe('thumbPosition', () => {
-  it('is at left edge when value = min', () => {
-    expect(thumbPosition(0, 0, 100)).toContain('0 *');
-  });
-  it('is at right edge when value = max', () => {
-    expect(thumbPosition(100, 0, 100)).toContain('1 *');
-  });
-  it('is at midpoint', () => {
-    expect(thumbPosition(50, 0, 100)).toContain('0.5 *');
-  });
-});
-
-describe('pointerToValue', () => {
-  it('returns min at left edge', () => {
-    expect(pointerToValue(9, 0, 200, 0, 100, 1)).toBe(0);
-  });
-  it('returns max at right edge', () => {
-    expect(pointerToValue(191, 0, 200, 0, 100, 1)).toBe(100);
-  });
-  it('snaps to step', () => {
-    expect(pointerToValue(100, 0, 200, 0, 100, 10) % 10).toBe(0);
-  });
-});
 
 describe('fillPercent', () => {
   it('returns 0 at min', () => expect(fillPercent(0, 0, 100)).toBe(0));

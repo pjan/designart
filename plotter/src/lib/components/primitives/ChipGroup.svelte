@@ -62,9 +62,7 @@
   );
 
   const gridCols = $derived(
-    columns
-      ? `repeat(${columns}, 1fr)`
-      : `repeat(auto-fill, minmax(${chipSize / 10}rem, 1fr))`,
+    columns ? `repeat(${columns}, 1fr)` : `repeat(auto-fill, minmax(${chipSize / 10}rem, 1fr))`,
   );
 
   // ── Interactions ───────────────────────────────────────────────────────────
@@ -110,8 +108,7 @@
       e.preventDefault();
       if (e.key === 'ArrowUp' && columns) {
         const target = idx - columns;
-        nextIdx =
-          [...enabledIdxs].reverse().find((i) => i <= target) ?? enabledIdxs[0];
+        nextIdx = [...enabledIdxs].reverse().find((i) => i <= target) ?? enabledIdxs[0];
       } else {
         nextIdx = enabledIdxs[(posInEnabled - 1 + enabledIdxs.length) % enabledIdxs.length];
       }
@@ -139,6 +136,7 @@
   class:is-readonly={readonly}
   style:--cg-cols={gridCols}
   style:--cg-gap="{gap / 10}rem"
+  style:--cg-chip-size="{chipSize / 10}rem"
   bind:this={containerEl}
   role="radiogroup"
   aria-readonly={readonly || undefined}
@@ -149,6 +147,7 @@
     <button
       class="chip"
       class:is-selected={opt.value === value}
+      class:has-icon={!!opt.icon}
       class:is-icon-only={!!opt.icon && !opt.label}
       role="radio"
       aria-checked={opt.value === value}
@@ -206,9 +205,15 @@
   }
 
   /* Text chips: explicit height for consistency with other 2.8rem controls */
-  .chip:not(.is-icon-only) {
+  .chip:not(.has-icon):not(.is-icon-only) {
     height: 3rem;
     padding: 0 1rem;
+  }
+
+  /* Icon + label chips need tile height so the vertical stack has room. */
+  .chip.has-icon:not(.is-icon-only) {
+    min-height: var(--cg-chip-size);
+    padding: 0.8rem 0.6rem;
   }
 
   /* Square tile for icon-only chips */
@@ -229,7 +234,9 @@
   }
 
   .chip:focus-visible {
-    box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+    box-shadow:
+      0 0 0 2px var(--bg),
+      0 0 0 4px var(--accent);
   }
 
   .chip:disabled {
@@ -264,7 +271,7 @@
   }
 
   /* Icon + label: fixed compact size above the label */
-  .chip:not(.is-icon-only) .chip-icon :global(svg) {
+  .chip.has-icon:not(.is-icon-only) .chip-icon :global(svg) {
     width: 2rem;
     height: 2rem;
     display: block;

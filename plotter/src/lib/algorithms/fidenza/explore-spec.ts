@@ -1,4 +1,5 @@
 import type { ExploreSpec, ExploreTraitsState, TraitSpec } from '$algorithms/types.ts';
+import { createRandomRoot, deriveSeed, type RandomStream } from '$lib/random';
 import {
   createDefaultFidenzaDomains,
   type FidenzaCollisionMode,
@@ -112,15 +113,6 @@ const DIRECTION_ANGLES = [
   Math.PI * 0.55, // 7: near-vertical down
 ] as const;
 
-function deriveOwnedSeed(
-  traits: FidenzaTraits,
-  entropy: number,
-  overrides: Partial<FidenzaTraits>,
-  salt = 0,
-): number {
-  return (encodeSeed({ ...traits, ...overrides }, entropy) ^ salt) & 0x3fffffff;
-}
-
 // ─── Encode / Decode ─────────────────────────────────────────────────────────
 
 export function encodeSeed(traits: FidenzaTraits, entropy: number): number {
@@ -178,40 +170,29 @@ export function traitsToParams(
   traits: FidenzaTraits & { entropy: number },
 ): Partial<FidenzaParams> {
   const exploreSeed = encodeSeed(traits, traits.entropy);
-  const shapeSeed = deriveOwnedSeed(traits, traits.entropy, {
+  const shapeSeed = deriveSeed(encodeSeed({
+    ...traits,
     rendering: 'standard',
     palette: 'luxe',
-  });
-  const segmentationSeed = deriveOwnedSeed(
-    traits,
-    traits.entropy,
-    {
-      palette: 'luxe',
-    },
-    0x13579b,
-  );
-  const renderingSeed = deriveOwnedSeed(
-    traits,
-    traits.entropy,
-    {
-      palette: 'luxe',
-    },
-    0x2468ac,
-  );
-  const appearanceSeed = deriveOwnedSeed(
-    traits,
-    traits.entropy,
-    {
-      scale: 'medium',
-      turbulence: 'med',
-      angles: 'curved',
-      rendering: 'standard',
-      spiral: 'no',
-      margin: 'no',
-      collision: 'noOverlap',
-    },
-    0x369cde,
-  );
+  }, traits.entropy), 'shape');
+  const segmentationSeed = deriveSeed(encodeSeed({
+    ...traits,
+    palette: 'luxe',
+  }, traits.entropy), 'segmentation');
+  const renderingSeed = deriveSeed(encodeSeed({
+    ...traits,
+    palette: 'luxe',
+  }, traits.entropy), 'rendering');
+  const appearanceSeed = deriveSeed(encodeSeed({
+    ...traits,
+    scale: 'medium',
+    turbulence: 'med',
+    angles: 'curved',
+    rendering: 'standard',
+    spiral: 'no',
+    margin: 'no',
+    collision: 'noOverlap',
+  }, traits.entropy), 'appearance');
 
   const params = createDefaultFidenzaDomains(shapeSeed);
 
@@ -527,9 +508,13 @@ export const EXPLORE_TRAIT_META: Record<keyof FidenzaTraits, TraitSpec> = Object
   ]),
 ) as unknown as Record<keyof FidenzaTraits, TraitSpec>;
 
+const defaultRandomTraitsRng = createRandomRoot(Date.now(), { algorithm: 'fidenza-ui' })
+  .stream('random-traits');
+
 export function randomTraits(
   lockedTraits: Set<string>,
   currentTraits: FidenzaTraits,
+  rng: RandomStream = defaultRandomTraitsRng,
 ): FidenzaTraits {
   const result = { ...currentTraits };
   for (const [traitKey, weights] of Object.entries(EXPLORE_WEIGHTS)) {
@@ -540,7 +525,7 @@ export function randomTraits(
       for (let i = 0; i < weight; i++) pool.push(value);
     }
     if (pool.length === 0) continue;
-    const picked = pool[Math.floor(Math.random() * pool.length)];
+    const picked = rng.choice(pool);
     if (picked !== undefined) {
       (result as Record<string, string>)[traitKey] = picked;
     }

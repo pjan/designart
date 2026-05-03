@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   resolveSwatchHex,
   validateColorInput,
-} from '../../src/lib/color/color-selector-logic.js';
+} from '../../src/lib/color/ui/color-selector-logic.js';
 
 function hexParse(text: string): string | null {
   const m = text.match(/^#?([0-9a-fA-F]{6})$/);

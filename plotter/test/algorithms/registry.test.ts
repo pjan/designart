@@ -1,18 +1,28 @@
 import { describe, it, expect } from 'vitest';
-import { ALGORITHMS, getAlgorithm } from '../../src/lib/algorithms/index.ts';
+import { ALGORITHMS, getAlgorithm, registerAlgorithm } from '../../src/lib/algorithms/index.ts';
+import type { Algorithm } from '../../src/lib/algorithms/types.ts';
 
 describe('ALGORITHMS registry', () => {
-  it('is empty by default', () => {
-    expect(ALGORITHMS.length).toBe(0);
-  });
-});
+  it('registers algorithms and exposes them through getAlgorithm', () => {
+    const before = ALGORITHMS.length;
+    const algorithm = {
+      id: 'test-algorithm',
+      name: 'Test Algorithm',
+      icon: {},
+      createParamStore: () => ({}),
+      serializeParams: () => '',
+      deserializeParams: () => ({}),
+      ExpertPanel: {},
+      createSketch: () => ({ destroy: () => {} }),
+    } as unknown as Algorithm;
 
-describe('getAlgorithm', () => {
-  it('returns undefined for an unknown id', () => {
+    registerAlgorithm(algorithm);
+
+    expect(ALGORITHMS.length).toBe(before + 1);
+    expect(getAlgorithm('test-algorithm')).toBe(algorithm);
+  });
+
+  it('returns undefined for unknown ids', () => {
     expect(getAlgorithm('does-not-exist')).toBeUndefined();
-  });
-
-  it('returns undefined for an empty string', () => {
-    expect(getAlgorithm('')).toBeUndefined();
   });
 });

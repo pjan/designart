@@ -2,7 +2,7 @@
   import ColorSelector from '$lib/components/primitives/ColorSelector.svelte';
   import Field from '$lib/components/primitives/Field.svelte';
   import DemoSection from '../_DemoSection.svelte';
-  import { parseColorToHex } from '$color/convert.js';
+  import { parseColorToHex } from '$color/css.js';
 
   let editableHex = $state('#3b82f6');
   let pickerHex = $state('#e94560');

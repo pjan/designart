@@ -1,19 +1,34 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import type { Algorithm, SketchInstance } from '$algorithms/types.ts';
+  import type {
+    Algorithm,
+    SketchAnimationSettings,
+    SketchAnimationState,
+    SketchGenerateOptions,
+    SketchInstance,
+  } from '$algorithms/types.ts';
 
   let {
     algorithm = null as Algorithm | null,
     params = {} as object,
+    onAnimationStateChange,
   }: {
     algorithm?: Algorithm | null;
     params?: object;
+    onAnimationStateChange?: (state: SketchAnimationState) => void;
   } = $props();
 
   let container: HTMLElement | undefined = $state();
   let instance: SketchInstance | null = null;
   let isGenerating = $state(false);
   let generationToken = 0;
+  let animationMonitor = 0;
+
+  const unsupportedAnimationState: SketchAnimationState = {
+    supported: false,
+    playing: false,
+    frame: 0,
+  };
 
   export function exportPng(): HTMLCanvasElement | null {
     const fromInstance = instance?.exportPng?.();
@@ -25,9 +40,89 @@
     instance?.exportSvg?.();
   }
 
+  export function playAnimation(): void {
+    instance?.play?.();
+    syncAnimationState();
+  }
+
+  export function pauseAnimation(): void {
+    instance?.pause?.();
+    syncAnimationState();
+  }
+
+  export function resetAnimation(): void {
+    instance?.reset?.();
+    syncAnimationState();
+  }
+
+  export function stepAnimation(): void {
+    instance?.stepOnce?.();
+    syncAnimationState();
+  }
+
+  export function updateAnimationSettings(settings: SketchAnimationSettings): void {
+    instance?.updateAnimationSettings?.(settings);
+    syncAnimationState();
+  }
+
+  export function getAnimationState(): SketchAnimationState {
+    return instance?.getAnimationState?.() ?? unsupportedAnimationState;
+  }
+
+  function syncAnimationState(): void {
+    onAnimationStateChange?.(getAnimationState());
+  }
+
+  function stopAnimationMonitor(): void {
+    if (!animationMonitor) return;
+    cancelAnimationFrame(animationMonitor);
+    animationMonitor = 0;
+  }
+
+  function startAnimationMonitor(): void {
+    stopAnimationMonitor();
+    syncAnimationState();
+    if (!instance?.getAnimationState) return;
+
+    const tick = () => {
+      syncAnimationState();
+      if (instance?.getAnimationState) {
+        animationMonitor = requestAnimationFrame(tick);
+      }
+    };
+    animationMonitor = requestAnimationFrame(tick);
+  }
+
+  function destroyActiveSketch(): void {
+    stopAnimationMonitor();
+    const current = instance;
+    instance = null;
+    try {
+      current?.destroy();
+    } finally {
+      // Algorithms are expected to clean up their own render resources, but the
+      // canvas host also clears children so a partial or failed destroy cannot
+      // leave old graphics mounted behind the next render.
+      clearCanvasHost();
+      syncAnimationState();
+    }
+  }
+
+  function clearCanvasHost(): void {
+    if (!container) return;
+    for (const canvas of container.querySelectorAll('canvas')) {
+      const ctx = canvas.getContext('2d');
+      ctx?.clearRect(0, 0, canvas.width, canvas.height);
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+    // eslint-disable-next-line svelte/no-dom-manipulating -- this is an imperative canvas host.
+    container.replaceChildren();
+  }
+
   // generate() always runs — the caller decides when to invoke it.
   // Dirty / first-generation gating belongs in the page, not here.
-  export function generate(): void {
+  export function generate(options: SketchGenerateOptions = {}): void {
     if (!algorithm || !container) return;
     isGenerating = true;
     const token = ++generationToken;
@@ -35,13 +130,16 @@
     setTimeout(() => {
       void (async () => {
         try {
-          instance?.destroy();
-          instance = null;
+          destroyActiveSketch();
           if (algorithm && container) {
-            instance = algorithm.createSketch(container, params);
+            instance = algorithm.createSketch(container, params, {
+              renderMode: options.renderMode ?? 'static',
+            });
             await instance.ready;
+            startAnimationMonitor();
           }
         } catch (error) {
+          destroyActiveSketch();
           console.error('Sketch generation failed', error);
         } finally {
           if (token === generationToken) {
@@ -53,7 +151,7 @@
   }
 
   onDestroy(() => {
-    instance?.destroy();
+    destroyActiveSketch();
   });
 </script>
 

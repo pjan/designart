@@ -27,8 +27,8 @@
     traitsToParams,
   } from '$lib/algorithms/fidenza/explore-spec.ts';
   import { compileFormula } from '$lib/flowfield/formula.ts';
-  import FormulaPickerModal from '$lib/flowfield/FormulaPickerModal.svelte';
-  import { getAllPalettes } from '$lib/core/palettes.ts';
+  import FormulaPickerModal from '$lib/components/flowfield/FormulaPickerModal.svelte';
+  import { getAllPalettes } from '$lib/app-palettes.ts';
 
   let {
     store = $bindable(),

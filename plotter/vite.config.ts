@@ -24,7 +24,7 @@ export default defineConfig({
       // Measure coverage only on pure logic modules — components and reactive
       // stores are integration points better exercised with e2e tests.
       include: [
-        'src/lib/core/**/*.ts',
+        'src/lib/{color,fills,flowfield,geometry,layout,materials,math,packing,paths,random,rasterfx,ribbons,sampling,scalarfield,simulation}/**/*.ts',
         'src/lib/algorithms/**/*.ts',
         'src/lib/session-manager.ts',
       ],

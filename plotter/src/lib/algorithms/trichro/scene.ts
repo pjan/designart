@@ -7,8 +7,10 @@ import {
   gridYToPx,
   type GridMetrics,
 } from './grid-math.ts';
-import { getNoiseStats } from './noise.ts';
-import { DualHashRandom } from './prng.ts';
+import { getNoiseStats, ValueNoise3D } from '$lib/scalarfield';
+import { createRandomRoot, type RandomStream } from '$lib/random';
+import { mapRangeClamped } from '$lib/math';
+import { TRICHRO_RANDOM_STREAMS } from './random-streams.ts';
 import { resolvePaletteState, type ResolvedPaletteState } from './palettes.ts';
 import {
   ALL_DIRECTIONS,
@@ -27,7 +29,6 @@ import {
   type DirectionName,
   type PolygonFace,
 } from './geometry.ts';
-import { ValueNoise3D } from './noise.ts';
 import { gridCellHasPolygonSample, rectHasPolygonSample } from './geometry.ts';
 
 export const TRICHRO_DESIGN_WIDTH = 2000;
@@ -95,9 +96,7 @@ function remapClamped(
   outMin: number,
   outMax: number,
 ): number {
-  if (inMax === inMin) return outMin;
-  const t = (value - inMin) / (inMax - inMin);
-  return Math.max(outMin, Math.min(outMax, outMin + (outMax - outMin) * t));
+  return mapRangeClamped(value, inMin, inMax, outMin, outMax);
 }
 
 export function sampleShapeDimensionNoise(
@@ -112,28 +111,18 @@ export function sampleShapeDimensionNoise(
 }
 
 function chooseShapeType(
-  random: DualHashRandom,
+  random: RandomStream,
   config: Readonly<TrichroStructureState>,
 ): ShapeConfig['shapeType'] {
-  return random.weightedChoice(
-    [config.boxShapeWeight, 'box'],
-    [config.steppedShapeWeight, 'stepped'],
-    [config.cutCornerShapeWeight, 'cutCorner'],
-  );
+  return random.weighted([
+    { weight: config.boxShapeWeight, value: 'box' },
+    { weight: config.steppedShapeWeight, value: 'stepped' },
+    { weight: config.cutCornerShapeWeight, value: 'cutCorner' },
+  ]);
 }
 
-function shuffleCopy<T>(values: readonly T[], random: DualHashRandom): T[] {
-  const shuffled = [...values];
-  for (let index = shuffled.length - 1; index > 0; index -= 1) {
-    const swapIndex = random.int(0, index);
-    const current = shuffled[index];
-    const swapped = shuffled[swapIndex];
-    if (current === undefined || swapped === undefined) {
-      continue;
-    }
-    [shuffled[index], shuffled[swapIndex]] = [swapped, current];
-  }
-  return shuffled;
+function shuffleCopy<T>(values: readonly T[], random: RandomStream): T[] {
+  return random.shuffle(values);
 }
 
 function buildBackgroundPolygon(grid: GridMetrics): Array<[number, number]> {
@@ -162,7 +151,7 @@ function shouldSkipGroupAtFrame(
   config: Readonly<TrichroStructureState>,
   noise: ValueNoise3D,
   grid: GridMetrics,
-  random: DualHashRandom,
+  random: RandomStream,
 ): boolean {
   if (!config.rejectNearFrame && config.groupSkipChance <= 0) {
     return false;
@@ -204,14 +193,14 @@ function shouldSkipGroupAtFrame(
     }
   }
 
-  return random.bool(config.groupSkipChance);
+  return random.percent(config.groupSkipChance);
 }
 
 function replicateGroups(
   groups: readonly TrichroSceneGroup[],
   config: Readonly<TrichroStructureState>,
   grid: GridMetrics,
-  random: DualHashRandom,
+  random: RandomStream,
 ): TrichroSceneGroup[] {
   if (!config.enableGridReplication) {
     return [...groups];
@@ -251,7 +240,7 @@ function replicateGroups(
 }
 
 function buildShapePolygons(
-  random: DualHashRandom,
+  random: RandomStream,
   grid: GridMetrics,
   shape: ShapeConfig,
 ): PolygonFace[] {
@@ -307,7 +296,7 @@ function buildShapePolygons(
 
 function createGroup(
   polygons: PolygonFace[],
-  random: DualHashRandom,
+  random: RandomStream,
   config: Readonly<TrichroStructureState>,
 ): TrichroSceneGroup {
   const centroid = polygonCentroid(polygons.flatMap((polygon) => polygon.points));
@@ -315,8 +304,8 @@ function createGroup(
     polygons,
     centroid,
     depthSort: centroid[1],
-    useSecondaryPalette: config.separatePaletteVariants && random.bool(50),
-    paletteAnchor: random.bool(config.centroidChance) ? centroid : null,
+    useSecondaryPalette: config.separatePaletteVariants && random.percent(50),
+    paletteAnchor: random.percent(config.centroidChance) ? centroid : null,
   };
 }
 
@@ -339,7 +328,7 @@ function cloneGroup(group: TrichroSceneGroup, offset: [number, number]): Trichro
 
 function createSceneBuildContext(
   config: Readonly<TrichroStructureState>,
-  random: DualHashRandom,
+  random: RandomStream,
   noise: ValueNoise3D,
   grid: GridMetrics,
 ): SceneBuildContext {
@@ -369,7 +358,7 @@ function createSceneBuildContext(
 function selectFrontierCell(
   frontierCells: Array<{ pt: [number, number]; dir: DirectionName }>,
   context: SceneBuildContext,
-  random: DualHashRandom,
+  random: RandomStream,
   grid: GridMetrics,
 ): { pt: [number, number]; dir: DirectionName } {
   const fallbackFrontier = {
@@ -379,10 +368,10 @@ function selectFrontierCell(
     ],
     dir: random.choice(context.candidateDirections),
   };
-  return random.weightedChoice(
-    [frontierCells.length > 0 ? 8 : 0, frontierCells[0] ?? fallbackFrontier],
-    [frontierCells.length > 0 ? 0 : 1, fallbackFrontier],
-  );
+  return random.weighted([
+    { weight: frontierCells.length > 0 ? 8 : 0, value: frontierCells[0] ?? fallbackFrontier },
+    { weight: frontierCells.length > 0 ? 0 : 1, value: fallbackFrontier },
+  ]);
 }
 
 function resolveExtrusionDirection(
@@ -418,7 +407,7 @@ function resolveExtrusionDirection(
 
 function createShapeConfigAtFrontier(
   config: Readonly<TrichroStructureState>,
-  random: DualHashRandom,
+  random: RandomStream,
   noise: ValueNoise3D,
   grid: GridMetrics,
   context: SceneBuildContext,
@@ -473,10 +462,11 @@ function createShapeConfigAtFrontier(
       ),
     ),
     extrusionDirection,
-    extrusionLength: random.weightedChoice(
-      ...(config.allowFractionalExtrusions
+    extrusionLength: random.weighted(
+      (config.allowFractionalExtrusions
         ? config.extrusionLengthWeights
-        : config.extrusionLengthWeights.filter(([, length]) => length % 1 === 0)),
+        : config.extrusionLengthWeights.filter(([, length]) => length % 1 === 0))
+        .map(([weight, value]) => ({ weight, value })),
     ),
     stepCount: random.int(2, config.maxStepCount),
     stepDirection: coerceDiagonalDirection(
@@ -501,12 +491,12 @@ function createShapeConfigAtFrontier(
 function createGeneratedGroups(
   primaryGroup: TrichroSceneGroup,
   config: Readonly<TrichroStructureState>,
-  random: DualHashRandom,
+  random: RandomStream,
   candidateDirections: readonly DirectionName[],
   grid: GridMetrics,
 ): TrichroSceneGroup[] {
   const generatedGroups: TrichroSceneGroup[] = [];
-  if (random.bool(config.echoCopyChance)) {
+  if (random.percent(config.echoCopyChance)) {
     const echoDirection = random.choice(candidateDirections);
     const echoDistanceCells = random.choice([2, 4]);
     const [dxCells, dyCells] = directionVector(echoDirection, echoDistanceCells);
@@ -524,10 +514,10 @@ function appendPrunedGroups(
   primaryGroup: TrichroSceneGroup,
   generatedGroups: TrichroSceneGroup[],
   config: Readonly<TrichroStructureState>,
-  random: DualHashRandom,
+  random: RandomStream,
 ): void {
   for (const group of [primaryGroup, ...generatedGroups.reverse()]) {
-    if (random.bool(config.polygonPruneChance) && group.polygons.length > 1) {
+    if (random.percent(config.polygonPruneChance) && group.polygons.length > 1) {
       const pruneCount = Math.floor(group.polygons.length - 1);
       for (let pruneIndex = 0; pruneIndex < pruneCount; pruneIndex += 1) {
         group.polygons.splice(random.int(0, group.polygons.length - 1), 1);
@@ -543,7 +533,7 @@ function appendPrunedGroups(
 function finalizeSceneGroups(
   groups: TrichroSceneGroup[],
   config: Readonly<TrichroStructureState>,
-  random: DualHashRandom,
+  random: RandomStream,
   noise: ValueNoise3D,
   grid: GridMetrics,
 ): TrichroSceneGroup[] {
@@ -574,7 +564,7 @@ function resolveUseDiagonalLabelOffsets(directionHistogram: Partial<Record<strin
 
 function buildSceneGroups(
   config: Readonly<TrichroStructureState>,
-  random: DualHashRandom,
+  random: RandomStream,
   noise: ValueNoise3D,
   grid: GridMetrics,
 ): { groups: TrichroSceneGroup[]; useDiagonalLabelOffsets: boolean } {
@@ -663,8 +653,10 @@ function assignDetailPass(
 }
 
 export function generateScene(params: Readonly<TrichroParams>): TrichroScene {
-  const structureRng = DualHashRandom.fromSeed(params.structure.seed);
-  const paletteRng = DualHashRandom.fromSeed(params.palette.seed);
+  const structureRoot = createRandomRoot(params.structure.seed, { algorithm: 'trichro' });
+  const paletteRoot = createRandomRoot(params.palette.seed, { algorithm: 'trichro' });
+  const structureRng = structureRoot.stream(TRICHRO_RANDOM_STREAMS.sceneStructure);
+  const paletteRng = paletteRoot.stream(TRICHRO_RANDOM_STREAMS.scenePalette);
   const noise = new ValueNoise3D(structureRng);
   const grid = createGridMetrics(
     TRICHRO_DESIGN_WIDTH,

@@ -2,17 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { getFidenzaPalette } from '../../../src/lib/algorithms/fidenza/palettes.ts';
 import {
   captureColorSamples,
-  createChunkedBlockRanges,
   curveSafeBounds,
   curveSafeInset,
-  createSingleBodySegmentRanges,
   createSoftShapeLineSpecs,
-  createSquareSegmentRanges,
-  createSegmentRanges,
   resolveColorFromSamples,
   skewedRandomWith,
-  type SegmentRange,
 } from '../../../src/lib/algorithms/fidenza/engine.ts';
+import {
+  createChunkedBlockRanges,
+  createSegmentRanges,
+  createSingleBodySegmentRanges,
+  createSquareSegmentRanges,
+  type SegmentRange,
+} from '../../../src/lib/ribbons/index.ts';
 
 function linePoints(count: number, spacing = 5): Array<{ x: number; y: number }> {
   return Array.from({ length: count }, (_, index) => ({ x: index * spacing, y: 0 }));

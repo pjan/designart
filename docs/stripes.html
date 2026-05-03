@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"/>
+<meta charset="utf-8"/>
+<title>Stripes</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.3/p5.min.js"></script>
+<style>
+html { height: 100%; }
+body { min-height: 100%; margin: 0; padding: 0; background: #888; }
+canvas { display: block; position: absolute; top: 0; bottom: 0; left: 0; right: 0; margin: auto; }
+#controls {
+  position: fixed; top: 10px; left: 10px; z-index: 1000;
+  background: rgba(255,255,255,0.90); padding: 10px 14px; border-radius: 6px;
+  font-family: monospace; font-size: 11px; display: flex; gap: 8px; align-items: center;
+  flex-wrap: wrap; max-width: 600px;
+}
+#controls input[type=text] { width: 120px; font-family: monospace; font-size: 11px; padding: 2px 4px; }
+#controls button { padding: 3px 10px; cursor: pointer; font-size: 11px; }
+#info { color: #555; font-size: 10px; width: 100%; margin-top: 2px; }
+</style>
+</head>
+<body>
+<div id="controls">
+  <input type="text" id="seed-input" placeholder="numeric seed or 0x…hash" />
+  <button onclick="applySeed()">Apply</button>
+  <button onclick="randomSeed()">Random</button>
+  <button onclick="saveCanvas('stripes','png')">Save PNG</button>
+  <div id="info">Loading…</div>
+  <div style="color:#aaa;font-size:10px;width:100%">Keys: R = random seed · S = save</div>
+</div>
+
+<script>
+function applySeed() {
+  const val = document.getElementById('seed-input').value.trim();
+  if (val.startsWith('0x') && val.length === 66) {
+    tokenData.hash = val;
+    tokenData.numericSeed = null;
+  } else {
+    const n = parseInt(val, 10);
+    tokenData.hash = null;
+    tokenData.numericSeed = isNaN(n) ? 42 : n;
+  }
+  regenerate();
+}
+
+function randomSeed() {
+  tokenData.hash = null;
+  tokenData.numericSeed = Math.floor(Math.random() * 1e9);
+  document.getElementById('seed-input').value = tokenData.numericSeed;
+  regenerate();
+}
+
+function regenerate() {
+  if (tokenData.hash) {
+    _mwc.setSeed(tokenData.hash);
+  } else {
+    _mwc.setSeedNumeric(tokenData.numericSeed);
+  }
+  _generate();
+  _updateInfo();
+}
+</script>
+
+<script src="stripes.js"></script>
+
+<script>
+window.onerror = function(msg, src, line, col, err) {
+  document.getElementById('info').textContent = 'ERROR line ' + line + ': ' + msg;
+  return false;
+};
+
+// Patch setup() to update info panel after first render
+const _origSetup = setup;
+window.setup = function() {
+  try {
+    _origSetup();
+    _updateInfo();
+  } catch(e) {
+    document.getElementById('info').textContent = 'ERROR in setup: ' + e.message + ' (line ' + (e.lineNumber || '?') + ')';
+    console.error(e);
+  }
+};
+</script>
+</body>
+</html>

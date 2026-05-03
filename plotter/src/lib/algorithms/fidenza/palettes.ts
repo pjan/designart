@@ -1,7 +1,7 @@
 // Fidenza palette definitions — source-faithful port from fidenza-original.js.
 //
 // The original uses p5 colorMode(HSB, 360, 100, 100). All colours are stored
-// here as HSL [h, s, l] in 0..1 range (matching the Trichro/Fichro convention)
+// here as HSL [h, s, l] in 0..1 range (matching the Trichro convention)
 // via an exact, lossless HSB→HSL conversion. No hex intermediate — no rounding
 // errors from double-conversion.
 //
@@ -370,22 +370,8 @@ export function buildLuxeDerivedPalette(rnd: () => number): FidenzaPalette {
 
 // ─── Palette lookup ───────────────────────────────────────────────────────────
 
-/** Map from engine paletteKey strings to FidenzaPalette. */
-const KEY_MAP: Record<string, string> = {
-  luxe: 'luxe', rad: 'rad', golfSocks: 'golfSocks',
-  politique: 'politique', am: 'am', rose: 'rose',
-  baked: 'baked', whiteMono: 'whiteMono', black: 'black',
-  partyTime: 'partyTime', cool: 'cool', whiteOnCream: 'whiteOnCream',
-  luxeDerived: 'luxeDerived', darkLifestyle: 'darkLifestyle',
-  // legacy core/palettes.ts keys that may appear in serialised params
-  gS: 'golfSocks', bkd: 'baked', pltq: 'politique',
-  wM: 'whiteMono', AM: 'am', blk: 'black',
-  wOC: 'whiteOnCream', pG: 'partyTime', dL: 'darkLifestyle',
-};
-
 export function getFidenzaPalette(key: string): FidenzaPalette {
-  const mapped = KEY_MAP[key] ?? key;
-  const found = FIDENZA_PALETTES[mapped] ?? FIDENZA_PALETTES['luxe'];
+  const found = FIDENZA_PALETTES[key] ?? FIDENZA_PALETTES['luxe'];
   if (!found) throw new Error(`Fidenza palette not found: ${key}`);
   return found;
 }
