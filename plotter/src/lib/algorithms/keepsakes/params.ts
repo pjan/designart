@@ -10,12 +10,13 @@ export const KEEPSAKES_SHAPES = [
   'Uncut',
   'Cut',
   'Sculpted',
-  'Crystal',
+  'Torus',
+  'USDC Plate',
 ] as const;
-export type KeepsakesShape = (typeof KEEPSAKES_SHAPES)[number];
+export type Shape = (typeof KEEPSAKES_SHAPES)[number];
 
 export const KEEPSAKES_CONDITIONS = ['Solid', 'Chipped', 'Brittle'] as const;
-export type KeepsakesCondition = (typeof KEEPSAKES_CONDITIONS)[number];
+export type Condition = (typeof KEEPSAKES_CONDITIONS)[number];
 
 export const KEEPSAKES_ESSENCES = [
   'Banded',
@@ -25,28 +26,34 @@ export const KEEPSAKES_ESSENCES = [
   'Coaxial',
   'Sheared',
 ] as const;
-export type KeepsakesEssence = (typeof KEEPSAKES_ESSENCES)[number];
+export type Essence = (typeof KEEPSAKES_ESSENCES)[number];
 
 export const KEEPSAKES_DENSITIES = ['Low', 'Medium', 'High'] as const;
-export type KeepsakesDensity = (typeof KEEPSAKES_DENSITIES)[number];
+export type Density = (typeof KEEPSAKES_DENSITIES)[number];
 
 export const KEEPSAKES_INTENSITIES = ['Medium', 'High'] as const;
-export type KeepsakesIntensity = (typeof KEEPSAKES_INTENSITIES)[number];
+export type Intensity = (typeof KEEPSAKES_INTENSITIES)[number];
 
 export const KEEPSAKES_RADIATIONS = [
   'Directed',
   'Scattered',
   'Polarized',
   'Erratic',
+  'Orbit',
+  'Corona',
+  'Flare',
+  'Halo',
+  'Fallout',
+  'Radial',
 ] as const;
-export type KeepsakesRadiation = (typeof KEEPSAKES_RADIATIONS)[number];
+export type Radiation = (typeof KEEPSAKES_RADIATIONS)[number];
 
 export const KEEPSAKES_DISTRIBUTIONS = ['Layered', 'Encapsulated'] as const;
-export type KeepsakesDistribution = (typeof KEEPSAKES_DISTRIBUTIONS)[number];
+export type Distribution = (typeof KEEPSAKES_DISTRIBUTIONS)[number];
 
-export interface KeepsakesStructureState {
+export interface StructureState {
   seed: number;
-  shape: KeepsakesShape;
+  shape: Shape;
   gridSize: number;
   cellSize: number;
   cameraRotateX: number;
@@ -55,37 +62,37 @@ export interface KeepsakesStructureState {
   drawFromZPlane: boolean;
 }
 
-export interface KeepsakesConditionState {
+export interface ConditionState {
   seed: number;
-  mode: KeepsakesCondition;
+  mode: Condition;
   erosionThreshold: number;
   excavationCount: number;
 }
 
-export interface KeepsakesEssenceState {
+export interface EssenceState {
   seed: number;
-  style: KeepsakesEssence;
-  distribution: KeepsakesDistribution;
+  style: Essence;
+  distribution: Distribution;
   layerScale: number;
   noiseAmount: number;
   normalJitter: number;
 }
 
-export interface KeepsakesPaletteState {
+export interface PaletteState {
   seed: number;
   activePaletteName: string;
   reverseAccents: boolean;
 }
 
-export interface KeepsakesResidueState {
+export interface ResidueState {
   seed: number;
-  density: KeepsakesDensity;
-  intensity: KeepsakesIntensity;
-  radiation: KeepsakesRadiation;
+  density: Density;
+  intensity: Intensity;
+  radiation: Radiation;
   enabled: boolean;
 }
 
-export interface KeepsakesMaterialState {
+export interface MaterialState {
   seed: number;
   strokeBlend: number;
   strokeWeightMin: number;
@@ -93,7 +100,7 @@ export interface KeepsakesMaterialState {
   surfaceGrain: number;
 }
 
-export interface KeepsakesCanvasState {
+export interface CanvasState {
   width: number;
   height: number;
   border: number;
@@ -101,36 +108,43 @@ export interface KeepsakesCanvasState {
 }
 
 export interface KeepsakesParams {
-  structure: KeepsakesStructureState;
-  condition: KeepsakesConditionState;
-  essence: KeepsakesEssenceState;
-  palette: KeepsakesPaletteState;
-  residue: KeepsakesResidueState;
-  material: KeepsakesMaterialState;
-  canvas: KeepsakesCanvasState;
+  structure: StructureState;
+  condition: ConditionState;
+  essence: EssenceState;
+  palette: PaletteState;
+  residue: ResidueState;
+  material: MaterialState;
+  canvas: CanvasState;
   exploreSeed: number | null;
-  toJSON(): SerializedKeepsakesParams;
+  toJSON(): SerializedParams;
 }
 
-export type SerializedKeepsakesParams = Pick<
+export type SerializedParams = Pick<
   KeepsakesParams,
-  'structure' | 'condition' | 'essence' | 'palette' | 'residue' | 'material' | 'canvas' | 'exploreSeed'
+  | 'structure'
+  | 'condition'
+  | 'essence'
+  | 'palette'
+  | 'residue'
+  | 'material'
+  | 'canvas'
+  | 'exploreSeed'
 >;
 
 interface SerializedPayload {
   v: 1;
-  p: SerializedKeepsakesParams;
+  p: SerializedParams;
 }
 
 export const KEEPSAKES_DESIGN_WIDTH = 1000;
 export const KEEPSAKES_DESIGN_HEIGHT = 1250;
 
-export function createDefaultKeepsakesDomains(seed = 1): SerializedKeepsakesParams {
+export function createDefaultKeepsakesDomains(seed = 1): SerializedParams {
   return {
     structure: {
       seed,
       shape: 'Block',
-      gridSize: 95,
+      gridSize: 96,
       cellSize: 6.5,
       cameraRotateX: 30,
       cameraRotateY: -45,
@@ -186,13 +200,16 @@ function cloneValue<T>(value: T): T {
   }
   if (value && typeof value === 'object') {
     return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>).map(([key, item]) => [key, cloneValue(item)]),
+      Object.entries(value as Record<string, unknown>).map(([key, item]) => [
+        key,
+        cloneValue(item),
+      ]),
     ) as T;
   }
   return value;
 }
 
-function serializableParams(params: SerializedKeepsakesParams): SerializedKeepsakesParams {
+function serializableParams(params: SerializedParams): SerializedParams {
   return {
     structure: cloneValue(params.structure),
     condition: cloneValue(params.condition),
@@ -205,7 +222,7 @@ function serializableParams(params: SerializedKeepsakesParams): SerializedKeepsa
   };
 }
 
-function makeKeepsakesParams(params: SerializedKeepsakesParams): KeepsakesParams {
+function makeKeepsakesParams(params: SerializedParams): KeepsakesParams {
   const target = {
     structure: params.structure,
     condition: params.condition,
@@ -220,7 +237,7 @@ function makeKeepsakesParams(params: SerializedKeepsakesParams): KeepsakesParams
   Object.defineProperty(target, 'toJSON', {
     enumerable: false,
     configurable: true,
-    value(this: KeepsakesParams): SerializedKeepsakesParams {
+    value(this: KeepsakesParams): SerializedParams {
       return serializableParams({
         structure: this.structure,
         condition: this.condition,
@@ -252,12 +269,18 @@ function isValidPayload(value: unknown): value is SerializedPayload {
     isPlainObject(payload['residue']) &&
     isPlainObject(payload['material']) &&
     isPlainObject(payload['canvas']) &&
-    ('exploreSeed' in payload)
+    'exploreSeed' in payload
   );
 }
 
-function oneOf<T extends readonly string[]>(value: unknown, values: T, fallback: T[number]): T[number] {
-  return typeof value === 'string' && (values as readonly string[]).includes(value) ? value as T[number] : fallback;
+function oneOf<T extends readonly string[]>(
+  value: unknown,
+  values: T,
+  fallback: T[number],
+): T[number] {
+  return typeof value === 'string' && (values as readonly string[]).includes(value)
+    ? (value as T[number])
+    : fallback;
 }
 
 function finiteNumber(value: unknown, fallback: number): number {
@@ -284,7 +307,7 @@ function paletteNameValue(value: unknown, fallback: string): string {
   return typeof value === 'string' && KEEPSAKES_PALETTE_NAMES.includes(value) ? value : fallback;
 }
 
-function mergeWithDefaults(raw: unknown): SerializedKeepsakesParams {
+function mergeWithDefaults(raw: unknown): SerializedParams {
   const baseline = createDefaultKeepsakesDomains();
   if (!isPlainObject(raw)) return baseline;
   const structure = isPlainObject(raw['structure']) ? raw['structure'] : {};
@@ -294,7 +317,12 @@ function mergeWithDefaults(raw: unknown): SerializedKeepsakesParams {
   const residue = isPlainObject(raw['residue']) ? raw['residue'] : {};
   const material = isPlainObject(raw['material']) ? raw['material'] : {};
   const canvas = isPlainObject(raw['canvas']) ? raw['canvas'] : {};
-  const strokeWeightMin = numberValue(material['strokeWeightMin'], baseline.material.strokeWeightMin, 0, 4);
+  const strokeWeightMin = numberValue(
+    material['strokeWeightMin'],
+    baseline.material.strokeWeightMin,
+    0,
+    4,
+  );
   const strokeWeightMax = Math.max(
     strokeWeightMin,
     numberValue(material['strokeWeightMax'], baseline.material.strokeWeightMax, 0, 6),
@@ -303,30 +331,62 @@ function mergeWithDefaults(raw: unknown): SerializedKeepsakesParams {
     structure: {
       seed: seedValue(structure['seed'], baseline.structure.seed),
       shape: oneOf(structure['shape'], KEEPSAKES_SHAPES, baseline.structure.shape),
-      gridSize: integerValue(structure['gridSize'], baseline.structure.gridSize, 8, 120),
+      gridSize: integerValue(structure['gridSize'], baseline.structure.gridSize, 8, 128),
       cellSize: numberValue(structure['cellSize'], baseline.structure.cellSize, 1, 100),
-      cameraRotateX: numberValue(structure['cameraRotateX'], baseline.structure.cameraRotateX, -360, 360),
-      cameraRotateY: numberValue(structure['cameraRotateY'], baseline.structure.cameraRotateY, -360, 360),
-      cameraRotateZ: numberValue(structure['cameraRotateZ'], baseline.structure.cameraRotateZ, -360, 360),
+      cameraRotateX: numberValue(
+        structure['cameraRotateX'],
+        baseline.structure.cameraRotateX,
+        -360,
+        360,
+      ),
+      cameraRotateY: numberValue(
+        structure['cameraRotateY'],
+        baseline.structure.cameraRotateY,
+        -360,
+        360,
+      ),
+      cameraRotateZ: numberValue(
+        structure['cameraRotateZ'],
+        baseline.structure.cameraRotateZ,
+        -360,
+        360,
+      ),
       drawFromZPlane: finiteBoolean(structure['drawFromZPlane'], baseline.structure.drawFromZPlane),
     },
     condition: {
       seed: seedValue(condition['seed'], baseline.condition.seed),
       mode: oneOf(condition['mode'], KEEPSAKES_CONDITIONS, baseline.condition.mode),
-      erosionThreshold: numberValue(condition['erosionThreshold'], baseline.condition.erosionThreshold, 0, 1),
-      excavationCount: integerValue(condition['excavationCount'], baseline.condition.excavationCount, 0, 8),
+      erosionThreshold: numberValue(
+        condition['erosionThreshold'],
+        baseline.condition.erosionThreshold,
+        0,
+        1,
+      ),
+      excavationCount: integerValue(
+        condition['excavationCount'],
+        baseline.condition.excavationCount,
+        0,
+        8,
+      ),
     },
     essence: {
       seed: seedValue(essence['seed'], baseline.essence.seed),
       style: oneOf(essence['style'], KEEPSAKES_ESSENCES, baseline.essence.style),
-      distribution: oneOf(essence['distribution'], KEEPSAKES_DISTRIBUTIONS, baseline.essence.distribution),
+      distribution: oneOf(
+        essence['distribution'],
+        KEEPSAKES_DISTRIBUTIONS,
+        baseline.essence.distribution,
+      ),
       layerScale: numberValue(essence['layerScale'], baseline.essence.layerScale, 0.05, 4),
       noiseAmount: numberValue(essence['noiseAmount'], baseline.essence.noiseAmount, 0, 1_000),
       normalJitter: numberValue(essence['normalJitter'], baseline.essence.normalJitter, 0, 1),
     },
     palette: {
       seed: seedValue(palette['seed'], baseline.palette.seed),
-      activePaletteName: paletteNameValue(palette['activePaletteName'], baseline.palette.activePaletteName),
+      activePaletteName: paletteNameValue(
+        palette['activePaletteName'],
+        baseline.palette.activePaletteName,
+      ),
       reverseAccents: finiteBoolean(palette['reverseAccents'], baseline.palette.reverseAccents),
     },
     residue: {
@@ -350,8 +410,11 @@ function mergeWithDefaults(raw: unknown): SerializedKeepsakesParams {
       pixelDensity: numberValue(canvas['pixelDensity'], baseline.canvas.pixelDensity, 1, 4),
     },
     exploreSeed:
-      (typeof raw['exploreSeed'] === 'number' && Number.isFinite(raw['exploreSeed'])) || raw['exploreSeed'] === null
-        ? raw['exploreSeed'] === null ? null : Math.max(0, Math.floor(raw['exploreSeed']))
+      (typeof raw['exploreSeed'] === 'number' && Number.isFinite(raw['exploreSeed'])) ||
+      raw['exploreSeed'] === null
+        ? raw['exploreSeed'] === null
+          ? null
+          : Math.max(0, Math.floor(raw['exploreSeed']))
         : baseline.exploreSeed,
   };
 }

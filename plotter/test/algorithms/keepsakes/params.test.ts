@@ -17,7 +17,7 @@ describe('createKeepsakesParams', () => {
   it('returns all required nested domains', () => {
     const params = createKeepsakesParams();
     expect(typeof params.structure.seed).toBe('number');
-    expect(params.structure.gridSize).toBe(95);
+    expect(params.structure.gridSize).toBe(96);
     expect(typeof params.condition.mode).toBe('string');
     expect(typeof params.essence.style).toBe('string');
     expect(typeof params.palette.activePaletteName).toBe('string');
@@ -53,14 +53,26 @@ describe('serializeKeepsakesParams / deserializeKeepsakesParams', () => {
     params.structure.gridSize = 64;
     params.palette.activePaletteName = 'Arrakis';
     params.condition.mode = 'Brittle';
+    params.residue.radiation = 'Orbit';
 
     const restored = deserializeKeepsakesParams(serializeKeepsakesParams(params));
     expect(restored.toJSON()).toEqual(params.toJSON());
   });
 
+  it('roundtrips expert-only residue radiation values', () => {
+    for (const radiation of ['Orbit', 'Corona', 'Flare', 'Halo', 'Fallout', 'Radial'] as const) {
+      const params = createKeepsakesParams();
+      params.residue.radiation = radiation;
+
+      const restored = deserializeKeepsakesParams(serializeKeepsakesParams(params));
+
+      expect(restored.residue.radiation).toBe(radiation);
+    }
+  });
+
   it('falls back to defaults on invalid payloads', () => {
     const restored = deserializeKeepsakesParams('not-a-real-payload');
-    expect(restored.structure.gridSize).toBe(95);
+    expect(restored.structure.gridSize).toBe(96);
     expect(restored.palette.activePaletteName).toBe('Serenity');
   });
 
@@ -125,7 +137,7 @@ describe('serializeKeepsakesParams / deserializeKeepsakesParams', () => {
 
     expect(restored.structure.seed).toBe(99);
     expect(restored.structure.shape).toBe('Block');
-    expect(restored.structure.gridSize).toBe(120);
+    expect(restored.structure.gridSize).toBe(128);
     expect(restored.structure.cellSize).toBe(1);
     expect(restored.structure.cameraRotateX).toBe(30);
     expect(restored.structure.cameraRotateY).toBe(42);

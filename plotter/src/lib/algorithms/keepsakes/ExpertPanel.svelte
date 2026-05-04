@@ -182,8 +182,8 @@
             id={control.id}
             aria-labelledby={control.labelId}
             bind:value={store.structure.gridSize}
-            min={24}
-            max={110}
+            min={store.structure.shape === 'USDC Plate' ? 96 : 24}
+            max={128}
             step={1}
             numericInput
           />

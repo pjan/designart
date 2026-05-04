@@ -1,8 +1,8 @@
 import p5 from 'p5';
 import type { SketchInstance } from '$algorithms/types.ts';
 import { mod } from '$lib/math';
-import type { KeepsakesCell, KeepsakesResidueMark, KeepsakesScene } from './scene.ts';
-import { generateKeepsakesScene } from './scene.ts';
+import type { Cell, ResidueMark, KeepsakesScene } from './scene.ts';
+import { generateScene } from './scene.ts';
 import type { KeepsakesParams } from './params.ts';
 
 function accentIndex(index: number, accentCount: number): number {
@@ -16,12 +16,12 @@ function colorPairFor(scene: KeepsakesScene, colorIndex: number) {
   return scene.palette.accents[accentIndex(colorIndex, scene.palette.accents.length)] ?? scene.palette.main;
 }
 
-function blendedStroke(p: p5, scene: KeepsakesScene, cell: KeepsakesCell): p5.Color {
+function blendedStroke(p: p5, scene: KeepsakesScene, cell: Cell): p5.Color {
   const pair = colorPairFor(scene, cell.colorIndex);
   return p.lerpColor(p.color(pair.stroke), p.color(pair.fill), cell.strokeBlend);
 }
 
-function drawCell(p: p5, scene: KeepsakesScene, cell: KeepsakesCell): void {
+function drawCell(p: p5, scene: KeepsakesScene, cell: Cell): void {
   const pair = colorPairFor(scene, cell.colorIndex);
   p.stroke(blendedStroke(p, scene, cell));
   p.fill(pair.fill);
@@ -36,7 +36,7 @@ function drawCell(p: p5, scene: KeepsakesScene, cell: KeepsakesCell): void {
   p.pop();
 }
 
-function drawResidue(p: p5, scene: KeepsakesScene, mark: KeepsakesResidueMark): void {
+function drawResidue(p: p5, scene: KeepsakesScene, mark: ResidueMark): void {
   const pair = colorPairFor(scene, mark.colorIndex);
   p.noStroke();
   p.fill(pair.fill);
@@ -87,7 +87,7 @@ function drawScene(p: p5, scene: KeepsakesScene): void {
 }
 
 export function createSketch(container: HTMLElement, params: Readonly<KeepsakesParams>): SketchInstance {
-  const scene = generateKeepsakesScene(params);
+  const scene = generateScene(params);
   let p5Instance: p5 | null = null;
   let canvas: HTMLCanvasElement | null = null;
 

@@ -2,27 +2,27 @@ import type { ExploreSpec, ExploreTraitsState, TraitSpec } from '$algorithms/typ
 import { createRandomRoot, deriveSeed, type RandomStream } from '$lib/random';
 import {
   createDefaultKeepsakesDomains,
-  type KeepsakesCondition,
-  type KeepsakesDensity,
-  type KeepsakesDistribution,
-  type KeepsakesEssence,
-  type KeepsakesIntensity,
+  type Condition,
+  type Density,
+  type Distribution,
+  type Essence,
+  type Intensity,
   type KeepsakesParams,
-  type KeepsakesRadiation,
-  type KeepsakesShape,
+  type Radiation,
+  type Shape,
 } from './params.ts';
 import { KEEPSAKES_EXPLORE_PALETTE_NAMES } from './palettes.ts';
 import { KEEPSAKES_RANDOM_STREAMS } from './random-streams.ts';
 
 export interface KeepsakesTraits {
-  shape: KeepsakesShape;
-  density: KeepsakesDensity;
-  essence: KeepsakesEssence;
+  shape: Shape;
+  density: Density;
+  essence: Essence;
   palette: string;
-  condition: KeepsakesCondition;
-  intensity: KeepsakesIntensity;
-  radiation: KeepsakesRadiation;
-  distribution: KeepsakesDistribution;
+  condition: Condition;
+  intensity: Intensity;
+  radiation: Radiation;
+  distribution: Distribution;
 }
 
 export const KEEPSAKES_TRAIT_ORDER: (keyof KeepsakesTraits)[] = [
@@ -151,7 +151,7 @@ export function normalizeTraits(
   return normalized;
 }
 
-function mapEssence(value: KeepsakesEssence): Pick<KeepsakesParams['essence'], 'layerScale' | 'noiseAmount' | 'normalJitter'> {
+function mapEssence(value: Essence): Pick<KeepsakesParams['essence'], 'layerScale' | 'noiseAmount' | 'normalJitter'> {
   switch (value) {
     case 'Compressed':
       return { layerScale: 0.58, noiseAmount: 80, normalJitter: 0 };

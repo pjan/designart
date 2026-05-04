@@ -36,6 +36,16 @@ describe('Keepsakes Explore traits', () => {
 
   it('keeps expert-only shapes out of Explore traits', () => {
     expect(EXPLORE_TRAIT_META.shape.values).not.toContain('Crystal');
+    expect(EXPLORE_TRAIT_META.shape.values).not.toContain('USDC Plate');
+  });
+
+  it('keeps expert-only radiation values out of Explore traits', () => {
+    expect(EXPLORE_TRAIT_META.radiation.values).not.toContain('Orbit');
+    expect(EXPLORE_TRAIT_META.radiation.values).not.toContain('Corona');
+    expect(EXPLORE_TRAIT_META.radiation.values).not.toContain('Flare');
+    expect(EXPLORE_TRAIT_META.radiation.values).not.toContain('Halo');
+    expect(EXPLORE_TRAIT_META.radiation.values).not.toContain('Fallout');
+    expect(EXPLORE_TRAIT_META.radiation.values).not.toContain('Radial');
   });
 
   it('roundtrips seed encoding', () => {
