@@ -7,10 +7,9 @@ import {
   TRICHRO_DESIGN_HEIGHT,
   TRICHRO_DESIGN_WIDTH,
 } from './scene.ts';
-
-type TrichroRenderWorkerResponse =
-  | { ok: true; renderData: TrichroRenderData }
-  | { ok: false; error: string };
+import { getTrichroPalette } from './params.ts';
+import { createLoadingCanvas, pickHighContrastColor } from '../render-utils.ts';
+import type { TrichroWorkerResponse } from './render-worker.ts';
 
 function createCanvas(
   documentRef: Document,
@@ -66,17 +65,38 @@ function createDisplayedExportCanvas(
 }
 
 export function createSketch(container: HTMLElement, params: Readonly<TrichroParams>): SketchInstance {
-  const canvas = createCanvas(container.ownerDocument);
-  container.replaceChildren(canvas);
-
   const workerCtor = container.ownerDocument.defaultView?.Worker;
   if (workerCtor) {
+    let background = '#0f0f0f';
+    let textColor = '#ffffff';
+    try {
+      const palette = getTrichroPalette(params.palette.activePaletteName);
+      background = palette.bg;
+      textColor = pickHighContrastColor(background, [
+        palette.line,
+        palette.stroke,
+        ...palette.base,
+        ...palette.accent,
+      ]);
+    } catch { /* generative/bw mode — keep fallback colors */ }
+
+    const { canvas: loadingCanvas, setPhase, finalizeWith, stop } = createLoadingCanvas(
+      container.ownerDocument,
+      TRICHRO_DESIGN_WIDTH,
+      TRICHRO_DESIGN_HEIGHT,
+      background,
+      textColor,
+    );
+    container.replaceChildren(loadingCanvas);
+    setPhase('Initializing');
+
     let renderer: TrichroWebGLRenderer | null = null;
     let worker: Worker | null = new workerCtor(new URL('./render-worker.ts', import.meta.url), {
       type: 'module',
     });
     let renderComplete = false;
     let exportBackground = '';
+    let finalCanvas: HTMLCanvasElement | null = null;
 
     const ready = new Promise<void>((resolve, reject) => {
       if (!worker) {
@@ -84,41 +104,58 @@ export function createSketch(container: HTMLElement, params: Readonly<TrichroPar
         return;
       }
 
-      worker.onmessage = (event: MessageEvent<TrichroRenderWorkerResponse>) => {
-        if (!worker) {
+      worker.onmessage = (event: MessageEvent<TrichroWorkerResponse>) => {
+        if (!worker) return;
+
+        const msg = event.data;
+
+        if (msg.type === 'progress') {
+          setPhase(msg.phase);
           return;
         }
 
-        const response = event.data;
-        if (!response.ok) {
-          canvas.dataset.trichroError = response.error;
-          console.error('Trichro render failure', response.error);
+        if (msg.type === 'error') {
+          stop();
+          loadingCanvas.dataset.trichroError = msg.error;
+          console.error('Trichro render failure', msg.error);
           worker.terminate();
           worker = null;
-          reject(new Error(response.error));
+          reject(new Error(msg.error));
           return;
         }
 
-        try {
-          renderer = new TrichroWebGLRenderer(canvas);
-          renderer.render(response.renderData, params);
-          exportBackground = resolveExportBackground(response.renderData);
-          renderComplete = true;
-          resolve();
-        } catch (error) {
-          canvas.dataset.trichroError =
-            error instanceof Error ? error.message : 'Unknown Trichro render failure';
-          console.error('Trichro render failure', error);
-          reject(error);
-        } finally {
-          worker?.terminate();
-          worker = null;
-        }
+        worker?.terminate();
+        worker = null;
+        finalizeWith('Final rendering');
+
+        // rAF → setTimeout: rAF fires in the rendering step, setTimeout is registered,
+        // then the browser PAINTS "Rendering", then setTimeout fires with the blocking work.
+        const renderData = msg.renderData;
+        requestAnimationFrame(() => {
+        setTimeout(() => {
+          try {
+            const realCanvas = createCanvas(container.ownerDocument);
+            renderer = new TrichroWebGLRenderer(realCanvas);
+            renderer.render(renderData, params);
+            exportBackground = resolveExportBackground(renderData);
+            container.replaceChildren(realCanvas);
+            finalCanvas = realCanvas;
+            renderComplete = true;
+            resolve();
+          } catch (error) {
+            loadingCanvas.dataset.trichroError =
+              error instanceof Error ? error.message : 'Unknown Trichro render failure';
+            console.error('Trichro render failure', error);
+            reject(error);
+          }
+        }, 0);
+        });
       };
 
       worker.onerror = (event) => {
+        stop();
         const message = event.message || 'Unknown Trichro render failure';
-        canvas.dataset.trichroError = message;
+        loadingCanvas.dataset.trichroError = message;
         console.error('Trichro render failure', event.error ?? event.message);
         worker?.terminate();
         worker = null;
@@ -135,27 +172,34 @@ export function createSketch(container: HTMLElement, params: Readonly<TrichroPar
     return {
       ready,
       destroy() {
+        stop();
         worker?.terminate();
         worker = null;
         renderer?.destroy();
-        canvas.remove();
+        finalCanvas?.remove();
+        loadingCanvas.remove();
       },
       exportPng() {
-        return renderComplete ? createDisplayedExportCanvas(canvas, exportBackground) : null;
+        return renderComplete && finalCanvas
+          ? createDisplayedExportCanvas(finalCanvas, exportBackground)
+          : null;
       },
     };
   }
 
+  // Fallback: synchronous rendering when Worker API is unavailable
+  const fallbackCanvas = createCanvas(container.ownerDocument);
+  container.replaceChildren(fallbackCanvas);
   let renderer: TrichroWebGLRenderer | null = null;
   let exportBackground = '';
   try {
     const scene = generateScene(params);
     const renderData = buildRenderData(scene, params);
-    renderer = new TrichroWebGLRenderer(canvas);
+    renderer = new TrichroWebGLRenderer(fallbackCanvas);
     renderer.render(renderData, params);
     exportBackground = resolveExportBackground(renderData);
   } catch (error) {
-    canvas.dataset.trichroError =
+    fallbackCanvas.dataset.trichroError =
       error instanceof Error ? error.message : 'Unknown Trichro render failure';
     console.error('Trichro render failure', error);
     throw error;
@@ -164,10 +208,10 @@ export function createSketch(container: HTMLElement, params: Readonly<TrichroPar
   return {
     destroy() {
       renderer?.destroy();
-      canvas.remove();
+      fallbackCanvas.remove();
     },
     exportPng() {
-      return createDisplayedExportCanvas(canvas, exportBackground);
+      return createDisplayedExportCanvas(fallbackCanvas, exportBackground);
     },
   };
 }

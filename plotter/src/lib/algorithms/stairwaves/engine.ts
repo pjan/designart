@@ -1,7 +1,10 @@
 import type { SketchInstance } from '$algorithms/types.ts';
 import type { Point, StairwavesScene, StairwavesSurfacePolygon } from './scene.ts';
-import { generateStairwavesScene, rgba } from './scene.ts';
-import type { StairwavesParams } from './params.ts';
+import { rgba } from './scene.ts';
+import type { SerializedStairwavesParams, StairwavesParams } from './params.ts';
+import { getStairwavesPalette } from './palettes.ts';
+import { createLoadingCanvas, pickHighContrastColor } from '../render-utils.ts';
+import type { StairwavesWorkerResponse } from './render-worker.ts';
 import { createRandomRoot } from '$lib/random';
 import { clampByte, rgbaBufferFromImageData, rgbaBufferToImageData } from '$lib/rasterfx';
 import { STAIRWAVES_RANDOM_STREAMS } from './random-streams.ts';
@@ -255,33 +258,100 @@ function downloadSvg(svg: string, filename: string): void {
 }
 
 export function createSketch(container: HTMLElement, params: Readonly<StairwavesParams>): SketchInstance {
-  const scene = generateStairwavesScene(params);
-  const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d');
-  const ready = Promise.resolve();
-
-  canvas.width = Math.round(scene.width * scene.pixelDensity);
-  canvas.height = Math.round(scene.height * scene.pixelDensity);
-  canvas.style.width = `${scene.width}px`;
-  canvas.style.height = `${scene.height}px`;
-
-  if (ctx) {
-    ctx.scale(scene.pixelDensity, scene.pixelDensity);
-    drawScene(ctx, scene, params.material.seed);
+  const background = params.material.background;
+  let textColor: string;
+  try {
+    const palette = getStairwavesPalette(params.palette.activePaletteName);
+    textColor = pickHighContrastColor(background, palette.colors);
+  } catch {
+    textColor = pickHighContrastColor(background, []);
   }
 
-  container.replaceChildren(canvas);
+  const { canvas: loadingCanvas, setPhase, finalizeWith, stop } = createLoadingCanvas(
+    container.ownerDocument,
+    params.canvas.width,
+    params.canvas.height,
+    background,
+    textColor,
+  );
+  loadingCanvas.style.width = `${params.canvas.width}px`;
+  loadingCanvas.style.height = `${params.canvas.height}px`;
+  container.replaceChildren(loadingCanvas);
+  setPhase('Generating');
+
+  let finalCanvas: HTMLCanvasElement | null = null;
+  let finalScene: StairwavesScene | null = null;
+  let worker: Worker | null = new Worker(
+    new URL('./render-worker.ts', import.meta.url),
+    { type: 'module' },
+  );
+
+  const ready = new Promise<void>((resolve, reject) => {
+    if (!worker) {
+      reject(new Error('Worker not available'));
+      return;
+    }
+
+    worker.onmessage = (event: MessageEvent<StairwavesWorkerResponse>) => {
+      const msg = event.data;
+      if (msg.type === 'progress') {
+        setPhase(msg.phase);
+      } else if (msg.type === 'result') {
+        finalizeWith('Final rendering');
+        worker?.terminate();
+        worker = null;
+
+        const scene = msg.scene;
+        finalScene = scene;
+        const canvas = container.ownerDocument.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = Math.round(scene.width * scene.pixelDensity);
+        canvas.height = Math.round(scene.height * scene.pixelDensity);
+        canvas.style.width = `${scene.width}px`;
+        canvas.style.height = `${scene.height}px`;
+        if (ctx) {
+          ctx.scale(scene.pixelDensity, scene.pixelDensity);
+          drawScene(ctx, scene, params.material.seed);
+        }
+        container.replaceChildren(canvas);
+        finalCanvas = canvas;
+        resolve();
+      } else {
+        stop();
+        worker?.terminate();
+        worker = null;
+        reject(new Error(msg.error));
+      }
+    };
+
+    worker.onerror = (event) => {
+      stop();
+      worker?.terminate();
+      worker = null;
+      reject(event.error instanceof Error ? event.error : new Error(event.message));
+    };
+
+    const serialized: SerializedStairwavesParams =
+      typeof (params as StairwavesParams).toJSON === 'function'
+        ? (params as StairwavesParams).toJSON()
+        : (JSON.parse(JSON.stringify(params)) as SerializedStairwavesParams);
+    worker.postMessage({ params: serialized });
+  });
 
   return {
     ready,
     destroy(): void {
-      canvas.remove();
+      stop();
+      worker?.terminate();
+      worker = null;
+      finalCanvas?.remove();
+      loadingCanvas.remove();
     },
     exportPng(): HTMLCanvasElement | null {
-      return canvas;
+      return finalCanvas;
     },
     exportSvg(): void {
-      downloadSvg(sceneToSvg(scene), `stairwaves-${params.structure.seed}`);
+      if (finalScene) downloadSvg(sceneToSvg(finalScene), `stairwaves-${params.structure.seed}`);
     },
   };
 }

@@ -1,0 +1,168 @@
+- generic [ref=e2]:
+  - generic [ref=e3]:
+    - navigation [ref=e4]:
+      - link "Fidenza" [ref=e5] [cursor=pointer]:
+        - /url: /fidenza
+        - img [ref=e7]
+        - generic [ref=e11]: Fidenza
+      - link "Trichro" [ref=e12] [cursor=pointer]:
+        - /url: /trichro
+        - img [ref=e14]
+        - generic [ref=e19]: Trichro
+      - link "Keepsakes" [ref=e20] [cursor=pointer]:
+        - /url: /keepsakes
+        - img "Keepsakes icon" [ref=e22]
+        - generic [ref=e28]: Keepsakes
+      - link "Stairwaves" [ref=e29] [cursor=pointer]:
+        - /url: /stairwaves
+        - img [ref=e31]
+        - generic [ref=e37]: Stairwaves
+      - link "Module Lab" [ref=e38] [cursor=pointer]:
+        - /url: /module-lab
+        - img "Module Lab" [ref=e40]
+        - generic [ref=e46]: Module Lab
+    - main [ref=e47]:
+      - complementary [ref=e49]:
+        - generic [ref=e50]:
+          - generic [ref=e51]:
+            - heading "Keepsakes" [level=2] [ref=e52]
+            - button "Info" [ref=e53] [cursor=pointer]:
+              - img [ref=e54]
+              - generic [ref=e57]: Info
+          - radiogroup [ref=e59]:
+            - radio "Explore" [checked] [ref=e61] [cursor=pointer]:
+              - generic [ref=e62]: Explore
+            - radio "Expert" [ref=e63] [cursor=pointer]:
+              - generic [ref=e64]: Expert
+        - generic [ref=e66]:
+          - button "Generate" [ref=e67] [cursor=pointer]
+          - button "Render" [ref=e68] [cursor=pointer]
+        - generic [ref=e69]:
+          - generic [ref=e70]:
+            - group [ref=e71]:
+              - generic [ref=e73]:
+                - generic [ref=e74]:
+                  - generic [ref=e76]:
+                    - generic [ref=e78]: Palette
+                    - generic [ref=e80]:
+                      - img [ref=e82]
+                      - switch "Shuffle Palette" [checked] [ref=e86] [cursor=pointer]
+                  - button "Palette" [ref=e88] [cursor=pointer]:
+                    - generic [ref=e89]: Shuffling
+                    - img [ref=e91]
+                - group "Shape" [ref=e93]:
+                  - generic [ref=e94]: Shape
+                  - generic [ref=e96]:
+                    - generic [ref=e98]: Shape
+                    - generic [ref=e100]:
+                      - img [ref=e102]
+                      - switch "Shuffle Shape" [checked] [ref=e106] [cursor=pointer]
+                  - radiogroup "Shape" [ref=e108]:
+                    - radio "Block" [ref=e109] [cursor=pointer]:
+                      - generic [ref=e110]: Block
+                    - radio "Uncut" [ref=e111] [cursor=pointer]:
+                      - generic [ref=e112]: Uncut
+                    - radio "Pylon" [ref=e113] [cursor=pointer]:
+                      - generic [ref=e114]: Pylon
+                    - radio "Wedge" [ref=e115] [cursor=pointer]:
+                      - generic [ref=e116]: Wedge
+                    - radio "Cut" [ref=e117] [cursor=pointer]:
+                      - generic [ref=e118]: Cut
+                    - radio "Orb" [ref=e119] [cursor=pointer]:
+                      - generic [ref=e120]: Orb
+                    - radio "Sculpted" [ref=e121] [cursor=pointer]:
+                      - generic [ref=e122]: Sculpted
+            - group [ref=e123]:
+              - generic [ref=e125]:
+                - group "Condition" [ref=e126]:
+                  - generic [ref=e127]: Condition
+                  - generic [ref=e129]:
+                    - generic [ref=e131]: Condition
+                    - generic [ref=e133]:
+                      - img [ref=e135]
+                      - switch "Shuffle Condition" [checked] [ref=e139] [cursor=pointer]
+                  - radiogroup "Condition" [ref=e141]:
+                    - radio "Chipped" [ref=e142] [cursor=pointer]:
+                      - generic [ref=e143]: Chipped
+                    - radio "Brittle" [ref=e144] [cursor=pointer]:
+                      - generic [ref=e145]: Brittle
+                    - radio "Solid" [ref=e146] [cursor=pointer]:
+                      - generic [ref=e147]: Solid
+                - group "Essence" [ref=e148]:
+                  - generic [ref=e149]: Essence
+                  - generic [ref=e151]:
+                    - generic [ref=e153]: Essence
+                    - generic [ref=e155]:
+                      - img [ref=e157]
+                      - switch "Shuffle Essence" [checked] [ref=e161] [cursor=pointer]
+                  - radiogroup "Essence" [ref=e163]:
+                    - radio "Banded" [ref=e164] [cursor=pointer]:
+                      - generic [ref=e165]: Banded
+                    - radio "Warped" [ref=e166] [cursor=pointer]:
+                      - generic [ref=e167]: Warped
+                    - radio "Axial" [ref=e168] [cursor=pointer]:
+                      - generic [ref=e169]: Axial
+                    - radio "Compressed" [ref=e170] [cursor=pointer]:
+                      - generic [ref=e171]: Compressed
+                    - radio "Coaxial" [ref=e172] [cursor=pointer]:
+                      - generic [ref=e173]: Coaxial
+                    - radio "Sheared" [ref=e174] [cursor=pointer]:
+                      - generic [ref=e175]: Sheared
+                - group "Distribution" [ref=e176]:
+                  - generic [ref=e177]: Distribution
+                  - generic [ref=e179]:
+                    - generic [ref=e181]: Distribution
+                    - generic [ref=e183]:
+                      - img [ref=e185]
+                      - switch "Shuffle Distribution" [checked] [ref=e189] [cursor=pointer]
+                  - radiogroup "Distribution" [ref=e191]:
+                    - radio "Layered" [ref=e192] [cursor=pointer]:
+                      - generic [ref=e193]: Layered
+                    - radio "Encapsulated" [ref=e194] [cursor=pointer]:
+                      - generic [ref=e195]: Encapsulated
+            - group [ref=e196]:
+              - generic [ref=e198]:
+                - group "Density" [ref=e199]:
+                  - generic [ref=e200]: Density
+                  - generic [ref=e202]:
+                    - generic [ref=e204]: Density
+                    - generic [ref=e206]:
+                      - img [ref=e208]
+                      - switch "Shuffle Density" [ref=e212] [cursor=pointer]
+                  - radiogroup "Density" [ref=e214]:
+                    - radio "Medium" [ref=e215] [cursor=pointer]:
+                      - generic [ref=e216]: Medium
+                    - radio "High" [checked] [active] [ref=e217] [cursor=pointer]:
+                      - generic [ref=e218]: High
+                    - radio "Low" [ref=e219] [cursor=pointer]:
+                      - generic [ref=e220]: Low
+                - group "Intensity" [ref=e221]:
+                  - generic [ref=e222]: Intensity
+                  - generic [ref=e224]:
+                    - generic [ref=e226]: Intensity
+                    - generic [ref=e228]:
+                      - img [ref=e230]
+                      - switch "Shuffle Intensity" [checked] [ref=e234] [cursor=pointer]
+                  - radiogroup "Intensity" [ref=e236]:
+                    - radio "High" [ref=e237] [cursor=pointer]:
+                      - generic [ref=e238]: High
+                    - radio "Medium" [ref=e239] [cursor=pointer]:
+                      - generic [ref=e240]: Medium
+                - group "Radiation" [ref=e241]:
+                  - generic [ref=e242]: Radiation
+                  - generic [ref=e244]:
+                    - generic [ref=e246]: Radiation
+                    - generic [ref=e248]:
+                      - img [ref=e250]
+                      - switch "Shuffle Radiation" [checked] [ref=e254] [cursor=pointer]
+                  - radiogroup "Radiation" [ref=e256]:
+                    - radio "Directed" [ref=e257] [cursor=pointer]:
+                      - generic [ref=e258]: Directed
+                    - radio "Erratic" [ref=e259] [cursor=pointer]:
+                      - generic [ref=e260]: Erratic
+                    - radio "Scattered" [ref=e261] [cursor=pointer]:
+                      - generic [ref=e262]: Scattered
+                    - radio "Polarized" [ref=e263] [cursor=pointer]:
+                      - generic [ref=e264]: Polarized
+          - button "Export PNG" [ref=e267] [cursor=pointer]
+  - generic [ref=e272]: untitled page

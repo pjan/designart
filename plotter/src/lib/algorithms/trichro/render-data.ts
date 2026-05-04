@@ -207,12 +207,34 @@ function generateUvSpiralMap(
 export function buildRenderData(
   scene: TrichroScene,
   params: Readonly<TrichroParams>,
+  onProgress?: (phase: string) => void,
 ): TrichroRenderData {
   const cache = createMaterialNoiseCache();
   const lineRoot = createRandomRoot(params.line.seed, { algorithm: 'trichro' });
   const paletteRoot = createRandomRoot(params.palette.seed, { algorithm: 'trichro' });
   const layerRng = lineRoot.stream(TRICHRO_RANDOM_STREAMS.renderLayer);
   const materialRng = paletteRoot.stream(TRICHRO_RANDOM_STREAMS.renderMaterial);
+
+  onProgress?.('Mapping textures');
+  const uvSpiralMap = generateUvSpiralMap(scene, params.displacement.spiralMapScale);
+
+  onProgress?.('Building layers');
+  const layers: TrichroRenderLayer[] = [
+    buildBackgroundLayer(),
+    ...scene.groups.map((group) =>
+      buildLayerFromGroup(
+        scene,
+        group,
+        params.line.outlineChance,
+        params.overlay.gridBleedThroughChance,
+        params.palette,
+        cache,
+        layerRng,
+        materialRng,
+      ),
+    ),
+  ];
+
   return {
     backgroundColor: hexToRgba01(scene.paletteState.background) ?? [0, 0, 0, 1],
     backgroundHsl: hexToHsl01(scene.paletteState.background),
@@ -222,25 +244,11 @@ export function buildRenderData(
     gridMarginX: scene.grid.marginX,
     gridMarginY: scene.grid.marginY,
     randomValues: generateRenderRandomValues(params.structure.seed),
-    uvSpiralMap: generateUvSpiralMap(scene, params.displacement.spiralMapScale),
+    uvSpiralMap,
     frameMargin:
       Math.max(scene.grid.marginX, scene.grid.marginY) > 10
         ? Math.max(scene.grid.marginX, scene.grid.marginY)
         : 0,
-    layers: [
-      buildBackgroundLayer(),
-      ...scene.groups.map((group) =>
-        buildLayerFromGroup(
-          scene,
-          group,
-          params.line.outlineChance,
-          params.overlay.gridBleedThroughChance,
-          params.palette,
-          cache,
-          layerRng,
-          materialRng,
-        ),
-      ),
-    ],
+    layers,
   };
 }

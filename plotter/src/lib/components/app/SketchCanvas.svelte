@@ -20,8 +20,6 @@
 
   let container: HTMLElement | undefined = $state();
   let instance: SketchInstance | null = null;
-  let isGenerating = $state(false);
-  let generationToken = 0;
   let animationMonitor = 0;
 
   const unsupportedAnimationState: SketchAnimationState = {
@@ -124,9 +122,6 @@
   // Dirty / first-generation gating belongs in the page, not here.
   export function generate(options: SketchGenerateOptions = {}): void {
     if (!algorithm || !container) return;
-    isGenerating = true;
-    const token = ++generationToken;
-    // Defer one tick so Svelte renders the spinner before the blocking p5 work
     setTimeout(() => {
       void (async () => {
         try {
@@ -141,10 +136,6 @@
         } catch (error) {
           destroyActiveSketch();
           console.error('Sketch generation failed', error);
-        } finally {
-          if (token === generationToken) {
-            isGenerating = false;
-          }
         }
       })();
     }, 0);
@@ -156,12 +147,6 @@
 </script>
 
 <div class="sketch-canvas">
-  {#if isGenerating}
-    <div class="spinner-overlay" aria-live="polite" aria-label="Generating…">
-      <div class="spinner"></div>
-    </div>
-  {/if}
-
   {#if !algorithm}
     <p class="empty">No algorithm selected.</p>
   {/if}
@@ -209,31 +194,6 @@
     max-height: 100%;
     object-fit: contain;
     display: block;
-  }
-
-  .spinner-overlay {
-    position: absolute;
-    inset: 0;
-    background: color-mix(in srgb, var(--bg) 70%, transparent);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 10;
-  }
-
-  .spinner {
-    width: 28px;
-    height: 28px;
-    border: 3px solid var(--border);
-    border-top-color: var(--accent);
-    border-radius: 50%;
-    animation: spin 0.7s linear infinite;
-  }
-
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
   }
 
   .empty {

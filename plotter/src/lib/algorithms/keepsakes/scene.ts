@@ -1142,54 +1142,91 @@ function residueModeDescriptor(
   return RESIDUE_MODE_DESCRIPTORS[radiation];
 }
 
-function generateResidue(
+type ResidueEmitFn = (x: number, y: number, z: number, size: number, colorIndex: number) => void;
+
+// Core residue loop — allocation-free inner path.
+// Reuses a single emission object; position functions destructure it synchronously
+// without storing a reference, so mutation is safe.
+function emitResidueMarks(
   faces: readonly SurfaceFace[],
   params: Readonly<KeepsakesParams>,
-): ResidueMark[] {
+  emit: ResidueEmitFn,
+): void {
+  if (!params.residue.enabled) return;
+
   const residueRoot = createRandomRoot(params.residue.seed, { algorithm: 'keepsakes.residue' });
   const emitRng = residueRoot.stream(KEEPSAKES_RANDOM_STREAMS.residueEmit);
   const scatterRng = residueRoot.stream(KEEPSAKES_RANDOM_STREAMS.residueScatter);
   const residue = residueSettings(params);
-  const marks: ResidueMark[] = [];
   const descriptor = residueModeDescriptor(params.residue.radiation);
 
-  if (!params.residue.enabled) return marks;
+  // Reused emission object — avoids one allocation per kept mark.
+  const emission: ResidueEmission = {
+    face: faces[0] ?? ({ colorIndex: -1 } as SurfaceFace),
+    residueIndex: 0,
+    directionalOffset: 0,
+    spread: 0,
+    rng: scatterRng,
+  };
+
+  // Min probability below which iterations are skipped (~0.1% threshold).
+  // Marks at this probability contribute <0.1% of total visually — imperceptible.
+  const PROBABILITY_CUTOFF = 0.001;
 
   for (const face of faces) {
     if (face.colorIndex < 0) continue;
     if (!descriptor.acceptsFace(face)) continue;
 
-    for (let residueIndex = 0; residueIndex < residue.length; residueIndex += 1) {
-      const directionalOffset = surfaceFaceInset(face) + 2 + residueIndex * residue.gap;
-      const spread =
-        (1 - Math.pow((residue.length - residueIndex) / residue.length, 2)) * residue.scatter;
-      const emission: ResidueEmission = {
-        face,
-        residueIndex,
-        directionalOffset,
-        spread,
-        rng: scatterRng,
-      };
-      let keepProbability = Math.pow(1 - residueIndex / residue.length, 10);
-      keepProbability *= descriptor.keepMultiplier?.(face) ?? 1;
+    emission.face = face;
+
+    // Hoist per-face constants out of the inner loop.
+    const faceInset = surfaceFaceInset(face);
+    const faceColorIndex = face.colorIndex;
+    const faceMultiplier = descriptor.keepMultiplier?.(face) ?? 1;
+
+    // Pre-compute the residueIndex at which effective probability drops below cutoff.
+    // Math.pow(1 - i/n, 10) * faceMultiplier < CUTOFF
+    // → i > n * (1 - (CUTOFF/faceMultiplier)^(1/10))
+    const limit = faceMultiplier > 0
+      ? Math.min(residue.length, Math.ceil(residue.length * (1 - Math.pow(PROBABILITY_CUTOFF / faceMultiplier, 0.1))))
+      : 0;
+
+    for (let residueIndex = 0; residueIndex < limit; residueIndex += 1) {
+      const keepProbability = Math.pow(1 - residueIndex / residue.length, 10) * faceMultiplier;
       if (!emitRng.bool(keepProbability)) continue;
+
+      emission.residueIndex = residueIndex;
+      emission.directionalOffset = faceInset + 2 + residueIndex * residue.gap;
+      emission.spread =
+        (1 - Math.pow((residue.length - residueIndex) / residue.length, 2)) * residue.scatter;
+
       const position = descriptor.position(emission);
-      marks.push({
-        x: position.x,
-        y: position.y,
-        z: position.z,
-        size: 1,
-        colorIndex: face.colorIndex,
-      });
+      emit(position.x, position.y, position.z, 1, faceColorIndex);
     }
   }
+}
 
+function generateResidue(
+  faces: readonly SurfaceFace[],
+  params: Readonly<KeepsakesParams>,
+): ResidueMark[] {
+  const marks: ResidueMark[] = [];
+  emitResidueMarks(faces, params, (x, y, z, size, colorIndex) => {
+    marks.push({ x, y, z, size, colorIndex });
+  });
   return marks;
 }
 
 // ─── Entry Point ──────────────────────────────────────────────────────────────
 
-export function generateScene(params: Readonly<KeepsakesParams>): KeepsakesScene {
+export { emitResidueMarks };
+export type { ResidueEmitFn };
+
+export function generateScene(
+  params: Readonly<KeepsakesParams>,
+  onProgress?: (phase: string) => void,
+  residueEmitter?: ResidueEmitFn,
+): KeepsakesScene {
   const minCount = SHAPE_BUILDERS[params.structure.shape].minGridCount ?? 8;
   const count = Math.max(minCount, Math.min(128, Math.floor(params.structure.gridSize)));
   const cellSize = params.structure.cellSize;
@@ -1204,13 +1241,21 @@ export function generateScene(params: Readonly<KeepsakesParams>): KeepsakesScene
     ? { ...sourcePalette, accents: [...sourcePalette.accents].reverse() }
     : sourcePalette;
 
+  onProgress?.('Shaping');
   applyShape(grid, params);
+  onProgress?.('Conditioning');
   applyCondition(grid, params);
+  onProgress?.('Coloring');
   applyColor(grid, params);
+  onProgress?.('Merging');
   const cells = mergeVoxels(grid, params);
   const faces = surfaceFaces(cells);
+  onProgress?.('Applying material');
   applyMaterial(cells, params);
-  const residue = generateResidue(faces, params);
+  onProgress?.('Generating residue');
+  const residue = residueEmitter
+    ? (emitResidueMarks(faces, params, residueEmitter), [])
+    : generateResidue(faces, params);
 
   return {
     width: params.canvas.width,

@@ -1,0 +1,276 @@
+- generic [ref=e2]:
+  - generic [ref=e3]:
+    - navigation [ref=e4]:
+      - link "Fidenza" [ref=e5] [cursor=pointer]:
+        - /url: /fidenza
+        - img [ref=e7]
+        - generic [ref=e11]: Fidenza
+      - link "Trichro" [ref=e12] [cursor=pointer]:
+        - /url: /trichro
+        - img [ref=e14]
+        - generic [ref=e19]: Trichro
+      - link "Keepsakes" [ref=e20] [cursor=pointer]:
+        - /url: /keepsakes
+        - img "Keepsakes icon" [ref=e22]
+        - generic [ref=e28]: Keepsakes
+      - link "Stairwaves" [ref=e29] [cursor=pointer]:
+        - /url: /stairwaves
+        - img [ref=e31]
+        - generic [ref=e37]: Stairwaves
+      - link "Module Lab" [ref=e38] [cursor=pointer]:
+        - /url: /module-lab
+        - img "Module Lab" [ref=e40]
+        - generic [ref=e46]: Module Lab
+    - main [ref=e47]:
+      - complementary [ref=e49]:
+        - generic [ref=e50]:
+          - generic [ref=e51]:
+            - heading "Keepsakes" [level=2] [ref=e52]
+            - button "Info" [ref=e53] [cursor=pointer]:
+              - img [ref=e54]
+              - generic [ref=e57]: Info
+          - radiogroup [ref=e59]:
+            - radio "Explore" [ref=e61] [cursor=pointer]:
+              - generic [ref=e62]: Explore
+            - radio "Expert" [checked] [active] [ref=e63] [cursor=pointer]:
+              - generic [ref=e64]: Expert
+        - button "Render" [ref=e273] [cursor=pointer]
+        - generic [ref=e274]:
+          - group "Variation" [ref=e275]:
+            - generic [ref=e276]: Variation
+            - generic [ref=e280]: Variation
+            - generic [ref=e282]:
+              - generic [ref=e283]: Linked to Explore
+              - generic [ref=e284]:
+                - button "Reroll" [ref=e285] [cursor=pointer]
+                - button "Back to Explore" [ref=e286] [cursor=pointer]
+                - button "Unlink" [ref=e287] [cursor=pointer]
+          - group "Structure" [ref=e288]:
+            - generic [ref=e289]: Structure
+            - generic [ref=e293]: Structure
+            - generic [ref=e296]:
+              - generic [ref=e297]:
+                - generic [ref=e301]: Shape
+                - button "Shape" [ref=e303] [cursor=pointer]:
+                  - generic [ref=e304]: Uncut
+                  - img [ref=e306]
+              - generic [ref=e308]:
+                - generic [ref=e310]:
+                  - generic [ref=e312]: Grid Density
+                  - generic [ref=e314]: "96"
+                - generic [ref=e317]:
+                  - slider "Grid Density" [ref=e318] [cursor=pointer]
+                  - button "Edit value as number" [ref=e321] [cursor=pointer]:
+                    - img [ref=e322]
+              - generic [ref=e324]:
+                - generic [ref=e326]:
+                  - generic [ref=e328]: Cell Size
+                  - generic [ref=e330]: "6.5"
+                - generic [ref=e333]:
+                  - slider "Cell Size" [ref=e334] [cursor=pointer]
+                  - button "Edit value as number" [ref=e337] [cursor=pointer]:
+                    - img [ref=e338]
+              - generic [ref=e340]:
+                - generic [ref=e344]: Merge Axis
+                - button "Merge Axis" [ref=e346] [cursor=pointer]:
+                  - generic [ref=e347]: Z plane
+                  - img [ref=e349]
+              - generic [ref=e351]:
+                - generic [ref=e353]:
+                  - generic [ref=e355]: Rotate X
+                  - generic [ref=e357]: "33.0"
+                - generic [ref=e360]:
+                  - slider "Rotate X" [ref=e361] [cursor=pointer]
+                  - button "Edit value as number" [ref=e364] [cursor=pointer]:
+                    - img [ref=e365]
+              - generic [ref=e367]:
+                - generic [ref=e369]:
+                  - generic [ref=e371]: Rotate Y
+                  - generic [ref=e373]: "-43.0"
+                - generic [ref=e376]:
+                  - slider "Rotate Y" [ref=e377] [cursor=pointer]
+                  - button "Edit value as number" [ref=e380] [cursor=pointer]:
+                    - img [ref=e381]
+              - generic [ref=e383]:
+                - generic [ref=e385]:
+                  - generic [ref=e387]: Rotate Z
+                  - generic [ref=e389]: "0.0"
+                - generic [ref=e392]:
+                  - slider "Rotate Z" [ref=e393] [cursor=pointer]
+                  - button "Edit value as number" [ref=e396] [cursor=pointer]:
+                    - img [ref=e397]
+          - group "Condition" [ref=e399]:
+            - generic [ref=e400]: Condition
+            - generic [ref=e404]: Condition
+            - generic [ref=e407]:
+              - generic [ref=e408]:
+                - generic [ref=e412]: Condition
+                - button "Condition" [ref=e414] [cursor=pointer]:
+                  - generic [ref=e415]: Brittle
+                  - img [ref=e417]
+              - generic [ref=e419]:
+                - generic [ref=e421]:
+                  - generic [ref=e423]: Erosion Threshold
+                  - generic [ref=e425]: "0.50"
+                - generic [ref=e428]:
+                  - slider "Erosion Threshold" [ref=e429] [cursor=pointer]
+                  - button "Edit value as number" [ref=e432] [cursor=pointer]:
+                    - img [ref=e433]
+              - generic [ref=e435]:
+                - generic [ref=e437]:
+                  - generic [ref=e439]: Excavations
+                  - generic [ref=e441]: "0"
+                - generic [ref=e444]:
+                  - slider "Excavations" [ref=e445] [cursor=pointer]
+                  - button "Edit value as number" [ref=e448] [cursor=pointer]:
+                    - img [ref=e449]
+          - group "Essence" [ref=e451]:
+            - generic [ref=e452]: Essence
+            - generic [ref=e456]: Essence
+            - generic [ref=e459]:
+              - generic [ref=e460]:
+                - generic [ref=e464]: Essence
+                - button "Essence" [ref=e466] [cursor=pointer]:
+                  - generic [ref=e467]: Axial
+                  - img [ref=e469]
+              - generic [ref=e471]:
+                - generic [ref=e475]: Distribution
+                - button "Distribution" [ref=e477] [cursor=pointer]:
+                  - generic [ref=e478]: Layered
+                  - img [ref=e480]
+              - generic [ref=e482]:
+                - generic [ref=e484]:
+                  - generic [ref=e486]: Layer Scale
+                  - generic [ref=e488]: "1.00"
+                - generic [ref=e491]:
+                  - slider "Layer Scale" [ref=e492] [cursor=pointer]
+                  - button "Edit value as number" [ref=e495] [cursor=pointer]:
+                    - img [ref=e496]
+              - generic [ref=e498]:
+                - generic [ref=e500]:
+                  - generic [ref=e502]: Band Noise
+                  - generic [ref=e504]: "120"
+                - generic [ref=e507]:
+                  - slider "Band Noise" [ref=e508] [cursor=pointer]
+                  - button "Edit value as number" [ref=e511] [cursor=pointer]:
+                    - img [ref=e512]
+              - generic [ref=e514]:
+                - generic [ref=e516]:
+                  - generic [ref=e518]: Normal Jitter
+                  - generic [ref=e520]: "0.00"
+                - generic [ref=e523]:
+                  - slider "Normal Jitter" [ref=e524] [cursor=pointer]
+                  - button "Edit value as number" [ref=e527] [cursor=pointer]:
+                    - img [ref=e528]
+          - group "Palette" [ref=e530]:
+            - generic [ref=e531]: Palette
+            - generic [ref=e535]: Palette
+            - generic [ref=e538]:
+              - generic [ref=e539]:
+                - generic [ref=e543]: Palette
+                - button "Palette" [ref=e545] [cursor=pointer]:
+                  - generic [ref=e546]: Grey Area
+                  - img [ref=e556]
+              - generic [ref=e558]:
+                - generic [ref=e562]: Accent Order
+                - button "Accent Order" [ref=e564] [cursor=pointer]:
+                  - generic [ref=e565]: Source
+                  - img [ref=e567]
+          - group "Residue" [ref=e569]:
+            - generic [ref=e570]: Residue
+            - generic [ref=e574]: Residue
+            - generic [ref=e577]:
+              - generic [ref=e578]:
+                - generic [ref=e582]: Residue
+                - button "Residue" [ref=e584] [cursor=pointer]:
+                  - generic [ref=e585]: "On"
+                  - img [ref=e587]
+              - generic [ref=e589]:
+                - generic [ref=e593]: Density
+                - button "Density" [ref=e595] [cursor=pointer]:
+                  - generic [ref=e596]: Low
+                  - img [ref=e598]
+              - generic [ref=e600]:
+                - generic [ref=e604]: Intensity
+                - button "Intensity" [ref=e606] [cursor=pointer]:
+                  - generic [ref=e607]: High
+                  - img [ref=e609]
+              - generic [ref=e611]:
+                - generic [ref=e615]: Radiation
+                - button "Radiation" [ref=e617] [cursor=pointer]:
+                  - generic [ref=e618]: Directed
+                  - img [ref=e620]
+          - group "Material" [ref=e622]:
+            - generic [ref=e623]: Material
+            - generic [ref=e627]: Material
+            - generic [ref=e630]:
+              - generic [ref=e631]:
+                - generic [ref=e633]:
+                  - generic [ref=e635]: Stroke Blend
+                  - generic [ref=e637]: "0.60"
+                - generic [ref=e640]:
+                  - slider "Stroke Blend" [ref=e641] [cursor=pointer]
+                  - button "Edit value as number" [ref=e644] [cursor=pointer]:
+                    - img [ref=e645]
+              - generic [ref=e647]:
+                - generic [ref=e649]:
+                  - generic [ref=e651]: Min Stroke
+                  - generic [ref=e653]: "0.20"
+                - generic [ref=e656]:
+                  - slider "Min Stroke" [ref=e657] [cursor=pointer]
+                  - button "Edit value as number" [ref=e660] [cursor=pointer]:
+                    - img [ref=e661]
+              - generic [ref=e663]:
+                - generic [ref=e665]:
+                  - generic [ref=e667]: Max Stroke
+                  - generic [ref=e669]: "2.50"
+                - generic [ref=e672]:
+                  - slider "Max Stroke" [ref=e673] [cursor=pointer]
+                  - button "Edit value as number" [ref=e676] [cursor=pointer]:
+                    - img [ref=e677]
+              - generic [ref=e679]:
+                - generic [ref=e681]:
+                  - generic [ref=e683]: Surface Grain
+                  - generic [ref=e685]: "0.20"
+                - generic [ref=e688]:
+                  - slider "Surface Grain" [ref=e689] [cursor=pointer]
+                  - button "Edit value as number" [ref=e692] [cursor=pointer]:
+                    - img [ref=e693]
+          - group "Canvas" [ref=e695]:
+            - generic [ref=e696]: Canvas
+            - generic [ref=e700]: Canvas
+            - generic [ref=e703]:
+              - generic [ref=e704]:
+                - generic [ref=e706]:
+                  - generic [ref=e708]: Width
+                  - generic [ref=e710]: "1000"
+                - generic [ref=e713]:
+                  - slider "Width" [ref=e714] [cursor=pointer]
+                  - button "Edit value as number" [ref=e717] [cursor=pointer]:
+                    - img [ref=e718]
+              - generic [ref=e720]:
+                - generic [ref=e722]:
+                  - generic [ref=e724]: Height
+                  - generic [ref=e726]: "1250"
+                - generic [ref=e729]:
+                  - slider "Height" [ref=e730] [cursor=pointer]
+                  - button "Edit value as number" [ref=e733] [cursor=pointer]:
+                    - img [ref=e734]
+              - generic [ref=e736]:
+                - generic [ref=e738]:
+                  - generic [ref=e740]: Border
+                  - generic [ref=e742]: "20"
+                - generic [ref=e745]:
+                  - slider "Border" [ref=e746] [cursor=pointer]
+                  - button "Edit value as number" [ref=e749] [cursor=pointer]:
+                    - img [ref=e750]
+              - generic [ref=e752]:
+                - generic [ref=e754]:
+                  - generic [ref=e756]: Pixel Density
+                  - generic [ref=e758]: "2.0"
+                - generic [ref=e761]:
+                  - slider "Pixel Density" [ref=e762] [cursor=pointer]
+                  - button "Edit value as number" [ref=e765] [cursor=pointer]:
+                    - img [ref=e766]
+          - button "Export PNG" [ref=e769] [cursor=pointer]
+  - generic [ref=e272]: untitled page

@@ -652,7 +652,10 @@ function assignDetailPass(
   }
 }
 
-export function generateScene(params: Readonly<TrichroParams>): TrichroScene {
+export function generateScene(
+  params: Readonly<TrichroParams>,
+  onProgress?: (phase: string) => void,
+): TrichroScene {
   const structureRoot = createRandomRoot(params.structure.seed, { algorithm: 'trichro' });
   const paletteRoot = createRandomRoot(params.palette.seed, { algorithm: 'trichro' });
   const structureRng = structureRoot.stream(TRICHRO_RANDOM_STREAMS.sceneStructure);
@@ -664,7 +667,9 @@ export function generateScene(params: Readonly<TrichroParams>): TrichroScene {
     params.structure.gridCellSize,
   );
   const paletteState = resolvePaletteState(params.palette, paletteRng);
+  onProgress?.('Generating shapes');
   const { groups, useDiagonalLabelOffsets } = buildSceneGroups(params.structure, structureRng, noise, grid);
+  onProgress?.('Adding detail');
   assignDetailPass(groups, params.structure, noise, grid);
 
   return {

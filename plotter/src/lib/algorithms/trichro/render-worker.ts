@@ -6,25 +6,24 @@ interface TrichroRenderWorkerRequest {
   params: SerializedTrichroParams;
 }
 
-type TrichroRenderWorkerResponse =
-  | { ok: true; renderData: TrichroRenderData }
-  | { ok: false; error: string };
+export type TrichroWorkerResponse =
+  | { type: 'progress'; phase: string }
+  | { type: 'result'; renderData: TrichroRenderData }
+  | { type: 'error'; error: string };
 
 self.onmessage = (event: MessageEvent<TrichroRenderWorkerRequest>) => {
   try {
     const params = event.data.params as Readonly<TrichroParams>;
-    const scene = generateScene(params);
-    const renderData = buildRenderData(scene, params);
-    const response: TrichroRenderWorkerResponse = {
-      ok: true,
-      renderData,
+    const progress = (phase: string): void => {
+      self.postMessage({ type: 'progress', phase } satisfies TrichroWorkerResponse);
     };
-    self.postMessage(response);
+    const scene = generateScene(params, progress);
+    const renderData = buildRenderData(scene, params, progress);
+    self.postMessage({ type: 'result', renderData } satisfies TrichroWorkerResponse);
   } catch (error) {
-    const response: TrichroRenderWorkerResponse = {
-      ok: false,
+    self.postMessage({
+      type: 'error',
       error: error instanceof Error ? error.message : 'Unknown Trichro render failure',
-    };
-    self.postMessage(response);
+    } satisfies TrichroWorkerResponse);
   }
 };
