@@ -225,38 +225,32 @@ export function traitsToParams(
     noiseSeed: 0,
   };
 
-  let fieldLayers: FieldLayer[];
-  if (traits.turbulence === 'none') {
-    const dirIdx = traits.entropy & 0x7;
-    fieldLayers = [
-      {
-        ...defaultLayer,
-        type: 'constant',
-        angle: DIRECTION_ANGLES[dirIdx] ?? DIRECTION_ANGLES[0] ?? 0,
-      },
-    ];
-  } else {
-    const turbNoiseScale: Record<string, number> = { low: 0.0002, med: 0.0006, high: 0.002 };
-    fieldLayers = [
-      {
-        ...defaultLayer,
-        type: 'perlin',
-        noiseScale: turbNoiseScale[traits.turbulence] ?? 0.0006,
-        angleMultiplier: 2,
-      },
-    ];
-  }
+  // Turbulence base → field layer properties, typed exhaustively.
+  const TURBULENCE_FIELD_LAYERS: Record<FidenzaTurbulence, Pick<FieldLayer, 'type' | 'noiseScale' | 'angleMultiplier'>> = {
+    none: { type: 'constant', noiseScale: 0,      angleMultiplier: 1 },
+    low:  { type: 'perlin',   noiseScale: 0.0002, angleMultiplier: 2 },
+    med:  { type: 'perlin',   noiseScale: 0.0006, angleMultiplier: 2 },
+    high: { type: 'perlin',   noiseScale: 0.002,  angleMultiplier: 2 },
+  };
 
-  // Spiral overrides field layer
-  if (traits.spiral === 'yes') {
-    fieldLayers[0] = {
-      ...defaultLayer,
-      type: 'spiral',
-      spiralRamp: Math.PI / (1.5 * 1500),
-      centerX: 0.5,
-      centerY: 0.4,
-    };
-  }
+  // Spiral override — replaces the turbulence layer entirely when active.
+  const SPIRAL_FIELD_LAYER: Pick<FieldLayer, 'type' | 'spiralRamp' | 'centerX' | 'centerY'> = {
+    type: 'spiral',
+    spiralRamp: Math.PI / (1.5 * 1500),
+    centerX: 0.5,
+    centerY: 0.4,
+  };
+
+  const dirIdx = traits.entropy & 0x7;
+  const directionAngle = traits.turbulence === 'none'
+    ? (DIRECTION_ANGLES[dirIdx] ?? DIRECTION_ANGLES[0] ?? 0)
+    : 0;
+
+  const baseLayer = traits.spiral === 'yes'
+    ? { ...defaultLayer, ...SPIRAL_FIELD_LAYER }
+    : { ...defaultLayer, ...TURBULENCE_FIELD_LAYERS[traits.turbulence as FidenzaTurbulence], angle: directionAngle };
+
+  const fieldLayers: FieldLayer[] = [baseLayer];
 
   // V-coupled map: each scale value sets width params AND density together,
   // matching the original's V1–V7 joint distribution.
@@ -287,7 +281,7 @@ export function traitsToParams(
     string,
     {
       renderMode: FidenzaRenderMode;
-      segmentMode: 'standard' | 'superBlocks' | 'singleBody';
+      segmentMode: 'standard' | 'singleBody';
       segmentCountPerSide: number;
       segmentSpan: number;
       segmentSpanVariance: number;

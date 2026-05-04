@@ -170,8 +170,8 @@ describe('createFidenzaParams', () => {
     expect(p.appearance.paletteKey).toBe('luxe');
     p.rendering.angleDivisor = 5;
     expect(p.rendering.angleDivisor).toBe(5);
-    p.segmentation.segmentMode = 'superBlocks';
-    expect(p.segmentation.segmentMode).toBe('superBlocks');
+    p.segmentation.segmentMode = 'standard';
+    expect(p.segmentation.segmentMode).toBe('standard');
   });
 
   it('setAllFidenzaSeeds keeps all domain seeds aligned', () => {
@@ -411,13 +411,13 @@ describe('compact URL codec', () => {
     const p = createFidenzaParams();
     p.shape.uniformWidth = true;
     p.shape.uniformWidthValue = 28;
-    p.segmentation.segmentMode = 'superBlocks';
+    p.segmentation.segmentMode = 'standard';
     p.shape.collisionMode = 'relaxed';
     p.exploreSeed = 987654321;
     const restored = deserializeFidenzaParams(serializeFidenzaParams(p));
     expect(restored.shape.uniformWidth).toBe(true);
     expect(restored.shape.uniformWidthValue).toBe(28);
-    expect(restored.segmentation.segmentMode).toBe('superBlocks');
+    expect(restored.segmentation.segmentMode).toBe('standard');
     expect(restored.shape.collisionMode).toBe('relaxed');
     expect(restored.exploreSeed).toBe(987654321);
   });

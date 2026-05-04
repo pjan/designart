@@ -165,7 +165,7 @@
     label: string;
   }> = [
     { value: 'standard', label: 'Standard' },
-    { value: 'superBlocks', label: 'Super Blocks' },
+    { value: 'overlays', label: 'Overlays' },
     { value: 'chunkedBlocks', label: 'Chunked Blocks' },
     { value: 'square', label: 'Square' },
     { value: 'singleBody', label: 'Single Body' },
@@ -771,6 +771,8 @@
       </div>
     {:else if store.segmentation.segmentMode === 'singleBody'}
       <div class="formula-hint">The whole curve is treated as one continuous painted body.</div>
+    {:else if store.segmentation.segmentMode === 'overlays'}
+      <div class="formula-hint">Accent stripes laid over the curve using the ribbons overlay system.</div>
     {:else if store.segmentation.segmentMode === 'chunkedBlocks'}
       <Field
         label="Chunk length"

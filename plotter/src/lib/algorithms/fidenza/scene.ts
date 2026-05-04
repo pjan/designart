@@ -11,6 +11,7 @@ import {
   ribbonSafeBounds,
   createSegmentRanges,
   type SegmentRange,
+  type SegmentRangeMode,
 } from '$lib/ribbons';
 import {
   buildLayeredFn,
@@ -54,6 +55,12 @@ export interface SoftShapeLineSpec {
   tEnd: number;
 }
 
+/** Arc-length parameterised segment boundary, t ∈ [0, 1] of the top-edge length. */
+export interface ArcLengthBoundary {
+  tStart: number;
+  tEnd: number;
+}
+
 export interface FidenzaCurve {
   id: number;
   points: Point[];
@@ -61,10 +68,25 @@ export interface FidenzaCurve {
   segmentRanges: SegmentRange[];
   /** Pre-resolved CSS color strings, one per segment range. */
   segmentColors: string[];
+  /**
+   * Present only for `superBlocks` mode. Parallel to `segmentColors`.
+   * Boundaries are arc-length fractions [0, 1] along the top ribbon edge.
+   * Renderer uses these instead of `segmentRanges` to produce the original's
+   * slanted segment cuts (outer/inner edges have different arc lengths).
+   */
+  arcLengthBoundaries?: ArcLengthBoundary[];
+  /**
+   * Base fill colour for the full ribbon in `superBlocks` mode.
+   * Drawn first so the centre body (gap between forward/backward passes)
+   * shows a distinct palette colour rather than the canvas background.
+   */
+  arcLengthBaseColor?: string;
 }
 
 export interface FidenzaRenderConfig {
   renderMode: FidenzaRenderMode;
+  /** Canvas background colour — used as the base ribbon fill in arc-length modes. */
+  background: string;
   stepLength: number;
   borderWidth: number;
   edgeStrokeWeight: number;
@@ -86,6 +108,49 @@ export interface FidenzaScene {
   background: string;
   curves: FidenzaCurve[];
   renderConfig: FidenzaRenderConfig;
+}
+
+// ─── Shared math helpers ──────────────────────────────────────────────────────
+
+/**
+ * Returns the shortest angular distance between two angles, in [0, π].
+ * Inputs are expected from Math.atan2 (-π, π], so their difference is at most 2π.
+ */
+export function normalizedAngleDiff(a: number, b: number): number {
+  const d = Math.abs(a - b);
+  return d > Math.PI ? Math.PI * 2 - d : d;
+}
+
+/**
+ * Trims sharp end-turns then applies a 5-point weighted average smooth.
+ * Exported so both scene.ts (segmentation) and engine.ts (rendering) work in
+ * the same point space — preventing index mismatches at segment boundaries.
+ */
+export function smoothedPoints(rawPoints: Point[]): Point[] {
+  let pts = rawPoints;
+  if (pts.length < 5) return pts;
+
+  const segAngle = (i: number): number => {
+    const a = pts[i];
+    const b = pts[i + 1];
+    if (!a || !b) return 0;
+    return Math.atan2(b.y - a.y, b.x - a.x);
+  };
+
+  const TRIM_THRESH = Math.PI / 4;
+  let start = 0;
+  let end = pts.length - 1;
+  while (start + 2 < end && normalizedAngleDiff(segAngle(start), segAngle(start + 1)) > TRIM_THRESH) start++;
+  while (end - 2 > start && normalizedAngleDiff(segAngle(end - 2), segAngle(end - 1)) > TRIM_THRESH) end--;
+
+  pts = pts.slice(start, end + 1);
+  if (pts.length < 3) return pts;
+
+  const clamp = (i: number): Point => pts[Math.max(0, Math.min(pts.length - 1, i))] ?? { x: 0, y: 0 };
+  return pts.map((_, i) => ({
+    x: (clamp(i - 2).x + clamp(i - 1).x * 2 + clamp(i).x * 3 + clamp(i + 1).x * 2 + clamp(i + 2).x) / 9,
+    y: (clamp(i - 2).y + clamp(i - 1).y * 2 + clamp(i).y * 3 + clamp(i + 1).y * 2 + clamp(i + 2).y) / 9,
+  }));
 }
 
 // Internal types — not exported
@@ -297,9 +362,7 @@ function isFieldCoherent(
   const r = stepLength * 2;
   for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r]] as const) {
     const s = getFlowAngle(x + dx, y + dy, field, angleDivisor, stepLength);
-    let diff = Math.abs(s - center);
-    if (diff > Math.PI) diff = Math.PI * 2 - diff;
-    if (diff > Math.PI / 2) return false;
+    if (normalizedAngleDiff(s, center) > Math.PI / 2) return false;
   }
   return true;
 }
@@ -349,9 +412,7 @@ function checkCollision(
       const minGap = Math.max(20, Math.ceil(newSeg.width / stepLength) + 10);
       if (gap < minGap) {
         if (newSeg.growDir !== undefined && other.growDir !== undefined) {
-          let diff = Math.abs(newSeg.growDir - other.growDir) % (Math.PI * 2);
-          if (diff > Math.PI) diff = Math.PI * 2 - diff;
-          if (diff < Math.PI / 2) continue;
+          if (normalizedAngleDiff(newSeg.growDir, other.growDir) < Math.PI / 2) continue;
         } else {
           continue;
         }
@@ -415,9 +476,7 @@ function growForward(
   {
     const travelAngle = Math.atan2(ny - last.y, nx - last.x);
     const fieldAtNew = getFlowAngle(nx, ny, field, angleDivisor, stepLength);
-    let diff = Math.abs(travelAngle - fieldAtNew);
-    if (diff > Math.PI) diff = Math.PI * 2 - diff;
-    if (diff > Math.PI / 2) { curve.alive = false; return false; }
+    if (normalizedAngleDiff(travelAngle, fieldAtNew) > Math.PI / 2) { curve.alive = false; return false; }
   }
 
   if (curve.points.length >= 2) {
@@ -425,8 +484,7 @@ function growForward(
     if (!prev) return false;
     const prevAngle = Math.atan2(last.y - prev.y, last.x - prev.x);
     const newAngle = Math.atan2(ny - last.y, nx - last.x);
-    let diff = Math.abs(newAngle - prevAngle);
-    if (diff > Math.PI) diff = Math.PI * 2 - diff;
+    const diff = normalizedAngleDiff(newAngle, prevAngle);
     if (diff > Math.PI / 2) { curve.alive = false; return false; }
     if (diff > 0.001 && stepLength / diff < curve.width / 2) {
       curve.alive = false;
@@ -477,9 +535,7 @@ function growBackward(
   {
     const fieldAtNew = getFlowAngle(nx, ny, field, angleDivisor, stepLength);
     const forwardAngle = Math.atan2(first.y - ny, first.x - nx);
-    let diff = Math.abs(fieldAtNew - forwardAngle);
-    if (diff > Math.PI) diff = Math.PI * 2 - diff;
-    if (diff > Math.PI / 2) { curve.alive = false; return false; }
+    if (normalizedAngleDiff(fieldAtNew, forwardAngle) > Math.PI / 2) { curve.alive = false; return false; }
   }
 
   if (curve.points.length >= 2) {
@@ -487,8 +543,7 @@ function growBackward(
     if (!second) return false;
     const prevAngle = Math.atan2(second.y - first.y, second.x - first.x);
     const newAngle = Math.atan2(first.y - ny, first.x - nx);
-    let diff = Math.abs(newAngle - prevAngle);
-    if (diff > Math.PI) diff = Math.PI * 2 - diff;
+    const diff = normalizedAngleDiff(newAngle, prevAngle);
     if (diff > Math.PI / 2) { curve.alive = false; return false; }
     if (diff > 0.001 && stepLength / diff < curve.width / 2) {
       curve.alive = false;
@@ -542,9 +597,7 @@ function testGrow(
       if (!prev) return false;
       const prevAngle = Math.atan2(last.y - prev.y, last.x - prev.x);
       const newAngle = Math.atan2(ny - last.y, nx - last.x);
-      let diff = Math.abs(newAngle - prevAngle);
-      if (diff > Math.PI) diff = Math.PI * 2 - diff;
-      if (diff > Math.PI * 0.7) return false;
+      if (normalizedAngleDiff(newAngle, prevAngle) > Math.PI * 0.7) return false;
     }
 
     const seg: Segment = {
@@ -640,28 +693,78 @@ function generateCurves(
 
 // ─── Segmentation ─────────────────────────────────────────────────────────────
 
+interface SegmentData {
+  segmentRanges: SegmentRange[];
+  segmentColors: string[];
+  arcLengthBoundaries?: ArcLengthBoundary[];
+  arcLengthBaseColor?: string;
+}
+
+/**
+ * Builds arc-length-parameterised segment boundaries.
+ * Replicates the original Fidenza two-pass (forward from 0, backward from 1)
+ * distribution that produces slanted segment cuts on curved ribbons.
+ * Used by both `standard` and `superBlocks` modes.
+ */
+function buildArcLengthBoundaries(
+  segmentSpan: number,
+  segmentSpanVariance: number,
+  segmentCountPerSide: number,
+  rng: RandomStream,
+): ArcLengthBoundary[] {
+  const rawSpan = segmentSpan * (1 + segmentSpanVariance * (rng.next() * 2 - 1));
+  const f = Math.max(0.01, Math.min(0.49, rawSpan));
+  const N = Math.min(segmentCountPerSide, Math.floor(0.5 / f));
+
+  const boundaries: ArcLengthBoundary[] = [];
+  for (let i = 0; i < N; i++) {
+    boundaries.push({ tStart: i * f, tEnd: (i + 1) * f });
+  }
+  for (let i = 0; i < N; i++) {
+    const tEnd = 1 - i * f;
+    boundaries.push({ tStart: Math.max(0, tEnd - f), tEnd });
+  }
+  return boundaries;
+}
+
+/** Modes that use the arc-length boundary rendering path. */
+const ARC_LENGTH_MODES = new Set(['standard']);
+
 function buildSegmentation(
-  curves: FidenzaCurve[],
+  curves: readonly FidenzaCurve[],
   params: Readonly<FidenzaParams>,
   palette: FidenzaPalette,
   bgHsl: FidenzaHslColor,
   segmentationRng: RandomStream,
   renderSamplesRng: RandomStream,
-): void {
+): SegmentData[] {
   const nextFrom = (rng: RandomStream) => () => rng.next();
   const outlined = params.rendering.renderMode === 'outline';
+  const mode = params.segmentation.segmentMode;
+  const isArcLength = ARC_LENGTH_MODES.has(mode);
 
-  if (params.segmentation.sortByWidth) {
-    curves.sort((a, b) => b.width - a.width);
-  }
+  // For ribbons/overlays modes: segmentRanges are indexed against the smoothed
+  // point array, so pass the smoothed length — fixes out-of-bounds indices.
+  return curves.map((curve) => {
+    const arcLengthBoundaries = isArcLength
+      ? buildArcLengthBoundaries(
+          params.segmentation.segmentSpan,
+          params.segmentation.segmentSpanVariance,
+          params.segmentation.segmentCountPerSide,
+          segmentationRng,
+        )
+      : undefined;
 
-  for (const curve of curves) {
-    curve.segmentRanges = createSegmentRanges({
-      points: curve.points,
-      pointCount: curve.points.length,
+    // 'overlays' maps to the ribbons library 'standard' mode; all other
+    // non-arc-length modes pass through with their own name.
+    const ribbonsMode = mode === 'overlays' ? 'standard' : mode;
+    const smoothed = smoothedPoints(curve.points);
+    const segmentRanges = isArcLength ? [] : createSegmentRanges({
+      points: smoothed,
+      pointCount: smoothed.length,
       width: curve.width,
       stepLength: params.shape.stepLength,
-      segmentMode: params.segmentation.segmentMode,
+      segmentMode: ribbonsMode as SegmentRangeMode,
       segmentCountPerSide: params.segmentation.segmentCountPerSide,
       segmentSpan: params.segmentation.segmentSpan,
       segmentSpanVariance: params.segmentation.segmentSpanVariance,
@@ -673,12 +776,27 @@ function buildSegmentation(
       rnd: nextFrom(segmentationRng),
     });
 
-    // Resolve colors eagerly so FidenzaScene is fully JSON-serialisable.
-    curve.segmentColors = curve.segmentRanges.map(() => {
+    // Resolve colors eagerly — one per segment (arc-length or index-based).
+    const colorCount = arcLengthBoundaries?.length ?? segmentRanges.length;
+    const segmentColors = Array.from({ length: colorCount }, () => {
       const samples = captureColorSamples(palette, nextFrom(renderSamplesRng));
       return resolveColorFromSamples(palette, samples, bgHsl, curve.width, outlined);
     });
-  }
+
+    // For superBlocks, generate one extra colour for the ribbon base body
+    // (the centre portion between forward and backward passes).
+    const arcLengthBaseColor = arcLengthBoundaries
+      ? resolveColorFromSamples(
+          palette,
+          captureColorSamples(palette, nextFrom(renderSamplesRng)),
+          bgHsl,
+          curve.width,
+          outlined,
+        )
+      : undefined;
+
+    return { segmentRanges, segmentColors, arcLengthBoundaries, arcLengthBaseColor };
+  });
 }
 
 // ─── Entry point ──────────────────────────────────────────────────────────────
@@ -717,7 +835,7 @@ export function generateScene(
   onProgress?.('Generating curves');
   const growingCurves = generateCurves(params, shapeWidthRng, shapeSpawnRng, field);
 
-  const curves: FidenzaCurve[] = growingCurves.map((c) => ({
+  const unsortedCurves: FidenzaCurve[] = growingCurves.map((c) => ({
     id: c.id,
     points: c.points,
     width: c.width,
@@ -725,11 +843,25 @@ export function generateScene(
     segmentColors: [],
   }));
 
+  // Sort before segmentation so the RNG sequence matches the sorted curve order.
+  const orderedCurves = params.segmentation.sortByWidth
+    ? [...unsortedCurves].sort((a, b) => b.width - a.width)
+    : unsortedCurves;
+
   onProgress?.('Segmenting');
-  buildSegmentation(curves, params, palette, bgHsl, segmentationRng, renderSamplesRng);
+  const segmentations = buildSegmentation(orderedCurves, params, palette, bgHsl, segmentationRng, renderSamplesRng);
+
+  const curves: FidenzaCurve[] = orderedCurves.map((c, i) => ({
+    ...c,
+    segmentRanges: segmentations[i]?.segmentRanges ?? [],
+    segmentColors: segmentations[i]?.segmentColors ?? [],
+    arcLengthBoundaries: segmentations[i]?.arcLengthBoundaries,
+    arcLengthBaseColor: segmentations[i]?.arcLengthBaseColor,
+  }));
 
   const renderConfig: FidenzaRenderConfig = {
     renderMode: params.rendering.renderMode,
+    background,
     stepLength: params.shape.stepLength,
     borderWidth: params.shape.borderWidth,
     edgeStrokeWeight: params.rendering.edgeStrokeWeight,

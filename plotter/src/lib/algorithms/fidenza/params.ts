@@ -75,7 +75,7 @@ export interface FidenzaShapeState {
 export interface FidenzaSegmentationState {
   seed: number;
 
-  segmentMode: 'standard' | 'superBlocks' | 'chunkedBlocks' | 'square' | 'singleBody';
+  segmentMode: 'standard' | 'overlays' | 'chunkedBlocks' | 'square' | 'singleBody';
 
   segmentCountPerSide: number;
   segmentSpan: number;

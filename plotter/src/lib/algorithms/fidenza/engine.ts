@@ -25,11 +25,13 @@ import {
 import { FIDENZA_RANDOM_STREAMS } from './random-streams.ts';
 import {
   type Point,
+  type ArcLengthBoundary,
   type FidenzaCurve,
   type FidenzaScene,
   type FidenzaRenderConfig,
   type SoftShapeLineSpec,
   createSoftShapeLineSpecs,
+  smoothedPoints,
 } from './scene.ts';
 import type { FidenzaWorkerResponse } from './render-worker.ts';
 import { createLoadingCanvas, pickHighContrastColor } from '../render-utils.ts';
@@ -64,6 +66,19 @@ const TEXTURE_TRANSFORMS: Partial<Record<TextureType, MaterialTransformConfig>> 
   scanlines: { kind: 'scanlines',        options: { spacing: 3, darken: 25, wobble: 8 } },
 };
 
+// ─── Render mode descriptor ───────────────────────────────────────────────────
+
+interface RenderNoiseFns {
+  fn2D: NoiseFn2D;
+  fn3D: (x: number, y: number, z: number) => number;
+  brushSeed: BrushSeedFn;
+}
+
+interface RenderModeDescriptor {
+  render(p: p5, curve: FidenzaCurve, config: FidenzaRenderConfig, noise: RenderNoiseFns): void;
+  exportSvg(parts: string[], curve: FidenzaCurve, config: FidenzaRenderConfig, noise: RenderNoiseFns): void;
+}
+
 // ─── Curve rendering utilities ────────────────────────────────────────────────
 
 /** Sine-hash for deterministic brush offsets — kept here alongside brush rendering. */
@@ -78,37 +93,6 @@ function polylineLength(points: Point[]): number {
 
 function lerpPolyline(points: Point[], t: number, totalLength: number): Point {
   return pointAtDistance(points, Math.max(0, Math.min(1, t)) * totalLength);
-}
-
-function smoothedPoints(rawPoints: Point[]): Point[] {
-  let pts = rawPoints;
-  if (pts.length < 5) return pts;
-
-  const angDiff = (a: number, b: number): number => {
-    const d = Math.abs(a - b) % (Math.PI * 2);
-    return d > Math.PI ? Math.PI * 2 - d : d;
-  };
-  const segAngle = (i: number): number => {
-    const a = pts[i];
-    const b = pts[i + 1];
-    if (!a || !b) return 0;
-    return Math.atan2(b.y - a.y, b.x - a.x);
-  };
-
-  const TRIM_THRESH = Math.PI / 4;
-  let start = 0;
-  let end = pts.length - 1;
-  while (start + 2 < end && angDiff(segAngle(start), segAngle(start + 1)) > TRIM_THRESH) start++;
-  while (end - 2 > start && angDiff(segAngle(end - 2), segAngle(end - 1)) > TRIM_THRESH) end--;
-
-  pts = pts.slice(start, end + 1);
-  if (pts.length < 3) return pts;
-
-  const clamp = (i: number): Point => pts[Math.max(0, Math.min(pts.length - 1, i))] ?? { x: 0, y: 0 };
-  return pts.map((_, i) => ({
-    x: (clamp(i - 2).x + clamp(i - 1).x * 2 + clamp(i).x * 3 + clamp(i + 1).x * 2 + clamp(i + 2).x) / 9,
-    y: (clamp(i - 2).y + clamp(i - 1).y * 2 + clamp(i).y * 3 + clamp(i + 1).y * 2 + clamp(i + 2).y) / 9,
-  }));
 }
 
 function computeNormals(smoothed: Point[]): Point[] {
@@ -172,6 +156,33 @@ function buildRenderChunks(curve: FidenzaCurve): RenderChunk[] {
   }));
 }
 
+/**
+ * Adds polygon vertices for one arc-length segment.
+ * Walks top edge forward tStart→tEnd, bottom edge backward tEnd→tStart.
+ * Since topLen ≠ botLen on curved sections, the same t lands at different
+ * physical positions on each edge — producing the original's slanted cuts.
+ */
+function arcLengthSegmentVertices(
+  addVertex: (pt: Point) => void,
+  topEdge: Point[],
+  botEdge: Point[],
+  topLen: number,
+  botLen: number,
+  { tStart, tEnd }: ArcLengthBoundary,
+): void {
+  const step = 0.01;
+  // Walk top edge forward tStart → tEnd
+  for (let t = tStart; t < tEnd; t += step) {
+    addVertex(pointAtDistance(topEdge, t * topLen));
+  }
+  addVertex(pointAtDistance(topEdge, tEnd * topLen));  // exact tEnd vertex
+  // Walk bottom edge backward tEnd → tStart
+  for (let t = tEnd; t > tStart; t -= step) {
+    addVertex(pointAtDistance(botEdge, t * botLen));
+  }
+  addVertex(pointAtDistance(botEdge, tStart * botLen));  // exact tStart vertex
+}
+
 function buildSoftShapePolylinePoints(
   spec: SoftShapeLineSpec,
   topSegment: Point[],
@@ -209,13 +220,41 @@ function renderFilledSegments(
   noiseFn: NoiseFn2D,
 ): void {
   const { topEdge, bottomEdge } = computeEdges(curve, config.boilAmount, noiseFn);
-  const chunks = buildRenderChunks(curve);
   if (config.edgeStrokeWeight > 0) {
     p.stroke(0, 0, 0, config.edgeStrokeOpacity * 2.55);
     p.strokeWeight(config.edgeStrokeWeight);
   } else {
     p.noStroke();
   }
+
+  if (curve.arcLengthBoundaries) {
+    // Arc-length mode (superBlocks): draw full ribbon in background colour first,
+    // then coloured segments on top. The gap between forward/backward passes
+    // reveals the ribbon background — matching the original's visual.
+    // Base ribbon in its own palette colour — visible as the centre body.
+    p.fill(curve.arcLengthBaseColor ?? config.background);
+    p.noStroke();
+    p.beginShape();
+    for (const pt of topEdge) p.vertex(pt.x, pt.y);
+    for (let i = bottomEdge.length - 1; i >= 0; i--) p.vertex(bottomEdge[i]?.x ?? 0, bottomEdge[i]?.y ?? 0);
+    p.endShape(p.CLOSE);
+
+    const topLen = polylineLength(topEdge);
+    const botLen = polylineLength(bottomEdge);
+    for (let i = 0; i < curve.arcLengthBoundaries.length; i++) {
+      p.fill(curve.segmentColors[i] ?? '#000000');
+      p.noStroke();
+      p.beginShape();
+      arcLengthSegmentVertices(
+        (pt) => p.vertex(pt.x, pt.y),
+        topEdge, bottomEdge, topLen, botLen, curve.arcLengthBoundaries[i] ?? { tStart: 0, tEnd: 1 },
+      );
+      p.endShape(p.CLOSE);
+    }
+    return;
+  }
+
+  const chunks = buildRenderChunks(curve);
   if (chunks.length === 0) {
     p.fill(30, 30, 30);
     p.beginShape();
@@ -240,9 +279,33 @@ function renderOutline(
   noiseFn: NoiseFn2D,
 ): void {
   const { topEdge, bottomEdge } = computeEdges(curve, config.boilAmount, noiseFn);
-  const chunks = buildRenderChunks(curve);
   const sw = Math.max(1, curve.width * 0.04);
   p.noFill();
+
+  if (curve.arcLengthBoundaries) {
+    // Draw full ribbon outline in background first, then coloured outlines.
+    p.fill(curve.arcLengthBaseColor ?? config.background);
+    p.noStroke();
+    p.beginShape();
+    for (const pt of topEdge) p.vertex(pt.x, pt.y);
+    for (let i = bottomEdge.length - 1; i >= 0; i--) p.vertex(bottomEdge[i]?.x ?? 0, bottomEdge[i]?.y ?? 0);
+    p.endShape(p.CLOSE);
+
+    const topLen = polylineLength(topEdge);
+    const botLen = polylineLength(bottomEdge);
+    for (let i = 0; i < curve.arcLengthBoundaries.length; i++) {
+      p.noFill(); p.stroke(curve.segmentColors[i] ?? '#000000'); p.strokeWeight(sw);
+      p.beginShape();
+      arcLengthSegmentVertices(
+        (pt) => p.vertex(pt.x, pt.y),
+        topEdge, bottomEdge, topLen, botLen, curve.arcLengthBoundaries[i] ?? { tStart: 0, tEnd: 1 },
+      );
+      p.endShape(p.CLOSE);
+    }
+    return;
+  }
+
+  const chunks = buildRenderChunks(curve);
   if (chunks.length === 0) {
     p.stroke(30, 30, 30); p.strokeWeight(sw);
     p.beginShape();
@@ -404,6 +467,30 @@ function svgPolygonPoints(topEdge: Point[], bottomEdge: Point[], s: number, e: n
   return pts.join(' ');
 }
 
+function svgArcLengthPoints(
+  topEdge: Point[],
+  botEdge: Point[],
+  topLen: number,
+  botLen: number,
+  { tStart, tEnd }: ArcLengthBoundary,
+): string {
+  const pts: string[] = [];
+  const step = 0.01;
+  for (let t = tStart; t < tEnd; t += step) {
+    const pt = pointAtDistance(topEdge, t * topLen);
+    pts.push(`${pt.x.toFixed(2)},${pt.y.toFixed(2)}`);
+  }
+  const ptEnd = pointAtDistance(topEdge, tEnd * topLen);
+  pts.push(`${ptEnd.x.toFixed(2)},${ptEnd.y.toFixed(2)}`);
+  for (let t = tEnd; t > tStart; t -= step) {
+    const pt = pointAtDistance(botEdge, t * botLen);
+    pts.push(`${pt.x.toFixed(2)},${pt.y.toFixed(2)}`);
+  }
+  const ptStart = pointAtDistance(botEdge, tStart * botLen);
+  pts.push(`${ptStart.x.toFixed(2)},${ptStart.y.toFixed(2)}`);
+  return pts.join(' ');
+}
+
 function svgExportSuperBlocks(
   parts: string[],
   curve: FidenzaCurve,
@@ -411,10 +498,22 @@ function svgExportSuperBlocks(
   noiseFn: NoiseFn2D,
 ): void {
   const { topEdge, bottomEdge } = computeEdges(curve, config.boilAmount, noiseFn);
-  const chunks = buildRenderChunks(curve);
   const strokeAttr = config.edgeStrokeWeight > 0
     ? ` stroke="rgba(0,0,0,${(config.edgeStrokeOpacity / 100).toFixed(2)})" stroke-width="${config.edgeStrokeWeight}"`
     : '';
+
+  if (curve.arcLengthBoundaries) {
+    parts.push(`<polygon points="${svgPolygonPoints(topEdge, bottomEdge, 0, topEdge.length - 1)}" fill="${curve.arcLengthBaseColor ?? config.background}"/>`);
+    const topLen = polylineLength(topEdge);
+    const botLen = polylineLength(bottomEdge);
+    for (let i = 0; i < curve.arcLengthBoundaries.length; i++) {
+      const pts = svgArcLengthPoints(topEdge, bottomEdge, topLen, botLen, curve.arcLengthBoundaries[i] ?? { tStart: 0, tEnd: 1 });
+      parts.push(`<polygon points="${pts}" fill="${curve.segmentColors[i] ?? '#000000'}"${strokeAttr}/>`);
+    }
+    return;
+  }
+
+  const chunks = buildRenderChunks(curve);
   if (chunks.length === 0) {
     parts.push(`<polygon points="${svgPolygonPoints(topEdge, bottomEdge, 0, topEdge.length - 1)}" fill="#1e1e1e"${strokeAttr}/>`);
     return;
@@ -431,8 +530,19 @@ function svgExportOutline(
   noiseFn: NoiseFn2D,
 ): void {
   const { topEdge, bottomEdge } = computeEdges(curve, config.boilAmount, noiseFn);
-  const chunks = buildRenderChunks(curve);
   const sw = Math.max(1, curve.width * 0.04).toFixed(2);
+
+  if (curve.arcLengthBoundaries) {
+    const topLen = polylineLength(topEdge);
+    const botLen = polylineLength(bottomEdge);
+    for (let i = 0; i < curve.arcLengthBoundaries.length; i++) {
+      const pts = svgArcLengthPoints(topEdge, bottomEdge, topLen, botLen, curve.arcLengthBoundaries[i] ?? { tStart: 0, tEnd: 1 });
+      parts.push(`<polygon points="${pts}" fill="none" stroke="${curve.segmentColors[i] ?? '#1e1e1e'}" stroke-width="${sw}"/>`);
+    }
+    return;
+  }
+
+  const chunks = buildRenderChunks(curve);
   if (chunks.length === 0) {
     parts.push(`<polygon points="${svgPolygonPoints(topEdge, bottomEdge, 0, topEdge.length - 1)}" fill="none" stroke="#1e1e1e" stroke-width="${sw}"/>`);
     return;
@@ -510,14 +620,33 @@ function svgExportBrush(
 }
 
 /** Dispatches SVG export by render mode; absent key falls through to superBlocks. */
-const SVG_CURVE_EXPORTERS: Partial<Record<
-  FidenzaRenderMode,
-  (parts: string[], curve: FidenzaCurve, config: FidenzaRenderConfig, noiseFn: NoiseFn2D, brushSeedFn: BrushSeedFn) => void
->> = {
-  outline: (parts, curve, config, noiseFn) => svgExportOutline(parts, curve, config, noiseFn),
-  strands: (parts, curve, config, noiseFn) =>
-    svgExportStrands(parts, curve, config, (x, y, z) => noiseFn(x + y * 0.01 + (z ?? 0) * 0.001, y)),
-  brush: svgExportBrush,
+// Each entry owns both canvas rendering and SVG export for its mode.
+// Adding a new render mode requires only one new entry here.
+const RENDER_MODE_DESCRIPTORS: Record<FidenzaRenderMode, RenderModeDescriptor> = {
+  solid: {
+    render:    (p, c, cfg, n) => renderFilledSegments(p, c, cfg, n.fn2D),
+    exportSvg: (pts, c, cfg, n) => svgExportSuperBlocks(pts, c, cfg, n.fn2D),
+  },
+  outline: {
+    render:    (p, c, cfg, n) => renderOutline(p, c, cfg, n.fn2D),
+    exportSvg: (pts, c, cfg, n) => svgExportOutline(pts, c, cfg, n.fn2D),
+  },
+  brush: {
+    render:    (p, c, cfg, n) => renderBrush(p, c, cfg, n.fn2D, n.brushSeed),
+    exportSvg: (pts, c, cfg, n) => svgExportBrush(pts, c, cfg, n.fn2D, n.brushSeed),
+  },
+  strands: {
+    render:    (p, c, cfg, n) => renderStrands(p, c, cfg, n.fn3D),
+    exportSvg: (pts, c, cfg, n) => svgExportStrands(pts, c, cfg, n.fn3D),
+  },
+  dots: {
+    render:    (p, c) => renderDots(p, c),
+    exportSvg: (pts, c, cfg, n) => svgExportSuperBlocks(pts, c, cfg, n.fn2D),
+  },
+  flowField: {
+    render:    () => {},
+    exportSvg: () => {},
+  },
 };
 
 function downloadSvg(svg: string, filename: string, doc: Document): void {
@@ -623,26 +752,21 @@ export function createSketch(
               p.noiseSeed(shapeRoot.seedFor(FIDENZA_RANDOM_STREAMS.fieldNoise));
               p.noLoop();
 
-              const noiseFn2D: NoiseFn2D = (x, y) => p.noise(x, y);
-              const noiseFn3D = (x: number, y: number, z: number) => p.noise(x, y, z);
               const config = scene.renderConfig;
+              const noise: RenderNoiseFns = {
+                fn2D: (x, y) => p.noise(x, y),
+                fn3D: (x, y, z) => p.noise(x, y, z),
+                brushSeed: brushSeedFn,
+              };
               const textureRuntime: MaterialRuntime = {
                 rng: renderingRoot.stream(FIDENZA_RANDOM_STREAMS.texture),
               };
-
-              const CURVE_RENDERERS: Record<FidenzaRenderMode, (curve: FidenzaCurve) => void> = {
-                solid:     (c: FidenzaCurve) => renderFilledSegments(p, c, config, noiseFn2D),
-                outline:   (c: FidenzaCurve) => renderOutline(p, c, config, noiseFn2D),
-                brush:     (c: FidenzaCurve) => renderBrush(p, c, config, noiseFn2D, brushSeedFn),
-                strands:   (c: FidenzaCurve) => renderStrands(p, c, config, noiseFn3D),
-                dots:      (c: FidenzaCurve) => renderDots(p, c),
-                flowField: () => {},
-              };
+              const descriptor = RENDER_MODE_DESCRIPTORS[config.renderMode];
 
               p.background(scene.background);
               for (const curve of scene.curves) {
                 if (curve.points.length < 2) continue;
-                CURVE_RENDERERS[config.renderMode](curve);
+                descriptor.render(p, curve, config, noise);
               }
 
               // Border
@@ -694,22 +818,20 @@ export function createSketch(
       const scene = finalScene;
       if (!scene) return;
       const renderingRoot = createRandomRoot(params.rendering.seed, { algorithm: 'fidenza.rendering' });
-      const noiseFn2D: NoiseFn2D = deterministicUnit; // static approximation for SVG
-      const brushSeedFn: BrushSeedFn = (label) =>
-        renderingRoot.seedFor(`${FIDENZA_RANDOM_STREAMS.brush}.${label}`);
       const config = scene.renderConfig;
+      const noise: RenderNoiseFns = {
+        fn2D: deterministicUnit, // static approximation for SVG (no live p5 available)
+        fn3D: (x, y) => deterministicUnit(x + y * 0.01),
+        brushSeed: (label) => renderingRoot.seedFor(`${FIDENZA_RANDOM_STREAMS.brush}.${label}`),
+      };
+      const descriptor = RENDER_MODE_DESCRIPTORS[config.renderMode];
       const parts: string[] = [
         `<svg xmlns="http://www.w3.org/2000/svg" width="${scene.canvasWidth}" height="${scene.canvasHeight}" viewBox="0 0 ${scene.canvasWidth} ${scene.canvasHeight}">`,
         `<rect width="${scene.canvasWidth}" height="${scene.canvasHeight}" fill="${scene.background}"/>`,
       ];
       for (const curve of scene.curves) {
         if (curve.points.length < 2) continue;
-        const exporter = SVG_CURVE_EXPORTERS[config.renderMode];
-        if (exporter) {
-          exporter(parts, curve, config, noiseFn2D, brushSeedFn);
-        } else {
-          svgExportSuperBlocks(parts, curve, config, noiseFn2D);
-        }
+        descriptor.exportSvg(parts, curve, config, noise);
       }
       if (config.borderWidth > 0) {
         const bw = config.borderWidth;

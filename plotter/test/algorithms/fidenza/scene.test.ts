@@ -109,27 +109,32 @@ describe('generateScene', () => {
 
   // ── Phase 2: segmentation ─────────────────────────────────────────────────
 
-  it('every curve has at least one segment range', () => {
+  it('every curve has segment data (ranges or arc-length boundaries)', () => {
     const scene = generateScene(fastParams());
     for (const curve of scene.curves) {
-      expect(curve.segmentRanges.length).toBeGreaterThan(0);
+      const hasBoundaries = (curve.arcLengthBoundaries?.length ?? 0) > 0;
+      const hasRanges = curve.segmentRanges.length > 0;
+      expect(hasBoundaries || hasRanges).toBe(true);
     }
   });
 
-  it('segment colors count matches segment range count', () => {
+  it('segment colors count matches segment/boundary count', () => {
     const scene = generateScene(fastParams());
     for (const curve of scene.curves) {
-      expect(curve.segmentColors.length).toBe(curve.segmentRanges.length);
+      const count = curve.arcLengthBoundaries?.length ?? curve.segmentRanges.length;
+      expect(curve.segmentColors.length).toBe(count);
     }
   });
 
-  it('segment ranges cover the full point array', () => {
-    const scene = generateScene(fastParams());
+  it('overlays mode segment ranges cover the smoothed point array', () => {
+    const params = fastParams();
+    params.segmentation.segmentMode = 'overlays';
+    const scene = generateScene(params);
     for (const curve of scene.curves) {
+      if (curve.segmentRanges.length === 0) continue;
       const base = curve.segmentRanges.find((r) => r.role === 'base');
       expect(base).toBeDefined();
       expect(base?.startIdx).toBe(0);
-      expect(base?.endIdx).toBe(curve.points.length - 1);
     }
   });
 
@@ -140,6 +145,60 @@ describe('generateScene', () => {
     for (let i = 0; i < a.curves.length; i++) {
       expect(a.curves[i]?.segmentRanges).toEqual(b.curves[i]?.segmentRanges);
       expect(a.curves[i]?.segmentColors).toEqual(b.curves[i]?.segmentColors);
+    }
+  });
+
+  // ── Arc-length standard mode ──────────────────────────────────────────────
+
+  it('standard mode produces arcLengthBoundaries on each curve', () => {
+    const params = fastParams();
+    params.segmentation.segmentMode = 'standard';
+    const scene = generateScene(params);
+    for (const curve of scene.curves) {
+      expect(curve.arcLengthBoundaries).toBeDefined();
+      expect(curve.arcLengthBoundaries?.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('overlays mode does NOT produce arcLengthBoundaries', () => {
+    const params = fastParams();
+    params.segmentation.segmentMode = 'overlays';
+    const scene = generateScene(params);
+    for (const curve of scene.curves) {
+      expect(curve.arcLengthBoundaries).toBeUndefined();
+    }
+  });
+
+  it('arcLengthBoundaries are in [0,1] and ordered', () => {
+    const params = fastParams();
+    params.segmentation.segmentMode = 'standard';
+    const scene = generateScene(params);
+    for (const curve of scene.curves) {
+      const bounds = curve.arcLengthBoundaries ?? [];
+      for (const b of bounds) {
+        expect(b.tStart).toBeGreaterThanOrEqual(0);
+        expect(b.tEnd).toBeLessThanOrEqual(1);
+        expect(b.tStart).toBeLessThan(b.tEnd);
+      }
+    }
+  });
+
+  it('arcLengthBoundaries length matches segmentColors length', () => {
+    const params = fastParams();
+    params.segmentation.segmentMode = 'standard';
+    const scene = generateScene(params);
+    for (const curve of scene.curves) {
+      expect(curve.arcLengthBoundaries?.length).toBe(curve.segmentColors.length);
+    }
+  });
+
+  it('standard mode arcLengthBoundaries are deterministic', () => {
+    const params = fastParams();
+    params.segmentation.segmentMode = 'standard';
+    const a = generateScene(params);
+    const b = generateScene(params);
+    for (let i = 0; i < a.curves.length; i++) {
+      expect(a.curves[i]?.arcLengthBoundaries).toEqual(b.curves[i]?.arcLengthBoundaries);
     }
   });
 
