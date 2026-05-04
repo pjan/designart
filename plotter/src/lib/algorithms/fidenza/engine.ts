@@ -2,7 +2,11 @@ import p5 from 'p5';
 import { lerp } from '$lib/math';
 import { buildRibbonGeometry } from '$lib/ribbons';
 import type { SegmentRange } from '$lib/ribbons';
-import { pointAtDistance, polylineLength as measurePolylineLength } from '$lib/paths';
+import {
+  pointAtDistance,
+  polylineLength as measurePolylineLength,
+  resampleBySpacing,
+} from '$lib/paths';
 import {
   applyMaterialPreset,
   applyMaterialTransform,
@@ -12,16 +16,9 @@ import {
   type RgbaBuffer,
 } from '$lib/materials';
 import { createRandomRoot } from '$lib/random';
-import {
-  type FidenzaParams,
-  type FidenzaRenderMode,
-  type TextureType,
-} from './params.ts';
+import { type FidenzaParams, type FidenzaRenderMode, type TextureType } from './params.ts';
 import type { SketchInstance } from '$algorithms/types.ts';
-import {
-  getFidenzaPalette,
-  hslToCss,
-} from './palettes.ts';
+import { getFidenzaPalette, hslToCss } from './palettes.ts';
 import { FIDENZA_RANDOM_STREAMS } from './random-streams.ts';
 import {
   type Point,
@@ -50,20 +47,26 @@ type BrushSeedFn = (label: string) => number;
 type MaterialPresetName = Parameters<typeof materialPreset>[0];
 
 const TEXTURE_MATERIAL_PRESETS: Partial<Record<TextureType, MaterialPresetName>> = {
-  concrete:   'concrete',
-  risograph:  'risograph',
+  concrete: 'concrete',
+  risograph: 'risograph',
   watercolor: 'watercolorWash',
 };
 
 const TEXTURE_TRANSFORMS: Partial<Record<TextureType, MaterialTransformConfig>> = {
-  paper:     { kind: 'grain',            options: { amount: 12, monochrome: true } },
-  canvas:    { kind: 'canvasWeave',      options: { spacingX: 3, spacingY: 3, strength: 18, jitter: 0.4 } },
-  filmGrain: { kind: 'filmGrain',        options: { amount: 25, blockSize: 2, clusterAmount: 0.4 } },
-  halftone:  { kind: 'halftone',         options: { cellSize: 4, blend: 0.35 } },
-  vignette:  { kind: 'vignette',         options: { strength: 0.45, power: 2.2 } },
-  worn:      { kind: 'luminanceSpeckle', options: { amount: 60, darkProbability: 0.0003, lightProbability: 0.00095 } },
-  mezzotint: { kind: 'mezzotint',        options: { amount: 24, darkProbability: 0.15, lightProbability: 0.08 } },
-  scanlines: { kind: 'scanlines',        options: { spacing: 3, darken: 25, wobble: 8 } },
+  paper: { kind: 'grain', options: { amount: 12, monochrome: true } },
+  canvas: { kind: 'canvasWeave', options: { spacingX: 3, spacingY: 3, strength: 18, jitter: 0.4 } },
+  filmGrain: { kind: 'filmGrain', options: { amount: 25, blockSize: 2, clusterAmount: 0.4 } },
+  halftone: { kind: 'halftone', options: { cellSize: 4, blend: 0.35 } },
+  vignette: { kind: 'vignette', options: { strength: 0.45, power: 2.2 } },
+  worn: {
+    kind: 'luminanceSpeckle',
+    options: { amount: 60, darkProbability: 0.0003, lightProbability: 0.00095 },
+  },
+  mezzotint: {
+    kind: 'mezzotint',
+    options: { amount: 24, darkProbability: 0.15, lightProbability: 0.08 },
+  },
+  scanlines: { kind: 'scanlines', options: { spacing: 3, darken: 25, wobble: 8 } },
 };
 
 // ─── Render mode descriptor ───────────────────────────────────────────────────
@@ -76,7 +79,12 @@ interface RenderNoiseFns {
 
 interface RenderModeDescriptor {
   render(p: p5, curve: FidenzaCurve, config: FidenzaRenderConfig, noise: RenderNoiseFns): void;
-  exportSvg(parts: string[], curve: FidenzaCurve, config: FidenzaRenderConfig, noise: RenderNoiseFns): void;
+  exportSvg(
+    parts: string[],
+    curve: FidenzaCurve,
+    config: FidenzaRenderConfig,
+    noise: RenderNoiseFns,
+  ): void;
 }
 
 // ─── Curve rendering utilities ────────────────────────────────────────────────
@@ -106,25 +114,39 @@ function computeNormals(smoothed: Point[]): Point[] {
       const dx = p1.x - p0.x;
       const dy = p1.y - p0.y;
       const len = Math.sqrt(dx * dx + dy * dy) || 1;
-      nx = -dy / len; ny = dx / len;
+      nx = -dy / len;
+      ny = dx / len;
     } else if (i === smoothed.length - 1) {
       const prev = smoothed[i - 1] ?? fallback;
       const cur = smoothed[i] ?? fallback;
-      const dx = cur.x - prev.x; const dy = cur.y - prev.y;
+      const dx = cur.x - prev.x;
+      const dy = cur.y - prev.y;
       const len = Math.sqrt(dx * dx + dy * dy) || 1;
-      nx = -dy / len; ny = dx / len;
+      nx = -dy / len;
+      ny = dx / len;
     } else {
-      const prev = smoothed[i - 1] ?? fallback; const cur = smoothed[i] ?? fallback; const next = smoothed[i + 1] ?? fallback;
-      const dx1 = cur.x - prev.x; const dy1 = cur.y - prev.y;
+      const prev = smoothed[i - 1] ?? fallback;
+      const cur = smoothed[i] ?? fallback;
+      const next = smoothed[i + 1] ?? fallback;
+      const dx1 = cur.x - prev.x;
+      const dy1 = cur.y - prev.y;
       const len1 = Math.sqrt(dx1 * dx1 + dy1 * dy1) || 1;
-      const nx1 = -dy1 / len1; const ny1 = dx1 / len1;
-      const dx2 = next.x - cur.x; const dy2 = next.y - cur.y;
+      const nx1 = -dy1 / len1;
+      const ny1 = dx1 / len1;
+      const dx2 = next.x - cur.x;
+      const dy2 = next.y - cur.y;
       const len2 = Math.sqrt(dx2 * dx2 + dy2 * dy2) || 1;
-      const nx2 = -dy2 / len2; const ny2 = dx2 / len2;
-      nx = (nx1 + nx2) / 2; ny = (ny1 + ny2) / 2;
+      const nx2 = -dy2 / len2;
+      const ny2 = dx2 / len2;
+      nx = (nx1 + nx2) / 2;
+      ny = (ny1 + ny2) / 2;
       const nlen = Math.sqrt(nx * nx + ny * ny) || 1;
-      nx /= nlen; ny /= nlen;
-      if (nx1 * nx + ny1 * ny < 0.5) { nx = nx1; ny = ny1; }
+      nx /= nlen;
+      ny /= nlen;
+      if (nx1 * nx + ny1 * ny < 0.5) {
+        nx = nx1;
+        ny = ny1;
+      }
     }
     return { x: nx, y: ny };
   });
@@ -144,7 +166,7 @@ function computeEdges(
     },
   });
   return {
-    topEdge:    ribbon.leftEdge.map(({ x, y }) => ({ x, y })),
+    topEdge: ribbon.leftEdge.map(({ x, y }) => ({ x, y })),
     bottomEdge: ribbon.rightEdge.map(({ x, y }) => ({ x, y })),
   };
 }
@@ -175,12 +197,12 @@ function arcLengthSegmentVertices(
   for (let t = tStart; t < tEnd; t += step) {
     addVertex(pointAtDistance(topEdge, t * topLen));
   }
-  addVertex(pointAtDistance(topEdge, tEnd * topLen));  // exact tEnd vertex
+  addVertex(pointAtDistance(topEdge, tEnd * topLen)); // exact tEnd vertex
   // Walk bottom edge backward tEnd → tStart
   for (let t = tEnd; t > tStart; t -= step) {
     addVertex(pointAtDistance(botEdge, t * botLen));
   }
-  addVertex(pointAtDistance(botEdge, tStart * botLen));  // exact tStart vertex
+  addVertex(pointAtDistance(botEdge, tStart * botLen)); // exact tStart vertex
 }
 
 function buildSoftShapePolylinePoints(
@@ -236,7 +258,8 @@ function renderFilledSegments(
     p.noStroke();
     p.beginShape();
     for (const pt of topEdge) p.vertex(pt.x, pt.y);
-    for (let i = bottomEdge.length - 1; i >= 0; i--) p.vertex(bottomEdge[i]?.x ?? 0, bottomEdge[i]?.y ?? 0);
+    for (let i = bottomEdge.length - 1; i >= 0; i--)
+      p.vertex(bottomEdge[i]?.x ?? 0, bottomEdge[i]?.y ?? 0);
     p.endShape(p.CLOSE);
 
     const topLen = polylineLength(topEdge);
@@ -247,7 +270,11 @@ function renderFilledSegments(
       p.beginShape();
       arcLengthSegmentVertices(
         (pt) => p.vertex(pt.x, pt.y),
-        topEdge, bottomEdge, topLen, botLen, curve.arcLengthBoundaries[i] ?? { tStart: 0, tEnd: 1 },
+        topEdge,
+        bottomEdge,
+        topLen,
+        botLen,
+        curve.arcLengthBoundaries[i] ?? { tStart: 0, tEnd: 1 },
       );
       p.endShape(p.CLOSE);
     }
@@ -259,15 +286,18 @@ function renderFilledSegments(
     p.fill(30, 30, 30);
     p.beginShape();
     for (const pt of topEdge) p.vertex(pt.x, pt.y);
-    for (let i = bottomEdge.length - 1; i >= 0; i--) p.vertex((bottomEdge[i]?.x ?? 0), (bottomEdge[i]?.y ?? 0));
+    for (let i = bottomEdge.length - 1; i >= 0; i--)
+      p.vertex(bottomEdge[i]?.x ?? 0, bottomEdge[i]?.y ?? 0);
     p.endShape(p.CLOSE);
     return;
   }
   for (const chunk of chunks) {
     p.fill(chunk.color);
     p.beginShape();
-    for (let i = chunk.startIdx; i <= chunk.endIdx; i++) p.vertex((topEdge[i]?.x ?? 0), (topEdge[i]?.y ?? 0));
-    for (let i = chunk.endIdx; i >= chunk.startIdx; i--) p.vertex((bottomEdge[i]?.x ?? 0), (bottomEdge[i]?.y ?? 0));
+    for (let i = chunk.startIdx; i <= chunk.endIdx; i++)
+      p.vertex(topEdge[i]?.x ?? 0, topEdge[i]?.y ?? 0);
+    for (let i = chunk.endIdx; i >= chunk.startIdx; i--)
+      p.vertex(bottomEdge[i]?.x ?? 0, bottomEdge[i]?.y ?? 0);
     p.endShape(p.CLOSE);
   }
 }
@@ -288,17 +318,24 @@ function renderOutline(
     p.noStroke();
     p.beginShape();
     for (const pt of topEdge) p.vertex(pt.x, pt.y);
-    for (let i = bottomEdge.length - 1; i >= 0; i--) p.vertex(bottomEdge[i]?.x ?? 0, bottomEdge[i]?.y ?? 0);
+    for (let i = bottomEdge.length - 1; i >= 0; i--)
+      p.vertex(bottomEdge[i]?.x ?? 0, bottomEdge[i]?.y ?? 0);
     p.endShape(p.CLOSE);
 
     const topLen = polylineLength(topEdge);
     const botLen = polylineLength(bottomEdge);
     for (let i = 0; i < curve.arcLengthBoundaries.length; i++) {
-      p.noFill(); p.stroke(curve.segmentColors[i] ?? '#000000'); p.strokeWeight(sw);
+      p.noFill();
+      p.stroke(curve.segmentColors[i] ?? '#000000');
+      p.strokeWeight(sw);
       p.beginShape();
       arcLengthSegmentVertices(
         (pt) => p.vertex(pt.x, pt.y),
-        topEdge, bottomEdge, topLen, botLen, curve.arcLengthBoundaries[i] ?? { tStart: 0, tEnd: 1 },
+        topEdge,
+        bottomEdge,
+        topLen,
+        botLen,
+        curve.arcLengthBoundaries[i] ?? { tStart: 0, tEnd: 1 },
       );
       p.endShape(p.CLOSE);
     }
@@ -307,20 +344,36 @@ function renderOutline(
 
   const chunks = buildRenderChunks(curve);
   if (chunks.length === 0) {
-    p.stroke(30, 30, 30); p.strokeWeight(sw);
+    p.stroke(30, 30, 30);
+    p.strokeWeight(sw);
     p.beginShape();
     for (const pt of topEdge) p.vertex(pt.x, pt.y);
-    for (let i = bottomEdge.length - 1; i >= 0; i--) p.vertex((bottomEdge[i]?.x ?? 0), (bottomEdge[i]?.y ?? 0));
+    for (let i = bottomEdge.length - 1; i >= 0; i--)
+      p.vertex(bottomEdge[i]?.x ?? 0, bottomEdge[i]?.y ?? 0);
     p.endShape(p.CLOSE);
     return;
   }
   for (const chunk of chunks) {
-    p.stroke(chunk.color); p.strokeWeight(sw);
+    p.stroke(chunk.color);
+    p.strokeWeight(sw);
     p.beginShape();
-    for (let i = chunk.startIdx; i <= chunk.endIdx; i++) p.vertex((topEdge[i]?.x ?? 0), (topEdge[i]?.y ?? 0));
-    for (let i = chunk.endIdx; i >= chunk.startIdx; i--) p.vertex((bottomEdge[i]?.x ?? 0), (bottomEdge[i]?.y ?? 0));
+    for (let i = chunk.startIdx; i <= chunk.endIdx; i++)
+      p.vertex(topEdge[i]?.x ?? 0, topEdge[i]?.y ?? 0);
+    for (let i = chunk.endIdx; i >= chunk.startIdx; i--)
+      p.vertex(bottomEdge[i]?.x ?? 0, bottomEdge[i]?.y ?? 0);
     p.endShape(p.CLOSE);
   }
+}
+
+function stableNormals(pts: Point[]): Point[] {
+  return pts.map((cur, i) => {
+    const prev = pts[i - 1] ?? cur;
+    const next = pts[i + 1] ?? cur;
+    const dx = next.x - prev.x;
+    const dy = next.y - prev.y;
+    const len = Math.sqrt(dx * dx + dy * dy) || 1;
+    return { x: -dy / len, y: dx / len };
+  });
 }
 
 function renderStrands(
@@ -330,26 +383,44 @@ function renderStrands(
   noiseFn: (x: number, y: number, z: number) => number,
 ): void {
   const pts = smoothedPoints(curve.points);
-  const normals = computeNormals(pts);
+  const normals = stableNormals(pts);
   const halfW = curve.width / 2;
-  const numStrokes = Math.max(3, Math.floor(curve.width * config.brushDensity));
+  const baseLineCount = (halfW * 0.47) / Math.max(0.1, config.canvasWidth * 4e-4);
+  const numStrokes = Math.max(2, Math.floor(baseLineCount * config.brushDensity));
   const chunks = buildRenderChunks(curve);
   if (chunks.length === 0) return;
+
+  const centerLen = polylineLength(pts);
+  if (centerLen === 0) return;
+
   for (const chunk of chunks) {
-    const col = p.color(chunk.color);
-    col.setAlpha(config.brushOpacity * 2.55);
-    p.stroke(col); p.strokeWeight(1); p.noFill();
+    const base = p.color(chunk.color);
+    p.stroke(p.red(base), p.green(base), p.blue(base), config.brushOpacity * 2.55);
+    p.strokeWeight(1);
+    p.noFill();
+
+    const tStart = chunk.startIdx / Math.max(1, pts.length - 1);
+    const tEnd = chunk.endIdx / Math.max(1, pts.length - 1);
+    const chunkLen = (tEnd - tStart) * centerLen;
+    if (chunkLen === 0) continue;
+
+    const outerLen = chunkLen + halfW * Math.PI;
+    const arcStep = Math.max(0.001, 2 / outerLen);
+
     for (let s = 0; s < numStrokes; s++) {
-      const t = (s / (numStrokes - 1)) * 2 - 1;
-      const offset = t * halfW;
+      const baseOffset = numStrokes === 1 ? 0 : ((s / (numStrokes - 1)) * 2 - 1) * halfW;
       p.beginShape();
-      for (let i = chunk.startIdx; i <= chunk.endIdx; i++) {
-        const pt = pts[i];
-      if (!pt) continue;
-        const nm = normals[i];
-        if (!nm) continue;
-        const noiseVal = (noiseFn(i * 0.08, s * 0.3, curve.id * 5.7) - 0.5) * config.brushNoise;
-        p.vertex(pt.x + nm.x * (offset + noiseVal), pt.y + nm.y * (offset + noiseVal));
+      for (let a = 0; a <= 1 + arcStep * 0.5; a += arcStep) {
+        const at = tStart + Math.min(a, 1) * (tEnd - tStart);
+        const centerPt = lerpPolyline(pts, at, centerLen);
+        const ptIdx = Math.min(pts.length - 1, Math.round(at * (pts.length - 1)));
+        const nm = normals[ptIdx] ?? { x: 0, y: 1 };
+        const noiseVal =
+          (noiseFn(at * centerLen * 0.01, s * 0.3, curve.id * 5.7) - 0.5) * config.brushNoise;
+        p.vertex(
+          centerPt.x + nm.x * (baseOffset + noiseVal),
+          centerPt.y + nm.y * (baseOffset + noiseVal),
+        );
       }
       p.endShape();
     }
@@ -368,19 +439,27 @@ function renderBrush(
   if (chunks.length === 0) return;
   const brushColor = chunks[0]?.color ?? '#000000';
   const noiseFrequency = Math.max(0.25, config.brushNoise / 4);
+  const brushStrokeWeight = Math.max(1.5, config.canvasWidth * 0.0015);
   for (const chunk of chunks) {
-    const col = p.color(brushColor);
-    col.setAlpha(config.brushOpacity * 2.55);
-    p.stroke(col); p.strokeWeight(1); p.noFill();
-    const topSegment = topEdge.slice(chunk.startIdx, chunk.endIdx + 1);
-    const bottomSegment = bottomEdge.slice(chunk.startIdx, chunk.endIdx + 1);
+    const base = p.color(brushColor);
+    p.stroke(p.red(base), p.green(base), p.blue(base), config.brushOpacity * 2.55);
+    p.strokeWeight(brushStrokeWeight);
+    p.noFill();
+    const topSegment = resampleBySpacing(topEdge.slice(chunk.startIdx, chunk.endIdx + 1), {
+      spacing: 2,
+      includeEnd: true,
+    });
+    const bottomSegment = resampleBySpacing(bottomEdge.slice(chunk.startIdx, chunk.endIdx + 1), {
+      spacing: 2,
+      includeEnd: true,
+    });
     const topLen = polylineLength(topSegment);
     const botLen = polylineLength(bottomSegment);
     const strokeSeed = brushSeedFn(`${curve.id}.${chunk.startIdx}.${chunk.endIdx}`);
     const lineSpecs = createSoftShapeLineSpecs({
       halfWidth: curve.width / 2,
       curveLength: topLen,
-      canvasWidth: config.stepLength * 200, // approximate canvas scale
+      canvasWidth: config.canvasWidth, // approximate canvas scale
       density: config.brushDensity,
       spanJitter: config.brushSpanJitter,
       seed: strokeSeed,
@@ -388,8 +467,16 @@ function renderBrush(
     const noiseOff = deterministicUnit(strokeSeed + 1001) * 10000;
     for (const spec of lineSpecs) {
       const pathPts = buildSoftShapePolylinePoints(
-        spec, topSegment, bottomSegment, topLen, botLen,
-        noiseOff, config.brushBoil, noiseFrequency, config.stepLength * 200, noiseFn,
+        spec,
+        topSegment,
+        bottomSegment,
+        topLen,
+        botLen,
+        noiseOff,
+        config.brushBoil,
+        noiseFrequency,
+        config.canvasWidth,
+        noiseFn,
       );
       if (pathPts.length < 3) continue;
       p.beginShape();
@@ -415,12 +502,14 @@ function renderDots(p: p5, curve: FidenzaCurve): void {
   for (let i = 0; i < pts.length; i++) {
     if ((chunkOf[i] ?? -1) === -1) continue;
     if (i > 0) {
-      const prev = pts[i - 1]; const cur = pts[i];
+      const prev = pts[i - 1];
+      const cur = pts[i];
       if (!prev || !cur) continue;
       distSinceLast += Math.sqrt((cur.x - prev.x) ** 2 + (cur.y - prev.y) ** 2);
     }
     if (distSinceLast >= spacing) {
-      const chunkIdx = chunkOf[i]; const chunk = chunkIdx !== undefined ? chunks[chunkIdx] : undefined;
+      const chunkIdx = chunkOf[i];
+      const chunk = chunkIdx !== undefined ? chunks[chunkIdx] : undefined;
       if (!chunk) continue;
       const pt = pts[i];
       if (!pt) continue;
@@ -433,11 +522,7 @@ function renderDots(p: p5, curve: FidenzaCurve): void {
 
 // ─── Composition ──────────────────────────────────────────────────────────────
 
-function applyTexture(
-  p: p5,
-  texture: TextureType,
-  runtime: MaterialRuntime,
-): void {
+function applyTexture(p: p5, texture: TextureType, runtime: MaterialRuntime): void {
   p.loadPixels();
   const d = p.pixelDensity();
   const source: RgbaBuffer = {
@@ -462,8 +547,10 @@ function applyTexture(
 
 function svgPolygonPoints(topEdge: Point[], bottomEdge: Point[], s: number, e: number): string {
   const pts: string[] = [];
-  for (let i = s; i <= e; i++) pts.push(`${(topEdge[i]?.x ?? 0).toFixed(2)},${(topEdge[i]?.y ?? 0).toFixed(2)}`);
-  for (let i = e; i >= s; i--) pts.push(`${(bottomEdge[i]?.x ?? 0).toFixed(2)},${(bottomEdge[i]?.y ?? 0).toFixed(2)}`);
+  for (let i = s; i <= e; i++)
+    pts.push(`${(topEdge[i]?.x ?? 0).toFixed(2)},${(topEdge[i]?.y ?? 0).toFixed(2)}`);
+  for (let i = e; i >= s; i--)
+    pts.push(`${(bottomEdge[i]?.x ?? 0).toFixed(2)},${(bottomEdge[i]?.y ?? 0).toFixed(2)}`);
   return pts.join(' ');
 }
 
@@ -498,28 +585,43 @@ function svgExportSuperBlocks(
   noiseFn: NoiseFn2D,
 ): void {
   const { topEdge, bottomEdge } = computeEdges(curve, config.boilAmount, noiseFn);
-  const strokeAttr = config.edgeStrokeWeight > 0
-    ? ` stroke="rgba(0,0,0,${(config.edgeStrokeOpacity / 100).toFixed(2)})" stroke-width="${config.edgeStrokeWeight}"`
-    : '';
+  const strokeAttr =
+    config.edgeStrokeWeight > 0
+      ? ` stroke="rgba(0,0,0,${(config.edgeStrokeOpacity / 100).toFixed(2)})" stroke-width="${config.edgeStrokeWeight}"`
+      : '';
 
   if (curve.arcLengthBoundaries) {
-    parts.push(`<polygon points="${svgPolygonPoints(topEdge, bottomEdge, 0, topEdge.length - 1)}" fill="${curve.arcLengthBaseColor ?? config.background}"/>`);
+    parts.push(
+      `<polygon points="${svgPolygonPoints(topEdge, bottomEdge, 0, topEdge.length - 1)}" fill="${curve.arcLengthBaseColor ?? config.background}"/>`,
+    );
     const topLen = polylineLength(topEdge);
     const botLen = polylineLength(bottomEdge);
     for (let i = 0; i < curve.arcLengthBoundaries.length; i++) {
-      const pts = svgArcLengthPoints(topEdge, bottomEdge, topLen, botLen, curve.arcLengthBoundaries[i] ?? { tStart: 0, tEnd: 1 });
-      parts.push(`<polygon points="${pts}" fill="${curve.segmentColors[i] ?? '#000000'}"${strokeAttr}/>`);
+      const pts = svgArcLengthPoints(
+        topEdge,
+        bottomEdge,
+        topLen,
+        botLen,
+        curve.arcLengthBoundaries[i] ?? { tStart: 0, tEnd: 1 },
+      );
+      parts.push(
+        `<polygon points="${pts}" fill="${curve.segmentColors[i] ?? '#000000'}"${strokeAttr}/>`,
+      );
     }
     return;
   }
 
   const chunks = buildRenderChunks(curve);
   if (chunks.length === 0) {
-    parts.push(`<polygon points="${svgPolygonPoints(topEdge, bottomEdge, 0, topEdge.length - 1)}" fill="#1e1e1e"${strokeAttr}/>`);
+    parts.push(
+      `<polygon points="${svgPolygonPoints(topEdge, bottomEdge, 0, topEdge.length - 1)}" fill="#1e1e1e"${strokeAttr}/>`,
+    );
     return;
   }
   for (const chunk of chunks) {
-    parts.push(`<polygon points="${svgPolygonPoints(topEdge, bottomEdge, chunk.startIdx, chunk.endIdx)}" fill="${chunk.color}"${strokeAttr}/>`);
+    parts.push(
+      `<polygon points="${svgPolygonPoints(topEdge, bottomEdge, chunk.startIdx, chunk.endIdx)}" fill="${chunk.color}"${strokeAttr}/>`,
+    );
   }
 }
 
@@ -536,19 +638,31 @@ function svgExportOutline(
     const topLen = polylineLength(topEdge);
     const botLen = polylineLength(bottomEdge);
     for (let i = 0; i < curve.arcLengthBoundaries.length; i++) {
-      const pts = svgArcLengthPoints(topEdge, bottomEdge, topLen, botLen, curve.arcLengthBoundaries[i] ?? { tStart: 0, tEnd: 1 });
-      parts.push(`<polygon points="${pts}" fill="none" stroke="${curve.segmentColors[i] ?? '#1e1e1e'}" stroke-width="${sw}"/>`);
+      const pts = svgArcLengthPoints(
+        topEdge,
+        bottomEdge,
+        topLen,
+        botLen,
+        curve.arcLengthBoundaries[i] ?? { tStart: 0, tEnd: 1 },
+      );
+      parts.push(
+        `<polygon points="${pts}" fill="none" stroke="${curve.segmentColors[i] ?? '#1e1e1e'}" stroke-width="${sw}"/>`,
+      );
     }
     return;
   }
 
   const chunks = buildRenderChunks(curve);
   if (chunks.length === 0) {
-    parts.push(`<polygon points="${svgPolygonPoints(topEdge, bottomEdge, 0, topEdge.length - 1)}" fill="none" stroke="#1e1e1e" stroke-width="${sw}"/>`);
+    parts.push(
+      `<polygon points="${svgPolygonPoints(topEdge, bottomEdge, 0, topEdge.length - 1)}" fill="none" stroke="#1e1e1e" stroke-width="${sw}"/>`,
+    );
     return;
   }
   for (const chunk of chunks) {
-    parts.push(`<polygon points="${svgPolygonPoints(topEdge, bottomEdge, chunk.startIdx, chunk.endIdx)}" fill="none" stroke="${chunk.color}" stroke-width="${sw}"/>`);
+    parts.push(
+      `<polygon points="${svgPolygonPoints(topEdge, bottomEdge, chunk.startIdx, chunk.endIdx)}" fill="none" stroke="${chunk.color}" stroke-width="${sw}"/>`,
+    );
   }
 }
 
@@ -561,7 +675,8 @@ function svgExportStrands(
   const pts = smoothedPoints(curve.points);
   const normals = computeNormals(pts);
   const halfW = curve.width / 2;
-  const numStrokes = Math.max(3, Math.floor(curve.width * config.brushDensity));
+  const baseLineCount = (halfW * 0.47) / Math.max(0.1, config.canvasWidth * 4e-4);
+  const numStrokes = Math.max(2, Math.floor(baseLineCount * config.brushDensity));
   const chunks = buildRenderChunks(curve);
   if (chunks.length === 0) return;
   for (const chunk of chunks) {
@@ -571,12 +686,17 @@ function svgExportStrands(
       const pathPts: string[] = [];
       for (let i = chunk.startIdx; i <= chunk.endIdx; i++) {
         const pt = pts[i];
-      if (!pt) continue; const nm = normals[i];
+        if (!pt) continue;
+        const nm = normals[i];
         if (!nm) continue;
         const noiseVal = (noiseFn(i * 0.08, s * 0.3, curve.id * 5.7) - 0.5) * config.brushNoise;
-        pathPts.push(`${(pt.x + nm.x * (offset + noiseVal)).toFixed(2)},${(pt.y + nm.y * (offset + noiseVal)).toFixed(2)}`);
+        pathPts.push(
+          `${(pt.x + nm.x * (offset + noiseVal)).toFixed(2)},${(pt.y + nm.y * (offset + noiseVal)).toFixed(2)}`,
+        );
       }
-      parts.push(`<polyline points="${pathPts.join(' ')}" fill="none" stroke="${chunk.color}" stroke-opacity="${(config.brushOpacity / 100).toFixed(2)}" stroke-width="1"/>`);
+      parts.push(
+        `<polyline points="${pathPts.join(' ')}" fill="none" stroke="${chunk.color}" stroke-opacity="${(config.brushOpacity / 100).toFixed(2)}" stroke-width="1"/>`,
+      );
     }
   }
 }
@@ -602,7 +722,7 @@ function svgExportBrush(
     const lineSpecs = createSoftShapeLineSpecs({
       halfWidth: curve.width / 2,
       curveLength: topLen,
-      canvasWidth: config.stepLength * 200,
+      canvasWidth: config.canvasWidth,
       density: config.brushDensity,
       spanJitter: config.brushSpanJitter,
       seed: strokeSeed,
@@ -610,11 +730,21 @@ function svgExportBrush(
     const noiseOff = deterministicUnit(strokeSeed + 1001) * 10000;
     for (const spec of lineSpecs) {
       const pathPts = buildSoftShapePolylinePoints(
-        spec, topSegment, bottomSegment, topLen, botLen,
-        noiseOff, config.brushBoil, noiseFrequency, config.stepLength * 200, noiseFn,
+        spec,
+        topSegment,
+        bottomSegment,
+        topLen,
+        botLen,
+        noiseOff,
+        config.brushBoil,
+        noiseFrequency,
+        config.canvasWidth,
+        noiseFn,
       );
       if (pathPts.length < 3) continue;
-      parts.push(`<polyline points="${pathPts.map((pt) => `${pt.x.toFixed(2)},${pt.y.toFixed(2)}`).join(' ')}" fill="none" stroke="${brushColor}" stroke-opacity="${(config.brushOpacity / 100).toFixed(2)}" stroke-width="1"/>`);
+      parts.push(
+        `<polyline points="${pathPts.map((pt) => `${pt.x.toFixed(2)},${pt.y.toFixed(2)}`).join(' ')}" fill="none" stroke="${brushColor}" stroke-opacity="${(config.brushOpacity / 100).toFixed(2)}" stroke-width="1"/>`,
+      );
     }
   }
 }
@@ -624,27 +754,27 @@ function svgExportBrush(
 // Adding a new render mode requires only one new entry here.
 const RENDER_MODE_DESCRIPTORS: Record<FidenzaRenderMode, RenderModeDescriptor> = {
   solid: {
-    render:    (p, c, cfg, n) => renderFilledSegments(p, c, cfg, n.fn2D),
+    render: (p, c, cfg, n) => renderFilledSegments(p, c, cfg, n.fn2D),
     exportSvg: (pts, c, cfg, n) => svgExportSuperBlocks(pts, c, cfg, n.fn2D),
   },
   outline: {
-    render:    (p, c, cfg, n) => renderOutline(p, c, cfg, n.fn2D),
+    render: (p, c, cfg, n) => renderOutline(p, c, cfg, n.fn2D),
     exportSvg: (pts, c, cfg, n) => svgExportOutline(pts, c, cfg, n.fn2D),
   },
   brush: {
-    render:    (p, c, cfg, n) => renderBrush(p, c, cfg, n.fn2D, n.brushSeed),
+    render: (p, c, cfg, n) => renderBrush(p, c, cfg, n.fn2D, n.brushSeed),
     exportSvg: (pts, c, cfg, n) => svgExportBrush(pts, c, cfg, n.fn2D, n.brushSeed),
   },
   strands: {
-    render:    (p, c, cfg, n) => renderStrands(p, c, cfg, n.fn3D),
+    render: (p, c, cfg, n) => renderStrands(p, c, cfg, n.fn3D),
     exportSvg: (pts, c, cfg, n) => svgExportStrands(pts, c, cfg, n.fn3D),
   },
   dots: {
-    render:    (p, c) => renderDots(p, c),
+    render: (p, c) => renderDots(p, c),
     exportSvg: (pts, c, cfg, n) => svgExportSuperBlocks(pts, c, cfg, n.fn2D),
   },
   flowField: {
-    render:    () => {},
+    render: () => {},
     exportSvg: () => {},
   },
 };
@@ -661,7 +791,10 @@ function downloadSvg(svg: string, filename: string, doc: Document): void {
 
 // ─── Loading canvas colour resolution ────────────────────────────────────────
 
-function resolveLoadingColors(params: Readonly<FidenzaParams>): { background: string; textColor: string } {
+function resolveLoadingColors(params: Readonly<FidenzaParams>): {
+  background: string;
+  textColor: string;
+} {
   try {
     const key = params.appearance.paletteKey;
     // luxeDerived needs RNG — use the 'luxe' named palette as a proxy for its look.
@@ -675,7 +808,10 @@ function resolveLoadingColors(params: Readonly<FidenzaParams>): { background: st
   }
 }
 
-function createDisplayedExportCanvas(sourceCanvas: HTMLCanvasElement, background: string): HTMLCanvasElement {
+function createDisplayedExportCanvas(
+  sourceCanvas: HTMLCanvasElement,
+  background: string,
+): HTMLCanvasElement {
   const exportCanvas = sourceCanvas.ownerDocument.createElement('canvas');
   exportCanvas.width = sourceCanvas.width;
   exportCanvas.height = sourceCanvas.height;
@@ -694,7 +830,12 @@ export function createSketch(
   params: Readonly<FidenzaParams>,
 ): SketchInstance {
   const { background, textColor } = resolveLoadingColors(params);
-  const { canvas: loadingCanvas, setPhase, finalizeWith, stop } = createLoadingCanvas(
+  const {
+    canvas: loadingCanvas,
+    setPhase,
+    finalizeWith,
+    stop,
+  } = createLoadingCanvas(
     container.ownerDocument,
     params.shape.canvasWidth,
     params.shape.canvasHeight,
@@ -713,7 +854,10 @@ export function createSketch(
     : null;
 
   const ready = new Promise<void>((resolve, reject) => {
-    if (!worker) { reject(new Error('Worker not available')); return; }
+    if (!worker) {
+      reject(new Error('Worker not available'));
+      return;
+    }
 
     worker.onmessage = (event: MessageEvent<FidenzaWorkerResponse>) => {
       const msg = event.data;
@@ -725,21 +869,28 @@ export function createSketch(
 
       if (msg.type === 'error') {
         stop();
-        worker?.terminate(); worker = null;
+        worker?.terminate();
+        worker = null;
         reject(new Error(msg.error));
         return;
       }
 
-      worker?.terminate(); worker = null;
+      worker?.terminate();
+      worker = null;
       finalizeWith('Final rendering');
       finalScene = msg.scene;
 
       requestAnimationFrame(() => {
         setTimeout(() => {
-          if (!finalScene) { resolve(); return; }
+          if (!finalScene) {
+            resolve();
+            return;
+          }
           const scene = finalScene;
           const shapeRoot = createRandomRoot(params.shape.seed, { algorithm: 'fidenza.shape' });
-          const renderingRoot = createRandomRoot(params.rendering.seed, { algorithm: 'fidenza.rendering' });
+          const renderingRoot = createRandomRoot(params.rendering.seed, {
+            algorithm: 'fidenza.rendering',
+          });
           const brushSeedFn: BrushSeedFn = (label) =>
             renderingRoot.seedFor(`${FIDENZA_RANDOM_STREAMS.brush}.${label}`);
 
@@ -772,7 +923,8 @@ export function createSketch(
               // Border
               if (config.borderWidth > 0) {
                 const bw = config.borderWidth;
-                p.noStroke(); p.fill(scene.background);
+                p.noStroke();
+                p.fill(scene.background);
                 p.rect(0, 0, scene.canvasWidth, bw);
                 p.rect(0, scene.canvasHeight - bw, scene.canvasWidth, bw);
                 p.rect(0, 0, bw, scene.canvasHeight);
@@ -795,7 +947,8 @@ export function createSketch(
 
     worker.onerror = (event) => {
       stop();
-      worker?.terminate(); worker = null;
+      worker?.terminate();
+      worker = null;
       reject(event.error instanceof Error ? event.error : new Error(event.message));
     };
 
@@ -810,14 +963,19 @@ export function createSketch(
     ready,
     destroy(): void {
       stop();
-      worker?.terminate(); worker = null;
-      p5Instance?.remove(); p5Instance = null;
-      finalCanvas = null; finalScene = null;
+      worker?.terminate();
+      worker = null;
+      p5Instance?.remove();
+      p5Instance = null;
+      finalCanvas = null;
+      finalScene = null;
     },
     exportSvg(): void {
       const scene = finalScene;
       if (!scene) return;
-      const renderingRoot = createRandomRoot(params.rendering.seed, { algorithm: 'fidenza.rendering' });
+      const renderingRoot = createRandomRoot(params.rendering.seed, {
+        algorithm: 'fidenza.rendering',
+      });
       const config = scene.renderConfig;
       const noise: RenderNoiseFns = {
         fn2D: deterministicUnit, // static approximation for SVG (no live p5 available)
@@ -836,7 +994,8 @@ export function createSketch(
       if (config.borderWidth > 0) {
         const bw = config.borderWidth;
         const bg = scene.background;
-        const w = scene.canvasWidth; const h = scene.canvasHeight;
+        const w = scene.canvasWidth;
+        const h = scene.canvasHeight;
         parts.push(`<rect x="0" y="0" width="${w}" height="${bw}" fill="${bg}"/>`);
         parts.push(`<rect x="0" y="${h - bw}" width="${w}" height="${bw}" fill="${bg}"/>`);
         parts.push(`<rect x="0" y="0" width="${bw}" height="${h}" fill="${bg}"/>`);

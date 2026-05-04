@@ -33,7 +33,7 @@ Grouped by visual significance. Resolved items should be marked with ✅.
 
 ---
 
-### 3. Random spawn vs. grid+jitter spawn
+### 3. ✅ Random spawn vs. grid+jitter spawn
 - **Original** (`buildSpawnPoints`, lines 754–782): Pre-generates a **jittered grid** of
   candidate spawn points, giving guaranteed spatial coverage across the canvas.
 - **Port**: Picks **uniform random positions** within `curveSafeBounds`, retrying on failure.

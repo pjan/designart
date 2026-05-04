@@ -87,6 +87,7 @@ export interface FidenzaRenderConfig {
   renderMode: FidenzaRenderMode;
   /** Canvas background colour — used as the base ribbon fill in arc-length modes. */
   background: string;
+  canvasWidth: number;
   stepLength: number;
   borderWidth: number;
   edgeStrokeWeight: number;
@@ -233,8 +234,10 @@ export function createSoftShapeLineSpecs(params: {
   seed: number;
 }): SoftShapeLineSpec[] {
   const { halfWidth, curveLength, canvasWidth, density, spanJitter, seed } = params;
-  const lineSpacing = Math.max(0.5, canvasWidth * 0.0004);
-  const count = Math.max(12, Math.floor((halfWidth / lineSpacing) * Math.max(0.1, density)));
+  // Original: numLines = floor(hw / w(4e-4)) where w(x) = canvasWidth * x.
+  // density multiplies as a user-controlled scalar on top of the base count.
+  const lineSpacing = canvasWidth * 0.0004;
+  const count = Math.max(1, Math.floor((halfWidth / Math.max(0.1, lineSpacing)) * density));
   const spreadBase = Math.max(0.002, 0.013 * (1 - curveLength / Math.max(1, canvasWidth)));
   const spread = spreadBase * Math.max(0.1, spanJitter * 12);
   const specs: SoftShapeLineSpec[] = [];
@@ -613,6 +616,48 @@ function testGrow(
 
 // ─── Curve generation ─────────────────────────────────────────────────────────
 
+/**
+ * Generates a jittered rectangular grid of spawn candidates covering the canvas
+ * (with 20% overflow on each side, matching the original's -w(0.2)→w(1.2) range).
+ * Uses a Box-Muller Gaussian for jitter, seeded from the spawn RNG.
+ * Shuffles the result so spatial position is decorrelated from iteration order.
+ */
+function buildSpawnCandidates(
+  params: Readonly<FidenzaParams>,
+  rng: RandomStream,
+): Point[] {
+  const { canvasWidth: cw, canvasHeight: ch, spawnGridSpacing, spawnJitterSigma } = params.shape;
+  const xStep = cw * spawnGridSpacing;
+  // Y-step is 2× x-step by default (matching original's ~2:1 rectangular grid).
+  const yStep = xStep * 2;
+  const sigma = cw * spawnJitterSigma;
+
+  const gaussian = (): number => {
+    const u1 = Math.max(1e-9, rng.next());
+    const u2 = rng.next();
+    return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+  };
+
+  const overflow = 0.2;
+  const xMin = -cw * overflow;
+  const xMax = cw * (1 + overflow);
+  const yMin = -ch * overflow;
+  const yMax = ch * (1 + overflow);
+
+  const candidates: Point[] = [];
+  for (let y = yMin; y <= yMax; y += yStep) {
+    for (let x = xMin; x <= xMax; x += xStep) {
+      candidates.push({
+        x: x + (sigma > 0 ? gaussian() * sigma : 0),
+        y: y + (sigma > 0 ? gaussian() * sigma : 0),
+      });
+    }
+  }
+
+  // Shuffle so spatial position is decorrelated from iteration order.
+  return rng.mutateShuffle(candidates);
+}
+
 function generateCurves(
   params: Readonly<FidenzaParams>,
   shapeWidthRng: RandomStream,
@@ -633,14 +678,18 @@ function generateCurves(
     return params.shape.minWidth + t * (params.shape.maxWidth - params.shape.minWidth);
   };
 
+  // Pre-generate a shuffled jittered grid of spawn candidates, matching the
+  // original's stratified coverage approach.
+  const spawnCandidates = buildSpawnCandidates(params, shapeSpawnRng);
+  let candidateIndex = 0;
+
   let curveId = 0;
   let consecutiveFailures = 0;
-  let totalAttempts = 0;
   const startTime = Date.now();
 
   while (consecutiveFailures < params.shape.maxSpawnAttempts) {
     if (Date.now() - startTime > params.shape.maxGenerationTime) break;
-    if (++totalAttempts > params.shape.maxSpawnAttempts) break;
+    if (candidateIndex >= spawnCandidates.length) break;
 
     const w = randomWidth();
     const bounds = curveSafeBounds({
@@ -655,8 +704,11 @@ function generateCurves(
 
     if (bounds.minX >= bounds.maxX || bounds.minY >= bounds.maxY) break;
 
-    const x = shapeSpawnRng.float(bounds.minX, bounds.maxX);
-    const y = shapeSpawnRng.float(bounds.minY, bounds.maxY);
+    // Pick next candidate from the pre-generated grid.
+    const candidate = spawnCandidates[candidateIndex++];
+    if (!candidate) continue;
+    const x = Math.max(bounds.minX, Math.min(bounds.maxX, candidate.x));
+    const y = Math.max(bounds.minY, Math.min(bounds.maxY, candidate.y));
 
     if (!testGrow(x, y, w, curveId, field, hash, params)) {
       consecutiveFailures++;
@@ -862,6 +914,7 @@ export function generateScene(
   const renderConfig: FidenzaRenderConfig = {
     renderMode: params.rendering.renderMode,
     background,
+    canvasWidth: params.shape.canvasWidth,
     stepLength: params.shape.stepLength,
     borderWidth: params.shape.borderWidth,
     edgeStrokeWeight: params.rendering.edgeStrokeWeight,

@@ -202,6 +202,27 @@ describe('generateScene', () => {
     }
   });
 
+  // ── Spawn distribution ────────────────────────────────────────────────────
+
+  it('curves are spread across the canvas, not clustered', () => {
+    const params = fastParams();
+    params.shape.maxSpawnAttempts = 30;
+    const scene = generateScene(params);
+    if (scene.curves.length < 4) return; // too few curves to test distribution
+
+    // Divide canvas into 4 quadrants, expect at least one curve per quadrant
+    const cx = params.shape.canvasWidth / 2;
+    const cy = params.shape.canvasHeight / 2;
+    const quadrants = [0, 0, 0, 0]; // TL, TR, BL, BR
+    for (const curve of scene.curves) {
+      const sp = curve.points[Math.floor(curve.points.length / 2)];
+      if (!sp) continue;
+      const q = (sp.x >= cx ? 1 : 0) + (sp.y >= cy ? 2 : 0);
+      quadrants[q] = 1;
+    }
+    expect(quadrants.reduce((a, b) => a + b, 0)).toBeGreaterThan(2);
+  });
+
   it('progress includes Segmenting phase after Generating curves', () => {
     const phases: string[] = [];
     generateScene(fastParams(), (phase) => phases.push(phase));

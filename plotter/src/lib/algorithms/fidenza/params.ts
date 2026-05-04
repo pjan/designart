@@ -62,6 +62,10 @@ export interface FidenzaShapeState {
   minCurveLength: number;
   maxSpawnAttempts: number;
   maxGenerationTime: number;
+  /** Grid cell size for spawn candidates, as a fraction of canvas width. Default 0.015. */
+  spawnGridSpacing: number;
+  /** Gaussian jitter sigma for spawn grid, as a fraction of canvas width. Default 0.03. */
+  spawnJitterSigma: number;
   minWidth: number;
   maxWidth: number;
   widthSkew: number;
@@ -140,6 +144,8 @@ type NumericFidenzaKeys =
   | 'maxSteps'
   | 'minCurveLength'
   | 'maxSpawnAttempts'
+  | 'spawnGridSpacing'
+  | 'spawnJitterSigma'
   | 'minWidth'
   | 'maxWidth'
   | 'widthSkew'
@@ -182,6 +188,8 @@ export const FIDENZA_PARAM_SCHEMA = {
   maxSteps: { min: 50, max: 2000, step: 50, label: 'Max steps' },
   minCurveLength: { min: 3, max: 50, step: 1, label: 'Min curve length' },
   maxSpawnAttempts: { min: 500, max: 25000, step: 500, label: 'Spawn attempts' },
+  spawnGridSpacing: { min: 0.005, max: 0.05, step: 0.005, label: 'Spawn grid spacing' },
+  spawnJitterSigma: { min: 0, max: 0.1, step: 0.005, label: 'Spawn jitter sigma' },
   minWidth: { min: 2, max: 50, step: 1, label: 'Min width' },
   maxWidth: { min: 10, max: 400, step: 5, label: 'Max width' },
   widthSkew: { min: -1, max: 1, step: 0.1, label: 'Width skew' },
@@ -232,9 +240,7 @@ export function createDefaultFidenzaLayer(type: FieldType = 'perlin'): FieldLaye
   }
 }
 
-export function createDefaultFidenzaDomains(
-  seed = 1,
-): SerializedFidenzaParams {
+export function createDefaultFidenzaDomains(seed = 1): SerializedFidenzaParams {
   return {
     shape: {
       seed,
@@ -255,6 +261,8 @@ export function createDefaultFidenzaDomains(
       minCurveLength: 10,
       maxSpawnAttempts: 4000,
       maxGenerationTime: 60000,
+      spawnGridSpacing: 0.015,
+      spawnJitterSigma: 0.03,
       minWidth: 5,
       maxWidth: 55,
       widthSkew: -0.2,
@@ -280,9 +288,9 @@ export function createDefaultFidenzaDomains(
     rendering: {
       seed,
       renderMode: 'solid',
-      brushDensity: 0.8,
-      brushNoise: 3,
-      brushOpacity: 50,
+      brushDensity: 2.5,
+      brushNoise: 5,
+      brushOpacity: 70,
       brushSpanJitter: 0.15,
       brushBoil: 0.35,
       edgeStrokeWeight: 0,
@@ -368,7 +376,10 @@ function cloneValue<T>(value: T): T {
     return value.map((item) => cloneValue(item)) as T;
   }
   if (value && typeof value === 'object') {
-    const entries = Object.entries(value as Record<string, unknown>).map(([key, item]) => [key, cloneValue(item)]);
+    const entries = Object.entries(value as Record<string, unknown>).map(([key, item]) => [
+      key,
+      cloneValue(item),
+    ]);
     return Object.fromEntries(entries) as T;
   }
   return value;
@@ -386,10 +397,7 @@ function deepEqual(a: unknown, b: unknown): boolean {
   if (isPlainObject(a) && isPlainObject(b)) {
     const aKeys = Object.keys(a);
     const bKeys = Object.keys(b);
-    return (
-      aKeys.length === bKeys.length &&
-      aKeys.every((key) => deepEqual(a[key], b[key]))
-    );
+    return aKeys.length === bKeys.length && aKeys.every((key) => deepEqual(a[key], b[key]));
   }
   return false;
 }
@@ -482,7 +490,7 @@ function isCompactParamsPayload(value: unknown): value is CompactParamsPayload {
     isPlainObject(value['g']) &&
     isPlainObject(value['r']) &&
     isPlainObject(value['a']) &&
-    ('e' in value)
+    'e' in value
   );
 }
 
