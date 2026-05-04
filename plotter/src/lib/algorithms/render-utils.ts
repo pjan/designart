@@ -55,7 +55,7 @@ export function createLoadingCanvas(
   let raf = 0;
   let stopped = false;
 
-  const fontSize = Math.max(12, height * 0.02);
+  const fontSize = Math.max(12, height * 0.015);
   const padX = width * 0.025;
   const padY = height * 0.025;
 

@@ -7,7 +7,7 @@ import {
   createSoftShapeLineSpecs,
   resolveColorFromSamples,
   skewedRandomWith,
-} from '../../../src/lib/algorithms/fidenza/engine.ts';
+} from '../../../src/lib/algorithms/fidenza/scene.ts';
 import {
   createChunkedBlockRanges,
   createSegmentRanges,
