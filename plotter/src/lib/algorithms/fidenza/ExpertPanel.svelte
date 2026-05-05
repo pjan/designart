@@ -675,6 +675,21 @@
               />
             {/snippet}
           </Field>
+          <Field label="Growth" labelAs="span">
+            {#snippet children(control)}
+              <SegmentedControl
+                aria-labelledby={control.labelId}
+                aria-describedby={control.describedBy}
+                value={store.shape.growthMode}
+                options={[
+                  { value: 'bidirectional', label: 'Bidirectional' },
+                  { value: 'forward', label: 'Forward only' },
+                ]}
+                fullWidth
+                onchange={(v) => { store.shape.growthMode = v as typeof store.shape.growthMode; }}
+              />
+            {/snippet}
+          </Field>
         </FieldGroup>
         <FieldGroup label="Collisions">
           <Field label="Mode" labelAs="span">
@@ -711,6 +726,23 @@
           {/if}
         </FieldGroup>
         <FieldGroup label="Generation" variant="section">
+          <Field label="Spawn mode" labelAs="span">
+            {#snippet children(control)}
+              <Select
+                id={control.id}
+                aria-labelledby={control.labelId}
+                aria-describedby={control.describedBy}
+                invalid={control.invalid}
+                bind:value={store.shape.spawnMode}
+                options={[
+                  { value: 'grid', label: 'Grid (jittered)' },
+                  { value: 'poisson', label: 'Poisson disk' },
+                  { value: 'phyllotaxis', label: 'Phyllotaxis spiral' },
+                  { value: 'random', label: 'Random' },
+                ]}
+              />
+            {/snippet}
+          </Field>
           <Field
             label="Spawn attempts"
             labelAs="span"
@@ -747,42 +779,44 @@
               />
             {/snippet}
           </Field>
-          <Field
-            label="Spawn grid spacing"
-            labelAs="span"
-            headerValue={fixedHeaderValue(store.shape.spawnGridSpacing, 3)}
-          >
-            {#snippet children(control)}
-              <Slider
-                id={control.id}
-                aria-labelledby={control.labelId}
-                aria-describedby={control.describedBy}
-                invalid={control.invalid}
-                bind:value={store.shape.spawnGridSpacing}
-                min={FIDENZA_PARAM_SCHEMA.spawnGridSpacing.min}
-                max={FIDENZA_PARAM_SCHEMA.spawnGridSpacing.max}
-                step={FIDENZA_PARAM_SCHEMA.spawnGridSpacing.step}
-              />
-            {/snippet}
-          </Field>
-          <Field
-            label="Spawn jitter"
-            labelAs="span"
-            headerValue={fixedHeaderValue(store.shape.spawnJitterSigma, 3)}
-          >
-            {#snippet children(control)}
-              <Slider
-                id={control.id}
-                aria-labelledby={control.labelId}
-                aria-describedby={control.describedBy}
-                invalid={control.invalid}
-                bind:value={store.shape.spawnJitterSigma}
-                min={FIDENZA_PARAM_SCHEMA.spawnJitterSigma.min}
-                max={FIDENZA_PARAM_SCHEMA.spawnJitterSigma.max}
-                step={FIDENZA_PARAM_SCHEMA.spawnJitterSigma.step}
-              />
-            {/snippet}
-          </Field>
+          {#if store.shape.spawnMode === 'grid'}
+            <Field
+              label="Spawn grid spacing"
+              labelAs="span"
+              headerValue={fixedHeaderValue(store.shape.spawnGridSpacing, 3)}
+            >
+              {#snippet children(control)}
+                <Slider
+                  id={control.id}
+                  aria-labelledby={control.labelId}
+                  aria-describedby={control.describedBy}
+                  invalid={control.invalid}
+                  bind:value={store.shape.spawnGridSpacing}
+                  min={FIDENZA_PARAM_SCHEMA.spawnGridSpacing.min}
+                  max={FIDENZA_PARAM_SCHEMA.spawnGridSpacing.max}
+                  step={FIDENZA_PARAM_SCHEMA.spawnGridSpacing.step}
+                />
+              {/snippet}
+            </Field>
+            <Field
+              label="Spawn jitter"
+              labelAs="span"
+              headerValue={fixedHeaderValue(store.shape.spawnJitterSigma, 3)}
+            >
+              {#snippet children(control)}
+                <Slider
+                  id={control.id}
+                  aria-labelledby={control.labelId}
+                  aria-describedby={control.describedBy}
+                  invalid={control.invalid}
+                  bind:value={store.shape.spawnJitterSigma}
+                  min={FIDENZA_PARAM_SCHEMA.spawnJitterSigma.min}
+                  max={FIDENZA_PARAM_SCHEMA.spawnJitterSigma.max}
+                  step={FIDENZA_PARAM_SCHEMA.spawnJitterSigma.step}
+                />
+              {/snippet}
+            </Field>
+          {/if}
         </FieldGroup>
       </FieldGroup>
     </FieldGroup>

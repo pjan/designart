@@ -161,6 +161,11 @@ export function replaceEntropy(seed: number, entropy: number): number {
 export function normalizeTraits(
   traits: ExploreTraitsState<FidenzaTraits>,
 ): ExploreTraitsState<FidenzaTraits> {
+  // jumbo/jumboXL + sharp angles produces very short, boxy curves.
+  // Force curved when scale is jumbo or larger.
+  if ((traits.scale === 'jumbo' || traits.scale === 'jumboXL') && traits.angles === 'sharp') {
+    return { ...traits, angles: 'curved' };
+  }
   return traits;
 }
 

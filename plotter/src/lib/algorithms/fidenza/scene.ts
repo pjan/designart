@@ -4,6 +4,11 @@ import {
   segmentsProperlyIntersectXY,
 } from '$lib/geometry';
 import { createRandomRoot, type RandomStream } from '$lib/random';
+import {
+  phyllotaxisPoints,
+  poissonDiskPoints,
+  randomPointsInRect,
+} from '$lib/sampling';
 import { createSimplexNoise3D, scalarFieldFromSampler } from '$lib/scalarfield';
 import { polylineLength as measurePolylineLength } from '$lib/paths';
 import {
@@ -616,46 +621,62 @@ function testGrow(
 
 // ─── Curve generation ─────────────────────────────────────────────────────────
 
-/**
- * Generates a jittered rectangular grid of spawn candidates covering the canvas
- * (with 20% overflow on each side, matching the original's -w(0.2)→w(1.2) range).
- * Uses a Box-Muller Gaussian for jitter, seeded from the spawn RNG.
- * Shuffles the result so spatial position is decorrelated from iteration order.
- */
+interface SpawnContext {
+  bounds: { x: number; y: number; width: number; height: number };
+  cw: number;
+  gridSpacing: number;
+  jitterSigma: number;
+  candidateCount: number;
+  rng: RandomStream;
+}
+
+type SpawnStrategy = (ctx: SpawnContext) => Point[];
+
+const SPAWN_STRATEGIES: Record<FidenzaParams['shape']['spawnMode'], SpawnStrategy> = {
+  grid: ({ bounds, cw, gridSpacing, jitterSigma, rng }) => {
+    const xStep = cw * gridSpacing;
+    const yStep = xStep * 2; // ~2:1 rectangular grid matching original
+    const sigma = cw * jitterSigma;
+    const gaussian = () => {
+      const u1 = Math.max(1e-9, rng.next());
+      return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * rng.next());
+    };
+    const pts: Point[] = [];
+    for (let y = bounds.y; y <= bounds.y + bounds.height; y += yStep) {
+      for (let x = bounds.x; x <= bounds.x + bounds.width; x += xStep) {
+        pts.push({ x: x + (sigma > 0 ? gaussian() * sigma : 0), y: y + (sigma > 0 ? gaussian() * sigma : 0) });
+      }
+    }
+    return pts;
+  },
+  poisson: ({ bounds, cw, gridSpacing, candidateCount, rng }) => {
+    const spacing = cw * gridSpacing * 2.5;
+    const result = poissonDiskPoints({ bounds, spacing, count: candidateCount }, { rng });
+    return result.points.map(p => ({ x: p.x, y: p.y }));
+  },
+  phyllotaxis: ({ bounds, candidateCount }) => {
+    const center = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+    const radius = Math.max(bounds.width, bounds.height) * 0.5;
+    return phyllotaxisPoints({ bounds, count: candidateCount, center, radius });
+  },
+  random: ({ bounds, candidateCount, rng }) =>
+    randomPointsInRect({ bounds, count: candidateCount }, { rng }),
+};
+
 function buildSpawnCandidates(
   params: Readonly<FidenzaParams>,
   rng: RandomStream,
 ): Point[] {
   const { canvasWidth: cw, canvasHeight: ch, spawnGridSpacing, spawnJitterSigma } = params.shape;
-  const xStep = cw * spawnGridSpacing;
-  // Y-step is 2× x-step by default (matching original's ~2:1 rectangular grid).
-  const yStep = xStep * 2;
-  const sigma = cw * spawnJitterSigma;
-
-  const gaussian = (): number => {
-    const u1 = Math.max(1e-9, rng.next());
-    const u2 = rng.next();
-    return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
-  };
-
   const overflow = 0.2;
-  const xMin = -cw * overflow;
-  const xMax = cw * (1 + overflow);
-  const yMin = -ch * overflow;
-  const yMax = ch * (1 + overflow);
+  const bounds = { x: -cw * overflow, y: -ch * overflow, width: cw * (1 + 2 * overflow), height: ch * (1 + 2 * overflow) };
+  const candidateCount = Math.round((bounds.width * bounds.height) / Math.pow(cw * spawnGridSpacing * 2, 2));
 
-  const candidates: Point[] = [];
-  for (let y = yMin; y <= yMax; y += yStep) {
-    for (let x = xMin; x <= xMax; x += xStep) {
-      candidates.push({
-        x: x + (sigma > 0 ? gaussian() * sigma : 0),
-        y: y + (sigma > 0 ? gaussian() * sigma : 0),
-      });
-    }
-  }
+  const pts = SPAWN_STRATEGIES[params.shape.spawnMode]({
+    bounds, cw, gridSpacing: spawnGridSpacing, jitterSigma: spawnJitterSigma, candidateCount, rng,
+  });
 
-  // Shuffle so spatial position is decorrelated from iteration order.
-  return rng.mutateShuffle(candidates);
+  return rng.mutateShuffle(pts);
 }
 
 function generateCurves(
@@ -721,9 +742,11 @@ function generateCurves(
       if (!growForward(curve, field, hash, params)) break;
     }
 
-    curve.alive = true;
-    for (let step = 0; step < params.shape.maxSteps; step++) {
-      if (!growBackward(curve, field, hash, params)) break;
+    if (params.shape.growthMode !== 'forward') {
+      curve.alive = true;
+      for (let step = 0; step < params.shape.maxSteps; step++) {
+        if (!growBackward(curve, field, hash, params)) break;
+      }
     }
 
     const firstPt = curve.points[0];
@@ -860,8 +883,7 @@ function buildSegmentation(
       return resolveColorFromSamples(palette, samples, bgHsl, curve.width, outlined);
     });
 
-    // For superBlocks, generate one extra colour for the ribbon base body
-    // (the centre portion between forward and backward passes).
+    // For superBlocks, generate one extra colour for the ribbon base body.
     const arcLengthBaseColor = arcLengthBoundaries
       ? resolveColorFromSamples(
           palette,

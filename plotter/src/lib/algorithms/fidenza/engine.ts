@@ -322,6 +322,16 @@ function renderOutline(
   if (curve.arcLengthBoundaries) {
     const topLen = polylineLength(topEdge);
     const botLen = polylineLength(bottomEdge);
+    const baseColor = curve.arcLengthBaseColor ?? curve.segmentColors[0] ?? '#000000';
+
+    p.stroke(baseColor);
+    p.strokeWeight(sw);
+    p.beginShape();
+    for (const pt of topEdge) p.vertex(pt.x, pt.y);
+    for (let i = bottomEdge.length - 1; i >= 0; i--)
+      p.vertex(bottomEdge[i]?.x ?? 0, bottomEdge[i]?.y ?? 0);
+    p.endShape(p.CLOSE);
+
     for (let i = 0; i < curve.arcLengthBoundaries.length; i++) {
       p.noFill();
       p.stroke(curve.segmentColors[i] ?? '#000000');
@@ -633,6 +643,11 @@ function svgExportOutline(
   const sw = Math.max(1, curve.width * 0.04).toFixed(2);
 
   if (curve.arcLengthBoundaries) {
+    const baseColor = curve.arcLengthBaseColor ?? curve.segmentColors[0] ?? '#1e1e1e';
+    parts.push(
+      `<polygon points="${svgPolygonPoints(topEdge, bottomEdge, 0, topEdge.length - 1)}" fill="none" stroke="${baseColor}" stroke-width="${sw}"/>`,
+    );
+
     const topLen = polylineLength(topEdge);
     const botLen = polylineLength(bottomEdge);
     for (let i = 0; i < curve.arcLengthBoundaries.length; i++) {

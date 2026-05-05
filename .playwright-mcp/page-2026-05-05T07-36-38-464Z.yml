@@ -1,0 +1,165 @@
+- generic [ref=e2]:
+  - generic [ref=e3]:
+    - navigation [ref=e4]:
+      - link "Fidenza" [ref=e5] [cursor=pointer]:
+        - /url: /fidenza
+        - img [ref=e7]
+        - generic [ref=e11]: Fidenza
+      - link "Trichro" [ref=e12] [cursor=pointer]:
+        - /url: /trichro
+        - img [ref=e14]
+        - generic [ref=e19]: Trichro
+      - link "Keepsakes" [ref=e20] [cursor=pointer]:
+        - /url: /keepsakes
+        - img "Keepsakes icon" [ref=e22]
+        - generic [ref=e28]: Keepsakes
+      - link "Stairwaves" [ref=e29] [cursor=pointer]:
+        - /url: /stairwaves
+        - img [ref=e31]
+        - generic [ref=e37]: Stairwaves
+      - link "Module Lab" [ref=e38] [cursor=pointer]:
+        - /url: /module-lab
+        - img "Module Lab" [ref=e40]
+        - generic [ref=e46]: Module Lab
+    - main [ref=e47]:
+      - complementary [ref=e49]:
+        - generic [ref=e50]:
+          - generic [ref=e51]:
+            - heading "Fidenza" [level=2] [ref=e52]
+            - button "Info" [ref=e53] [cursor=pointer]:
+              - img [ref=e54]
+              - generic [ref=e57]: Info
+          - radiogroup [ref=e59]:
+            - radio "Explore" [checked] [ref=e61] [cursor=pointer]:
+              - generic [ref=e62]: Explore
+            - radio "Expert" [ref=e63] [cursor=pointer]:
+              - generic [ref=e64]: Expert
+        - generic [ref=e66]:
+          - button "Generate" [ref=e67] [cursor=pointer]
+          - button "Render" [ref=e68] [cursor=pointer]
+        - generic [ref=e69]:
+          - generic [ref=e70]:
+            - group [ref=e71]:
+              - generic [ref=e73]:
+                - generic [ref=e74]:
+                  - generic [ref=e76]:
+                    - generic [ref=e78]: Palette
+                    - generic [ref=e80]:
+                      - img [ref=e82]
+                      - switch "Shuffle Palette" [checked] [ref=e86] [cursor=pointer]
+                  - button "Palette" [ref=e88] [cursor=pointer]:
+                    - generic [ref=e89]: Shuffling
+                    - img [ref=e91]
+                - group "Rendering" [ref=e93]:
+                  - generic [ref=e94]: Rendering
+                  - generic [ref=e96]:
+                    - generic [ref=e98]: Rendering
+                    - generic [ref=e100]:
+                      - img [ref=e102]
+                      - switch "Shuffle Rendering" [checked] [ref=e106] [cursor=pointer]
+                  - radiogroup "Rendering" [ref=e108]:
+                    - radio "Standard" [ref=e109] [cursor=pointer]:
+                      - generic [ref=e110]: Standard
+                    - radio "Super Blocks" [ref=e111] [cursor=pointer]:
+                      - generic [ref=e112]: Super Blocks
+                    - radio "Soft" [ref=e113] [cursor=pointer]:
+                      - generic [ref=e114]: Soft
+                    - radio "Outlined" [ref=e115] [cursor=pointer]:
+                      - generic [ref=e116]: Outlined
+            - group [ref=e117]:
+              - generic [ref=e119]:
+                - group "Scale" [ref=e120]:
+                  - generic [ref=e121]: Scale
+                  - generic [ref=e123]:
+                    - generic [ref=e125]: Scale
+                    - generic [ref=e127]:
+                      - img [ref=e129]
+                      - switch "Shuffle Scale" [checked] [ref=e133] [cursor=pointer]
+                  - radiogroup "Scale" [ref=e135]:
+                    - radio "Jumbo" [ref=e136] [cursor=pointer]:
+                      - generic [ref=e137]: Jumbo
+                    - radio "Uniform" [ref=e138] [cursor=pointer]:
+                      - generic [ref=e139]: Uniform
+                    - radio "Large" [ref=e140] [cursor=pointer]:
+                      - generic [ref=e141]: Large
+                    - radio "Micro" [ref=e142] [cursor=pointer]:
+                      - generic [ref=e143]: Micro
+                    - radio "Medium" [ref=e144] [cursor=pointer]:
+                      - generic [ref=e145]: Medium
+                    - radio "XL" [ref=e146] [cursor=pointer]:
+                      - generic [ref=e147]: XL
+                    - radio "Small" [ref=e148] [cursor=pointer]:
+                      - generic [ref=e149]: Small
+                - group "Collision" [ref=e150]:
+                  - generic [ref=e151]: Collision
+                  - generic [ref=e153]:
+                    - generic [ref=e155]: Collision
+                    - generic [ref=e157]:
+                      - img [ref=e159]
+                      - switch "Shuffle Collision" [checked] [ref=e163] [cursor=pointer]
+                  - radiogroup "Collision" [ref=e165]:
+                    - radio "No Overlap" [ref=e166] [cursor=pointer]:
+                      - generic [ref=e167]: No Overlap
+                    - radio "Wild" [ref=e168] [cursor=pointer]:
+                      - generic [ref=e169]: Wild
+                    - radio "Relaxed" [ref=e170] [cursor=pointer]:
+                      - generic [ref=e171]: Relaxed
+            - group [ref=e172]:
+              - generic [ref=e174]:
+                - group "Spiral" [ref=e175]:
+                  - generic [ref=e176]: Spiral
+                  - generic [ref=e178]:
+                    - generic [ref=e180]: Spiral
+                    - generic [ref=e182]:
+                      - img [ref=e184]
+                      - switch "Shuffle Spiral" [checked] [ref=e188] [cursor=pointer]
+                  - radiogroup "Spiral" [ref=e190]:
+                    - radio "No" [ref=e191] [cursor=pointer]:
+                      - generic [ref=e192]: "No"
+                    - radio "Yes" [ref=e193] [cursor=pointer]:
+                      - generic [ref=e194]: "Yes"
+                - group "Turbulence" [ref=e195]:
+                  - generic [ref=e196]: Turbulence
+                  - generic [ref=e198]:
+                    - generic [ref=e200]: Turbulence
+                    - generic [ref=e202]:
+                      - img [ref=e204]
+                      - switch "Shuffle Turbulence" [checked] [ref=e208] [cursor=pointer]
+                  - radiogroup "Turbulence" [ref=e210]:
+                    - radio "Med" [ref=e211] [cursor=pointer]:
+                      - generic [ref=e212]: Med
+                    - radio "Low" [ref=e213] [cursor=pointer]:
+                      - generic [ref=e214]: Low
+                    - radio "High" [ref=e215] [cursor=pointer]:
+                      - generic [ref=e216]: High
+                    - radio "None" [ref=e217] [cursor=pointer]:
+                      - generic [ref=e218]: None
+                - group "Angles" [ref=e219]:
+                  - generic [ref=e220]: Angles
+                  - generic [ref=e222]:
+                    - generic [ref=e224]: Angles
+                    - generic [ref=e226]:
+                      - img [ref=e228]
+                      - switch "Shuffle Angles" [ref=e232] [cursor=pointer]
+                  - radiogroup "Angles" [ref=e234]:
+                    - radio "Curved" [ref=e235] [cursor=pointer]:
+                      - generic [ref=e236]: Curved
+                    - radio "Sharp" [checked] [active] [ref=e237] [cursor=pointer]:
+                      - generic [ref=e238]: Sharp
+            - group [ref=e239]:
+              - group "Margin" [ref=e242]:
+                - generic [ref=e243]: Margin
+                - generic [ref=e245]:
+                  - generic [ref=e247]: Margin
+                  - generic [ref=e249]:
+                    - img [ref=e251]
+                    - switch "Shuffle Margin" [checked] [ref=e255] [cursor=pointer]
+                - radiogroup "Margin" [ref=e257]:
+                  - radio "Yes" [ref=e258] [cursor=pointer]:
+                    - generic [ref=e259]: "Yes"
+                  - radio "No" [ref=e260] [cursor=pointer]:
+                    - generic [ref=e261]: "No"
+          - generic [ref=e263]:
+            - button "Export PNG" [ref=e264] [cursor=pointer]
+            - button "Export SVG" [ref=e265] [cursor=pointer]
+  - generic [ref=e270]: untitled page

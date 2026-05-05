@@ -62,6 +62,7 @@ export interface FidenzaShapeState {
   minCurveLength: number;
   maxSpawnAttempts: number;
   maxGenerationTime: number;
+  spawnMode: 'grid' | 'poisson' | 'phyllotaxis' | 'random';
   /** Grid cell size for spawn candidates, as a fraction of canvas width. Default 0.015. */
   spawnGridSpacing: number;
   /** Gaussian jitter sigma for spawn grid, as a fraction of canvas width. Default 0.03. */
@@ -74,6 +75,7 @@ export interface FidenzaShapeState {
   edgeBleed: number;
   uniformWidth: boolean;
   uniformWidthValue: number;
+  growthMode: 'bidirectional' | 'forward';
 }
 
 export interface FidenzaSegmentationState {
@@ -261,6 +263,7 @@ export function createDefaultFidenzaDomains(seed = 1): SerializedFidenzaParams {
       minCurveLength: 10,
       maxSpawnAttempts: 4000,
       maxGenerationTime: 60000,
+      spawnMode: 'grid',
       spawnGridSpacing: 0.015,
       spawnJitterSigma: 0.03,
       minWidth: 5,
@@ -271,6 +274,7 @@ export function createDefaultFidenzaDomains(seed = 1): SerializedFidenzaParams {
       edgeBleed: 0,
       uniformWidth: false,
       uniformWidthValue: 30,
+      growthMode: 'bidirectional',
     },
     segmentation: {
       seed,
