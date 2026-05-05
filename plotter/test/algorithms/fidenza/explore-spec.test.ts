@@ -197,7 +197,7 @@ describe('traitsToParams', () => {
     expect(params.rendering?.brushOpacity).toBe(50);
     expect(params.rendering?.boilAmount).toBe(0);
     expect(params.appearance?.texture).toBe('none');
-    expect(params.segmentation?.segmentCountPerSide).toBe(3);
+    expect(params.segmentation?.segmentCountPerSide).toBe(0);
     expect(params.segmentation?.segmentSpan).toBeCloseTo(0.18);
     expect(params.segmentation?.centerBodyBias).toBeCloseTo(0.72);
     expect(params.appearance?.paletteKey).toBe('luxe');

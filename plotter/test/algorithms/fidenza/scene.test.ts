@@ -112,7 +112,8 @@ describe('generateScene', () => {
   it('every curve has segment data (ranges or arc-length boundaries)', () => {
     const scene = generateScene(fastParams());
     for (const curve of scene.curves) {
-      const hasBoundaries = (curve.arcLengthBoundaries?.length ?? 0) > 0;
+      // arcLengthBoundaries may be an empty array (count=0 from distribution) — that's valid.
+      const hasBoundaries = curve.arcLengthBoundaries !== undefined;
       const hasRanges = curve.segmentRanges.length > 0;
       expect(hasBoundaries || hasRanges).toBe(true);
     }
@@ -155,8 +156,8 @@ describe('generateScene', () => {
     params.segmentation.segmentMode = 'standard';
     const scene = generateScene(params);
     for (const curve of scene.curves) {
+      // arcLengthBoundaries is always present for standard mode; may be empty (count=0).
       expect(curve.arcLengthBoundaries).toBeDefined();
-      expect(curve.arcLengthBoundaries?.length).toBeGreaterThan(0);
     }
   });
 
@@ -221,6 +222,19 @@ describe('generateScene', () => {
       quadrants[q] = 1;
     }
     expect(quadrants.reduce((a, b) => a + b, 0)).toBeGreaterThan(2);
+  });
+
+  // ── Segment count distribution ───────────────────────────────────────────
+
+  it('standard mode produces varied segment counts across curves', () => {
+    const params = fastParams();
+    params.segmentation.segmentMode = 'standard';
+    params.segmentation.segmentCountPerSide = 0; // 0 = use original distribution
+    const scene = generateScene(params);
+    const counts = scene.curves.map((c) => c.arcLengthBoundaries?.length ?? 0);
+    if (counts.length < 4) return; // too few curves to test variance
+    const unique = new Set(counts);
+    expect(unique.size).toBeGreaterThan(1); // should not all be the same count
   });
 
   it('progress includes Segmenting phase after Generating curves', () => {

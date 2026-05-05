@@ -275,7 +275,7 @@ export function createDefaultFidenzaDomains(seed = 1): SerializedFidenzaParams {
     segmentation: {
       seed,
       segmentMode: 'standard',
-      segmentCountPerSide: 3,
+      segmentCountPerSide: 0,
       segmentSpan: 0.18,
       segmentSpanVariance: 0.05,
       centerBodyBias: 0.72,

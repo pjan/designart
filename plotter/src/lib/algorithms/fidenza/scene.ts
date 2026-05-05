@@ -753,10 +753,25 @@ interface SegmentData {
 }
 
 /**
+ * Weighted segment count distribution matching the original Fidenza `numSegs()`:
+ * wc([0,0.2, 1,0.1, 2,0.15, 4,0.4, 8,0.12, 16,0.03]) — heavily weighted toward 4.
+ */
+const SEGMENT_COUNT_DISTRIBUTION: ReadonlyArray<{ value: number; weight: number }> = [
+  { value: 0,  weight: 0.20 },
+  { value: 1,  weight: 0.10 },
+  { value: 2,  weight: 0.15 },
+  { value: 4,  weight: 0.40 },
+  { value: 8,  weight: 0.12 },
+  { value: 16, weight: 0.03 },
+];
+
+/**
  * Builds arc-length-parameterised segment boundaries.
  * Replicates the original Fidenza two-pass (forward from 0, backward from 1)
  * distribution that produces slanted segment cuts on curved ribbons.
  * Used by both `standard` and `superBlocks` modes.
+ * When `segmentCountPerSide === 0`, draws from the original's weighted distribution
+ * per curve — producing the organic variety of the original collection.
  */
 function buildArcLengthBoundaries(
   segmentSpan: number,
@@ -766,7 +781,12 @@ function buildArcLengthBoundaries(
 ): ArcLengthBoundary[] {
   const rawSpan = segmentSpan * (1 + segmentSpanVariance * (rng.next() * 2 - 1));
   const f = Math.max(0.01, Math.min(0.49, rawSpan));
-  const N = Math.min(segmentCountPerSide, Math.floor(0.5 / f));
+
+  // 0 = draw from original weighted distribution; otherwise use fixed value.
+  const drawnCount = segmentCountPerSide === 0
+    ? (rng.weighted(SEGMENT_COUNT_DISTRIBUTION) ?? 4)
+    : segmentCountPerSide;
+  const N = Math.min(drawnCount, Math.floor(0.5 / f));
 
   const boundaries: ArcLengthBoundary[] = [];
   for (let i = 0; i < N; i++) {
@@ -811,13 +831,18 @@ function buildSegmentation(
     // non-arc-length modes pass through with their own name.
     const ribbonsMode = mode === 'overlays' ? 'standard' : mode;
     const smoothed = smoothedPoints(curve.points);
+    // segmentCountPerSide=0 is the arc-length "use distribution" sentinel.
+    // For the ribbons path, treat 0 as the original default of 3.
+    const ribbonsSegmentCount = params.segmentation.segmentCountPerSide === 0
+      ? 3
+      : params.segmentation.segmentCountPerSide;
     const segmentRanges = isArcLength ? [] : createSegmentRanges({
       points: smoothed,
       pointCount: smoothed.length,
       width: curve.width,
       stepLength: params.shape.stepLength,
       segmentMode: ribbonsMode as SegmentRangeMode,
-      segmentCountPerSide: params.segmentation.segmentCountPerSide,
+      segmentCountPerSide: ribbonsSegmentCount,
       segmentSpan: params.segmentation.segmentSpan,
       segmentSpanVariance: params.segmentation.segmentSpanVariance,
       centerBodyBias: params.segmentation.centerBodyBias,

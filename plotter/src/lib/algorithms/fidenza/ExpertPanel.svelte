@@ -747,6 +747,42 @@
               />
             {/snippet}
           </Field>
+          <Field
+            label="Spawn grid spacing"
+            labelAs="span"
+            headerValue={fixedHeaderValue(store.shape.spawnGridSpacing, 3)}
+          >
+            {#snippet children(control)}
+              <Slider
+                id={control.id}
+                aria-labelledby={control.labelId}
+                aria-describedby={control.describedBy}
+                invalid={control.invalid}
+                bind:value={store.shape.spawnGridSpacing}
+                min={FIDENZA_PARAM_SCHEMA.spawnGridSpacing.min}
+                max={FIDENZA_PARAM_SCHEMA.spawnGridSpacing.max}
+                step={FIDENZA_PARAM_SCHEMA.spawnGridSpacing.step}
+              />
+            {/snippet}
+          </Field>
+          <Field
+            label="Spawn jitter"
+            labelAs="span"
+            headerValue={fixedHeaderValue(store.shape.spawnJitterSigma, 3)}
+          >
+            {#snippet children(control)}
+              <Slider
+                id={control.id}
+                aria-labelledby={control.labelId}
+                aria-describedby={control.describedBy}
+                invalid={control.invalid}
+                bind:value={store.shape.spawnJitterSigma}
+                min={FIDENZA_PARAM_SCHEMA.spawnJitterSigma.min}
+                max={FIDENZA_PARAM_SCHEMA.spawnJitterSigma.max}
+                step={FIDENZA_PARAM_SCHEMA.spawnJitterSigma.step}
+              />
+            {/snippet}
+          </Field>
         </FieldGroup>
       </FieldGroup>
     </FieldGroup>
@@ -821,7 +857,9 @@
       <Field
         label="Segments per side"
         labelAs="span"
-        headerValue={headerValue(store.segmentation.segmentCountPerSide)}
+        headerValue={formattedHeaderValue(store.segmentation.segmentCountPerSide, (v) =>
+          v === 0 ? 'auto' : String(v),
+        )}
       >
         {#snippet children(control)}
           <Slider
@@ -836,6 +874,9 @@
           />
         {/snippet}
       </Field>
+      {#if store.segmentation.segmentCountPerSide === 0 && store.segmentation.segmentMode === 'standard'}
+        <div class="formula-hint">Auto: randomly distributed 0–16 per curve, weighted toward 4.</div>
+      {/if}
       <Field
         label="Segment span"
         labelAs="span"

@@ -250,12 +250,14 @@ function renderFilledSegments(
   }
 
   if (curve.arcLengthBoundaries) {
-    // Arc-length mode (superBlocks): draw full ribbon in background colour first,
-    // then coloured segments on top. The gap between forward/backward passes
-    // reveals the ribbon background — matching the original's visual.
-    // Base ribbon in its own palette colour — visible as the centre body.
+    // Draw full ribbon base colour first, then coloured segments on top.
     p.fill(curve.arcLengthBaseColor ?? config.background);
-    p.noStroke();
+    if (config.edgeStrokeWeight > 0) {
+      p.stroke(0, 0, 0, config.edgeStrokeOpacity * 2.55);
+      p.strokeWeight(config.edgeStrokeWeight);
+    } else {
+      p.noStroke();
+    }
     p.beginShape();
     for (const pt of topEdge) p.vertex(pt.x, pt.y);
     for (let i = bottomEdge.length - 1; i >= 0; i--)
@@ -266,7 +268,12 @@ function renderFilledSegments(
     const botLen = polylineLength(bottomEdge);
     for (let i = 0; i < curve.arcLengthBoundaries.length; i++) {
       p.fill(curve.segmentColors[i] ?? '#000000');
-      p.noStroke();
+      if (config.edgeStrokeWeight > 0) {
+        p.stroke(0, 0, 0, config.edgeStrokeOpacity * 2.55);
+        p.strokeWeight(config.edgeStrokeWeight);
+      } else {
+        p.noStroke();
+      }
       p.beginShape();
       arcLengthSegmentVertices(
         (pt) => p.vertex(pt.x, pt.y),
@@ -313,15 +320,6 @@ function renderOutline(
   p.noFill();
 
   if (curve.arcLengthBoundaries) {
-    // Draw full ribbon outline in background first, then coloured outlines.
-    p.fill(curve.arcLengthBaseColor ?? config.background);
-    p.noStroke();
-    p.beginShape();
-    for (const pt of topEdge) p.vertex(pt.x, pt.y);
-    for (let i = bottomEdge.length - 1; i >= 0; i--)
-      p.vertex(bottomEdge[i]?.x ?? 0, bottomEdge[i]?.y ?? 0);
-    p.endShape(p.CLOSE);
-
     const topLen = polylineLength(topEdge);
     const botLen = polylineLength(bottomEdge);
     for (let i = 0; i < curve.arcLengthBoundaries.length; i++) {

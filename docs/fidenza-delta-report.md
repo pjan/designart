@@ -82,7 +82,7 @@ Grouped by visual significance. Resolved items should be marked with ✅.
 
 ---
 
-### 8. Segment count: random distribution vs. deterministic
+### 8. ✅ Segment count: random distribution vs. deterministic
 - **Original** (`numSegs`, lines 1009–1012): Segment count drawn from weighted random distribution:
   `wc([0, 0.2, 1, 0.1, 2, 0.15, 4, 0.4, 8, 0.12, 16, 0.03])` — weighted heavily toward 4.
 - **Port**: Fixed `segmentCountPerSide` param (default 3) — same count for every curve.

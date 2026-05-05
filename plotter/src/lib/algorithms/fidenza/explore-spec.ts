@@ -292,7 +292,7 @@ export function traitsToParams(
     standard: {
       renderMode: 'solid',
       segmentMode: 'standard',
-      segmentCountPerSide: 3,
+      segmentCountPerSide: 0, // 0 = original weighted distribution per curve
       segmentSpan: 0.18,
       segmentSpanVariance: 0.05,
       centerBodyBias: 0.72,
@@ -324,7 +324,7 @@ export function traitsToParams(
     outlined: {
       renderMode: 'outline',
       segmentMode: 'standard',
-      segmentCountPerSide: 3,
+      segmentCountPerSide: 0,
       segmentSpan: 0.18,
       segmentSpanVariance: 0.04,
       centerBodyBias: 0.75,
@@ -337,7 +337,7 @@ export function traitsToParams(
   const defaultRendering = {
     renderMode: 'solid' as FidenzaRenderMode,
     segmentMode: 'standard' as const,
-    segmentCountPerSide: 3,
+    segmentCountPerSide: 0,
     segmentSpan: 0.18,
     segmentSpanVariance: 0.05,
     centerBodyBias: 0.72,
