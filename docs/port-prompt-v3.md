@@ -58,7 +58,24 @@ adapt the implementation to the plotter architecture.
 
 ## Shared Module Preference
 
-Use shared modules before writing algorithm-local primitives:
+Use shared modules in `$lib` whenever possible. This is the default posture for
+all ports: before writing an algorithm-local helper, primitive, geometry
+routine, color utility, renderer utility, sampler, material effect, layout
+helper, or randomization helper, inspect the existing modules under
+`plotter/src/lib/` and reuse them when they fit.
+
+Only write algorithm-local primitives when:
+
+- The behavior is genuinely specific to the original artwork's visual grammar.
+- No existing `$lib` module covers the need.
+- Adapting an existing `$lib` module would make it less coherent or too
+  algorithm-specific.
+- You document the reason in the implementation plan.
+
+If the missing primitive is reusable across algorithms, add it to `$lib` with
+focused tests instead of hiding it inside the port.
+
+Use these shared modules before writing algorithm-local primitives:
 
 - `$lib/random` for RNG, seeds, weighted choices, shuffles, and distributions.
 - `$lib/color` for color conversion, interpolation, jitter, palettes, contrast,

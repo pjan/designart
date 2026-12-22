@@ -18,7 +18,7 @@
     setAllMonumentSeeds,
     type MonumentParams,
   } from './params.ts';
-  import { decodeSeed, normalizeTraits, replaceEntropy, traitsToParams } from './explore-spec.ts';
+  import { decodeSeed, normalizeTraits, replaceEntropy, surfaceDefaults, traitsToParams } from './explore-spec.ts';
   import { MONUMENT_TRIBUTE_TITLES, tributeSwatches } from './palettes.ts';
 
   let {
@@ -235,7 +235,7 @@
     <div class="field-stack">
       <Field label="Surface" labelAs="span">
         {#snippet children(control)}
-          <Select id={control.id} aria-labelledby={control.labelId} value={store.surface.surface} options={surfaceOptions} onchange={(value) => (store.surface.surface = value)} />
+          <Select id={control.id} aria-labelledby={control.labelId} value={store.surface.surface} options={surfaceOptions} onchange={(value) => { const defaults = surfaceDefaults(value); store.surface.surface = value; store.surface.pencilDensityScale = defaults.pencilDensityScale; store.surface.paintStrokeCount = defaults.paintStrokeCount; store.surface.outlineDensityScale = defaults.outlineDensityScale; }} />
         {/snippet}
       </Field>
       <Field label="Pencil Density" labelAs="span" headerValue={{ value: store.surface.pencilDensityScale, decimals: 2 }}>

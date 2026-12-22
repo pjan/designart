@@ -1,5 +1,7 @@
 import { createRandomRoot, type RandomStream } from '$lib/random';
 import { interpolateHex, normalizeHex, type HexColor } from '$lib/color';
+import type { Rect } from '$lib/geometry';
+import { rectsToOutlineSegments, type GridRect as LayoutGridRect } from '$lib/layout';
 import type { MonumentParams } from './params.ts';
 import { MONUMENT_RANDOM_STREAMS } from './random-streams.ts';
 import {
@@ -10,13 +12,6 @@ import {
   type HsbColor,
 } from './palettes.ts';
 
-export interface GridRect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
 export interface GridLine {
   x1: number;
   y1: number;
@@ -24,7 +19,7 @@ export interface GridLine {
   y2: number;
 }
 
-export interface PaintedRect extends GridRect {
+export interface PaintedRect extends Rect {
   paletteIndex: number;
   fill: string;
 }
@@ -75,11 +70,11 @@ export interface MonumentScene {
   };
   structure: {
     orientation: 'vertical' | 'horizontal';
-    baseRect: GridRect;
-    sourceRectangles: GridRect[];
-    pencilRectangles: GridRect[];
-    outlineRectangles: GridRect[];
-    skippedRectangles: GridRect[];
+    baseRect: Rect;
+    sourceRectangles: Rect[];
+    pencilRectangles: Rect[];
+    outlineRectangles: Rect[];
+    skippedRectangles: Rect[];
     endcapIndices: number[];
     subdivisionGroups: number[][];
     rotated180: boolean;
@@ -101,15 +96,15 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
-function rectArea(rect: GridRect): number {
+function rectArea(rect: Rect): number {
   return rect.width * rect.height;
 }
 
-function cloneRect(rect: GridRect): GridRect {
+function cloneRect(rect: Rect): Rect {
   return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
 }
 
-function rectKey(rect: GridRect): string {
+function rectKey(rect: Rect): string {
   return `${rect.x}:${rect.y}:${rect.width}:${rect.height}`;
 }
 
@@ -118,7 +113,7 @@ function round(value: number, decimals = 4): number {
   return Math.round(value * factor) / factor;
 }
 
-function roundRect(rect: GridRect): GridRect {
+function roundRect(rect: Rect): Rect {
   return {
     x: round(rect.x),
     y: round(rect.y),
@@ -144,51 +139,31 @@ function signature(value: unknown): string {
   return JSON.stringify(value);
 }
 
-export function convertToLines(rectangles: readonly GridRect[]): GridLine[] {
-  const horizontal = new Map<number, Array<[number, number]>>();
-  const vertical = new Map<number, Array<[number, number]>>();
-  for (const rect of rectangles) {
-    const x1 = rect.x;
-    const x2 = rect.x + rect.width;
-    const y1 = rect.y;
-    const y2 = rect.y + rect.height;
-    horizontal.set(y1, [...(horizontal.get(y1) ?? []), [x1, x2]]);
-    horizontal.set(y2, [...(horizontal.get(y2) ?? []), [x1, x2]]);
-    vertical.set(x1, [...(vertical.get(x1) ?? []), [y1, y2]]);
-    vertical.set(x2, [...(vertical.get(x2) ?? []), [y1, y2]]);
-  }
-
-  function mergeSegments(segments: Array<[number, number]>): Array<[number, number]> {
-    const sorted = [...segments].sort((a, b) => a[0] - b[0]);
-    const merged: Array<[number, number]> = [];
-    for (const segment of sorted) {
-      const last = merged[merged.length - 1];
-      if (last && segment[0] <= last[1]) {
-        last[1] = Math.max(last[1], segment[1]);
-      } else {
-        merged.push([...segment]);
-      }
-    }
-    return merged;
-  }
-
-  const lines: GridLine[] = [];
-  for (const [y, segments] of [...horizontal.entries()].sort((a, b) => a[0] - b[0])) {
-    for (const [x1, x2] of mergeSegments(segments)) lines.push({ x1, y1: y, x2, y2: y });
-  }
-  for (const [x, segments] of [...vertical.entries()].sort((a, b) => a[0] - b[0])) {
-    for (const [y1, y2] of mergeSegments(segments)) lines.push({ x1: x, y1, x2: x, y2 });
-  }
-  return lines.map(roundLine);
+export function convertToLines(rectangles: readonly Rect[]): GridLine[] {
+  const layoutRects: LayoutGridRect[] = rectangles.map((rect) => ({
+    col: rect.x,
+    row: rect.y,
+    columns: rect.width,
+    rows: rect.height,
+  }));
+  return rectsToOutlineSegments(layoutRects, {
+    includeInteriorEdges: true,
+    mergeCollinear: true,
+  }).map((segment) => roundLine({
+    x1: segment.x1,
+    y1: segment.y1,
+    x2: segment.x2,
+    y2: segment.y2,
+  }));
 }
 
 function processEndcaps(
-  rectangles: readonly GridRect[],
+  rectangles: readonly Rect[],
   orientation: 'vertical' | 'horizontal',
   doublecap: boolean,
   capSize: number,
   beginning: boolean,
-): { rectangles: GridRect[]; endcapIndices: number[] } {
+): { rectangles: Rect[]; endcapIndices: number[] } {
   if (rectangles.length === 0) return { rectangles: [], endcapIndices: [] };
   const groups: number[][] = [];
   let current = [0];
@@ -207,10 +182,10 @@ function processEndcaps(
   }
   groups.push(current);
 
-  const out: GridRect[] = [];
+  const out: Rect[] = [];
   const endcapIndices: number[] = [];
   for (const group of groups) {
-    const rects = group.map((index) => rectangles[index]).filter((rect): rect is GridRect => Boolean(rect));
+    const rects = group.map((index) => rectangles[index]).filter((rect): rect is Rect => Boolean(rect));
     const minX = Math.min(...rects.map((rect) => rect.x));
     const minY = Math.min(...rects.map((rect) => rect.y));
     const maxX = Math.max(...rects.map((rect) => rect.x + rect.width));
@@ -271,12 +246,12 @@ function buildSourceRectangles(
   count: number,
   thickness: number,
   margin: number,
-): { baseRect: GridRect; rectangles: GridRect[] } {
+): { baseRect: Rect; rectangles: Rect[] } {
   const aw = 24 - margin * 2;
   const ah = 18 - margin * 2;
   const safeCount = Math.max(1, Math.floor(count));
-  const rects: GridRect[] = [];
-  let baseRect: GridRect;
+  const rects: Rect[] = [];
+  let baseRect: Rect;
   if (orientation === 'horizontal') {
     const height = Math.min(thickness, Math.floor(ah / safeCount) || 1);
     const y = margin + (ah - safeCount * height) / 2;
@@ -296,14 +271,14 @@ function buildSourceRectangles(
 }
 
 function applyConstruction(
-  source: readonly GridRect[],
+  source: readonly Rect[],
   orientation: 'vertical' | 'horizontal',
   construction: string,
   rng: RandomStream,
-): { pencil: GridRect[]; outline: GridRect[]; skipped: GridRect[]; skippedIndices: number[] } {
+): { pencil: Rect[]; outline: Rect[]; skipped: Rect[]; skippedIndices: number[] } {
   const pencil = source.map(cloneRect);
   const outline = source.map(cloneRect);
-  const skipped: GridRect[] = [];
+  const skipped: Rect[] = [];
   const skippedIndices: number[] = [];
   if (construction === 'Merged' && outline.length > 6) {
     const mergeCount = rng.int(2, Math.max(2, outline.length - 4));
@@ -373,16 +348,16 @@ function applyConstruction(
 }
 
 function applyProcess(
-  pencil: readonly GridRect[],
-  outline: readonly GridRect[],
+  pencil: readonly Rect[],
+  outline: readonly Rect[],
   orientation: 'vertical' | 'horizontal',
   mode: string,
   params: MonumentParams,
   rng: RandomStream,
   skippedIndices: readonly number[] = [],
 ): {
-  pencil: GridRect[];
-  outline: GridRect[];
+  pencil: Rect[];
+  outline: Rect[];
   endcapIndices: number[];
   subdivisionGroups: number[][];
   notes: string[];
@@ -407,7 +382,7 @@ function applyProcess(
       }
       const pieces = rng.choice(divisors);
       const size = selected.rect[splitAxis] / pieces;
-      const replacement: GridRect[] = [];
+      const replacement: Rect[] = [];
       for (let index = 0; index < pieces; index += 1) {
         replacement.push(roundRect(
           orientation === 'horizontal'
@@ -478,7 +453,7 @@ function applyProcess(
   };
 }
 
-function extendGuidelines(lines: readonly GridLine[], skipped: readonly GridRect[], orientation: 'vertical' | 'horizontal', extension: number): GridLine[] {
+function extendGuidelines(lines: readonly GridLine[], skipped: readonly Rect[], orientation: 'vertical' | 'horizontal', extension: number): GridLine[] {
   const all = [...lines.map(roundLine)];
   if (lines.length === 0) return all;
   const minX = Math.min(...lines.flatMap((line) => [line.x1, line.x2]));
@@ -508,7 +483,7 @@ function extendGuidelines(lines: readonly GridLine[], skipped: readonly GridRect
 }
 
 function selectPaintedRects(
-  rects: readonly GridRect[],
+  rects: readonly Rect[],
   palette: readonly string[],
   mode: string,
   threshold: number,
@@ -521,14 +496,14 @@ function selectPaintedRects(
   const paintable = rects
     .map((rect, index) => ({ rect, index }))
     .filter(({ rect, index }) => rectArea(rect) < threshold && !(skippedCount > 0 && doublecap && endcapIndices.includes(index)));
-  const selected: Array<{ rect: GridRect; index: number }> = (() => {
+  const selected: Array<{ rect: Rect; index: number }> = (() => {
     if (mode === 'Scattered') {
       return rng.shuffle(paintable).slice(0, count).sort((a, b) => a.index - b.index);
     }
     if (mode === 'Consecutive' && count > 0 && endcapIndices.length === 0) {
       const start = rng.int(0, Math.max(0, rects.length - (count + 2)));
       const scan = (scanStart: number) => {
-        const output: Array<{ rect: GridRect; index: number }> = [];
+        const output: Array<{ rect: Rect; index: number }> = [];
         let cursor = scanStart;
         while (output.length < count && cursor < rects.length) {
           const rect = rects[cursor];
@@ -551,12 +526,12 @@ function selectPaintedRects(
 }
 
 function selectOutlineRects(
-  outline: readonly GridRect[],
+  outline: readonly Rect[],
   painted: readonly PaintedRect[],
   mode: string,
   endcapIndices: readonly number[],
   subdivisionGroups: readonly number[][],
-): GridRect[] {
+): Rect[] {
   if (mode === 'Full') return outline.map(cloneRect);
   const paintedKeys = new Set(painted.map(rectKey));
   if (endcapIndices.length > 0) {
@@ -567,9 +542,9 @@ function selectOutlineRects(
     if (paintedNonEndcap) return outline.filter((_, index) => !endcapIndices.includes(index)).map(cloneRect);
   }
   if (subdivisionGroups.length > 0) {
-    const extras: GridRect[] = [];
+    const extras: Rect[] = [];
     for (const group of subdivisionGroups) {
-      const groupRects = group.map((index) => outline[index]).filter((rect): rect is GridRect => Boolean(rect));
+      const groupRects = group.map((index) => outline[index]).filter((rect): rect is Rect => Boolean(rect));
       if (groupRects.some((rect) => paintedKeys.has(rectKey(rect)))) {
         extras.push(...groupRects.filter((rect) => !paintedKeys.has(rectKey(rect))));
       }

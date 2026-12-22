@@ -9,6 +9,7 @@
   import '$lib/algorithms/trichro/index.ts';
   import '$lib/algorithms/keepsakes/index.ts';
   import '$lib/algorithms/stairwaves/index.ts';
+  import '$lib/algorithms/monument/index.ts';
   import '$lib/algorithms/module-lab/index.ts';
   // import '$lib/algorithms/fidenza2/index.ts';
 

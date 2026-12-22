@@ -178,7 +178,7 @@ function rectangleCount(orientation: MonumentOrientation, construction: Monument
   return count;
 }
 
-function surfaceDefaults(surface: MonumentSurface): {
+export function surfaceDefaults(surface: MonumentSurface): {
   pencilDensityScale: number;
   paintStrokeCount: number;
   outlineDensityScale: number;
